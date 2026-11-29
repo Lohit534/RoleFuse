@@ -120,15 +120,15 @@ const styles = StyleSheet.create({
     fontFamily: "Times-Bold",
     fontSize: 19,
     textAlign: "center",
-    marginBottom: 2,
+    marginBottom: 6,
     color: "#000000",
   },
-  // Role: Times-Italic 10.5pt centered marginBottom 2
+  // Role: Times-Italic 10.5pt centered marginBottom 4
   role: {
     fontFamily: "Times-Italic",
     fontSize: 10.5,
     textAlign: "center",
-    marginBottom: 2,
+    marginBottom: 4,
     color: "#000000",
   },
   // 2. Contact row: centered, icons before each, separated by spaces, all on one line

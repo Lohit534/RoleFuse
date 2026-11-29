@@ -67,8 +67,8 @@ export function ResumePreview({
       style={{ fontFamily: "Times-Roman, 'Times New Roman', Times, serif", lineHeight: "1.35" }}
     >
       {/* 1. Header: Name & Role */}
-      <div className="text-center mb-1">
-        <h1 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-black mb-0.5">
+      <div className="text-center mb-2">
+        <h1 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-black mb-2">
           {resume.name}
         </h1>
         {resume.role && (

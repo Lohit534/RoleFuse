@@ -799,13 +799,22 @@ export function parseResume(rawText: string | ResumeData, originalText?: string)
   // Summary
   const summary = rawSections['SUMMARY'].map(l => stripMarkdownAsterisks(l)).join(' ').trim();
 
-  // Skills: Deduplicate by label so duplicate categories never appear
+  // Skills: Canonicalize and deduplicate by label so duplicate/overlapping categories never appear
+  const canonicalCategoryLabel = (rawLabel: string): string => {
+    const low = rawLabel.trim().toLowerCase();
+    if (/^(?:programming|programming languages|languages)$/.test(low)) return 'Programming Languages';
+    if (/^(?:frameworks\s*&\s*libraries|frameworks|libraries|core technologies|core competencies)$/.test(low)) return 'Frameworks & Libraries';
+    if (/^(?:tools|developer tools|developer tools\s*&\s*core competencies|tools\s*&\s*technologies)$/.test(low)) return 'Developer Tools';
+    if (/^(?:databases|databases\s*&\s*backend|databases\s*&\s*cloud)$/.test(low)) return 'Databases & Cloud';
+    return rawLabel.trim();
+  };
+
   const skillsMap = new Map<string, SkillCategory>();
   for (const line of rawSections['SKILLS']) {
     const clean = stripMarkdownAsterisks(line).replace(/^[•\-*\u2022]\s*/, '').trim();
     const colonIdx = clean.indexOf(':');
     if (colonIdx > 0 && colonIdx < 50) {
-      const label = clean.slice(0, colonIdx).trim();
+      const label = canonicalCategoryLabel(clean.slice(0, colonIdx).trim());
       const val = clean.slice(colonIdx + 1).trim();
       const normKey = label.toLowerCase().replace(/[^a-z0-9]/g, '');
       if (!skillsMap.has(normKey)) {
@@ -842,10 +851,10 @@ export function parseResume(rawText: string | ResumeData, originalText?: string)
     }
   }
 
-  // Filter out any leaked sentence fragments or soft skills from skill lines and deduplicate items internally with canonical names
-  const JUNK_SKILL_RE = /troubleshoot\s*network|issues\s*across|title\s*network|monitor\s*network|enterprise\s*monitoring|monitoring\s*tools|problem\s*solving/i;
+  // Filter out any leaked sentence fragments or soft skills from skill lines and deduplicate items GLOBALLY across all categories
+  const JUNK_SKILL_RE = /troubleshoot\s*network|issues\s*across|title\s*network|monitor\s*network|enterprise\s*monitoring|monitoring\s*tools|problem\s*solving|software\s*development/i;
+  const seenNormGlobal = new Set<string>();
   for (const [key, cat] of Array.from(skillsMap.entries())) {
-    const seenNorm = new Set<string>();
     const uniqueTerms: string[] = [];
     for (const s of cat.skills.split(',')) {
       const cleanItem = s.trim();
@@ -853,8 +862,8 @@ export function parseResume(rawText: string | ResumeData, originalText?: string)
       if (JUNK_SKILL_RE.test(cleanItem)) continue;
       const canon = canonicalizeSkill(cleanItem);
       const norm = normSkillKey(canon);
-      if (!seenNorm.has(norm)) {
-        seenNorm.add(norm);
+      if (norm && !seenNormGlobal.has(norm)) {
+        seenNormGlobal.add(norm);
         uniqueTerms.push(canon);
       }
     }

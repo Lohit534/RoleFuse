@@ -99,6 +99,22 @@ export async function POST(request: NextRequest) {
               }
             }
           }
+          // Also decode hex-encoded /URI <...> strings (used by some PDF writers)
+          const hexUriMatches = src.match(/\/URI\s*<([0-9A-Fa-f\s]+)>/gi);
+          if (hexUriMatches) {
+            for (const hm of hexUriMatches) {
+              const hex = hm.replace(/^\/URI\s*</i, "").replace(/>$/, "").replace(/\s+/g, "");
+              try {
+                const buf = Buffer.from(hex, "hex");
+                const decoded = hex.toUpperCase().startsWith("FEFF")
+                  ? buf.slice(2).swap16().toString("utf16le")
+                  : buf.toString("latin1");
+                if (/linkedin\.com|github\.com|https?:\/\//i.test(decoded)) {
+                  extractedLinks.add(decoded.trim());
+                }
+              } catch (_e) {}
+            }
+          }
           const directLinkMatches = src.match(/https?:\/\/(?:www\.)?(?:[a-z]{2,3}\.)?(?:linkedin\.com\/in\/[a-zA-Z0-9\-_./%]+|github\.com\/[a-zA-Z0-9\-_./%]+)/gi);
           if (directLinkMatches) {
             for (const u of directLinkMatches) {
