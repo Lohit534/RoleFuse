@@ -63,24 +63,24 @@ export default function ScoreClimbShowcase() {
     };
   }, [mounted]);
 
-  // Enterprise professional color palette
+  // Multi-stage semantic score palette (Red -> Amber -> Emerald/Teal)
   const getTheme = (s: number) => {
     if (s < 50) {
       return {
-        ringColor: "#64748B",
-        badge: "bg-slate-100 text-slate-700 border-slate-200",
+        ringColor: "#E11D48",
+        badge: "bg-rose-50 text-rose-700 border-rose-200",
         label: "Baseline: Needs Optimization",
       };
     } else if (s < 78) {
       return {
-        ringColor: "#0D9488",
-        badge: "bg-teal-50 text-[#087F6E] border-teal-200",
+        ringColor: "#D97706",
+        badge: "bg-amber-50 text-amber-700 border-amber-200",
         label: "Semantic Matching & Keyword Injection",
       };
     } else {
       return {
-        ringColor: "#087F6E",
-        badge: "bg-emerald-50 text-[#075E53] border-emerald-200",
+        ringColor: "#059669",
+        badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
         label: "Recruiter-Ready • High Interview Probability",
       };
     }
@@ -174,7 +174,7 @@ export default function ScoreClimbShowcase() {
               </div>
               <div className="w-full h-2 rounded-full bg-slate-200/80 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-slate-400 via-teal-500 to-[#087F6E] transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-600 transition-all duration-300"
                   style={{ width: `${score}%` }}
                 />
               </div>

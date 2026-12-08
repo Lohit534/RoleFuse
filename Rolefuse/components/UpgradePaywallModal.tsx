@@ -192,7 +192,7 @@ export default function UpgradePaywallModal() {
                 body: JSON.stringify({
                   planId,
                   billingCycle,
-                  price: billingCycle === "yearly" ? (planId === "promax" ? "₹2,388/yr" : "₹1,188/yr") : (planId === "promax" ? "₹199/mo" : "₹99/mo"),
+                  price: billingCycle === "yearly" ? (planId === "promax" ? "₹2,507/yr" : "₹1,247/yr") : (planId === "promax" ? "₹209/mo" : "₹104/mo"),
                   email: user.email,
                   name: user.user_metadata?.full_name || "",
                 }),
@@ -375,17 +375,21 @@ export default function UpgradePaywallModal() {
                 <div className="mt-3">
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-black text-slate-900">
-                      ₹99
+                      ₹104
                     </span>
                     <span className="text-xs text-slate-500 font-semibold">
                       /month
                     </span>
                   </div>
-                  {billingCycle === "yearly" && (
-                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      ₹1,188/yr · <span className="text-emerald-600 font-semibold">charged annually</span>
-                    </p>
-                  )}
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    {billingCycle === "yearly" ? (
+                      <>
+                        ₹1,247/yr &middot; <span className="text-emerald-600 font-semibold">incl. 5% GST</span>
+                      </>
+                    ) : (
+                      <span>₹99 + ₹5 GST &middot; final gateway price</span>
+                    )}
+                  </p>
                 </div>
                 <div className="border-t border-emerald-100 my-3" />
                 <ul className="space-y-1.5 text-xs text-slate-700 font-medium">
@@ -473,17 +477,21 @@ export default function UpgradePaywallModal() {
                 <div className="mt-3">
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-black text-slate-900">
-                      ₹199
+                      ₹209
                     </span>
                     <span className="text-xs text-slate-500 font-semibold">
                       /month
                     </span>
                   </div>
-                  {billingCycle === "yearly" && (
-                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      ₹2,388/yr · <span className="text-emerald-600 font-semibold">charged annually</span>
-                    </p>
-                  )}
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    {billingCycle === "yearly" ? (
+                      <>
+                        ₹2,507/yr &middot; <span className="text-emerald-600 font-semibold">incl. 5% GST</span>
+                      </>
+                    ) : (
+                      <span>₹199 + ₹10 GST &middot; final gateway price</span>
+                    )}
+                  </p>
                 </div>
                 <div className="border-t border-slate-100 my-3" />
                 <ul className="space-y-1.5 text-xs text-slate-700 font-medium">

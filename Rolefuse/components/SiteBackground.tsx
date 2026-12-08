@@ -15,9 +15,12 @@ import { usePathname } from "next/navigation";
  */
 export default function SiteBackground() {
   const pathname = usePathname();
-  const isLegalPage = pathname === "/privacy" || pathname === "/terms";
+  const isLegalOrDashboard =
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
+    pathname.startsWith("/dashboard");
 
-  if (isLegalPage) {
+  if (isLegalOrDashboard) {
     return null;
   }
 

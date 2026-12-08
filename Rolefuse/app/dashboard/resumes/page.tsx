@@ -87,7 +87,7 @@ export interface TemplateStyleOption {
   smallCaps: boolean;
 }
 
-export const TEMPLATE_STYLES: TemplateStyleOption[] = [
+const TEMPLATE_STYLES: TemplateStyleOption[] = [
   {
     id: "financial-analyst",
     name: "Classic Academic",
@@ -1381,23 +1381,23 @@ function ResumesPageContent() {
         <>
           <Navbar />
 
-          <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 sm:pb-10 flex flex-col gap-6">
+          <main className="flex-1 w-full flex flex-col gap-6">
             <ScrollFadeIn className="flex flex-col gap-6 w-full">
               {/* Header Details */}
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                  <h1 className="text-3xl sm:text-4xl font-black text-[#111827] tracking-tight flex items-center gap-2 select-none">
-                    My Resumes
+                  <h1 className="text-2xl sm:text-3xl font-semibold text-slate-800 tracking-[-0.02em] flex items-center gap-2 select-none">
+                    Resume Builder &amp; Saved Resumes
                   </h1>
-                  <p className="text-sm sm:text-base text-[#526176] font-normal mt-1">
-                    Manage your saved resumes. Edit, optimize, or create a new version anytime. ({resumes.length} / {maxLimit})
+                  <p className="text-sm text-slate-500 font-normal mt-1 tabular-nums">
+                    Build an ATS-ready resume from scratch or edit your saved versions. ({resumes.length} / {maxLimit})
                   </p>
                 </div>
 
                 <Button
                   onClick={() => handleCreateNewResume()}
                   disabled={actionLoading === "create" || resumes.length >= maxLimit}
-                  className="bg-[#087F6E] hover:bg-[#075E53] text-white font-bold h-9 text-xs rounded-xl px-5 flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                  className="bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white font-semibold h-10 text-xs rounded-xl px-5 flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   {actionLoading === "create" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1415,18 +1415,18 @@ function ResumesPageContent() {
                 
                 /* Empty state listing with visual ATS template cards */
                 <div className="space-y-8">
-                  <div className="flex flex-col items-center justify-center border border-dashed border-[#DCE7E9] rounded-3xl p-8 sm:p-10 text-center bg-white shadow-2xs">
-                    <div className="h-12 w-12 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-[#087F6E] mb-3">
+                  <div className="flex flex-col items-center justify-center border border-dashed border-slate-300 hover:border-teal-400 rounded-2xl p-8 sm:p-10 text-center bg-white transition-colors">
+                    <div className="h-12 w-12 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600 mb-3">
                       <FileText className="h-6 w-6" />
                     </div>
-                    <h3 className="font-heading font-extrabold text-[#111827] text-xl">Build Your First ATS Resume</h3>
-                    <p className="text-xs sm:text-sm text-[#526176] max-w-md mt-1 leading-relaxed font-normal">
+                    <h3 className="font-semibold text-slate-800 text-lg">Build Your First ATS Resume</h3>
+                    <p className="text-xs sm:text-sm text-slate-500 max-w-md mt-1 leading-relaxed font-normal">
                       Start from scratch or select a pre-engineered ATS template verified against Workday, Taleo, and Greenhouse parsers.
                     </p>
                     <div className="mt-5">
                       <Button 
                         onClick={() => handleCreateNewResume()}
-                        className="bg-[#087F6E] hover:bg-[#075E53] text-white font-bold text-xs rounded-xl px-6 h-10 shadow-xs cursor-pointer"
+                        className="bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white font-semibold text-xs rounded-xl px-6 h-10 cursor-pointer"
                       >
                         Create Blank Resume
                       </Button>

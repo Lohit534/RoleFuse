@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { useResumeStore } from "@/store/useResumeStore";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import ResumeInput from "@/components/ResumeInput";
 import JobDescriptionInput from "@/components/JobDescriptionInput";
 import KeywordBadges from "@/components/KeywordBadges";
@@ -460,6 +461,8 @@ export default function DashboardPage() {
   const sampleLoadedRef = useRef(false);
 
   const [viewMode, setViewMode] = useState<"result" | "editor">("editor");
+  const [workspaceTab, setWorkspaceTab] = useState<"workspace" | "quickstarts">("workspace");
+  const [quickstartSearch, setQuickstartSearch] = useState("");
 
   // Executive Overview Cards State (Latest Resume Scan & Job Tracker)
   const [latestScanInfo, setLatestScanInfo] = useState<{
@@ -1553,7 +1556,7 @@ export default function DashboardPage() {
     <div className="flex flex-col min-h-screen bg-transparent text-[#111827] font-sans">
       <Navbar refreshKey={refreshKey} />
 
-      <main className="relative flex-1 mx-auto max-w-[1280px] w-full px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-8 pb-28 sm:pb-8">
+      <main className="relative flex-1 mx-auto max-w-[1280px] w-full px-0 pt-1 sm:pt-2 pb-4 sm:pb-6">
 
         {/* ── LOADING OVERLAY ─────────────────────────────────────── */}
         {optimizing && (
@@ -1942,7 +1945,7 @@ export default function DashboardPage() {
                   {roadmapLoading ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                    <GeminiIcon className="h-3.5 w-3.5 mr-1.5" />
                   )}
                   {userPlan !== "owner" && userPlan !== "free" && roadmapUsageCount >= (userPlan === "promax" ? 15 : 5)
                     ? `Quota Reached (${roadmapUsageCount}/${userPlan === "promax" ? 15 : 5})`
@@ -1978,11 +1981,213 @@ export default function DashboardPage() {
           </div>
         ) : (
           /* ── INPUT WORKSPACE ──────────────────────────────────── */
-          <div className="space-y-4 sm:space-y-5 max-w-5xl mx-auto select-none">
+          <div className="space-y-6 select-none">
+            {/* Quick-action icon row: horizontally centered 56px rounded-2xl outlined icon tiles */}
+            <div className="flex items-start justify-start sm:justify-center gap-4 sm:gap-6 overflow-x-auto pb-1">
+              {[
+                {
+                  label: "ATS Optimizer",
+                  icon: GeminiIcon,
+                  onClick: () => setWorkspaceTab("workspace"),
+                },
+                {
+                  label: "Saved Resumes",
+                  icon: FileText,
+                  href: "/dashboard/resumes",
+                },
+                {
+                  label: "Import Resume",
+                  icon: BookmarkPlus,
+                  onClick: () => {
+                    setWorkspaceTab("workspace");
+                    setIsSavedResumesOpen(true);
+                  },
+                },
+                {
+                  label: "Resume Builder",
+                  icon: FileCheck2,
+                  href: "/resume-builder",
+                },
+                {
+                  label: "Job Tracker",
+                  icon: Briefcase,
+                  href: "/dashboard/job-tracker",
+                },
+                {
+                  label: "History",
+                  icon: History,
+                  href: "/dashboard/history",
+                },
+              ].map((action) => {
+                const Icon = action.icon;
+                const inner = (
+                  <div className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer">
+                    <div className="h-14 w-14 rounded-2xl border border-slate-200 bg-white group-hover:bg-teal-50 group-hover:border-teal-300 flex items-center justify-center text-slate-700 group-hover:text-teal-700 transition-colors duration-150">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="text-xs font-medium text-slate-700 group-hover:text-teal-700 whitespace-nowrap">
+                      {action.label}
+                    </span>
+                  </div>
+                );
+                return action.href ? (
+                  <Link
+                    key={action.label}
+                    href={action.href}
+                    className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-2xl"
+                  >
+                    {inner}
+                  </Link>
+                ) : (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={action.onClick}
+                    className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-2xl"
+                  >
+                    {inner}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Hero Banner Card (240px high, rounded-3xl, teal-900 to teal-500, Zomato-style dots) */}
+            <HeroOfferBanner
+              onOptimizeFocus={() => setWorkspaceTab("workspace")}
+              pricingHref="/dashboard/pricing"
+            />
+
+            {/* Underline-style Tabs: Workspace | Quickstarts */}
+            <div className="border-b border-slate-200 flex items-center gap-6">
+              <button
+                type="button"
+                onClick={() => setWorkspaceTab("workspace")}
+                className={`pb-3 text-sm font-semibold transition-colors cursor-pointer border-b-2 -mb-px focus-visible:outline-none ${
+                  workspaceTab === "workspace"
+                    ? "border-teal-600 text-teal-700"
+                    : "border-transparent text-slate-600 hover:text-teal-700"
+                }`}
+              >
+                Recents &amp; Optimizer
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkspaceTab("quickstarts")}
+                className={`pb-3 text-sm font-semibold transition-colors cursor-pointer border-b-2 -mb-px focus-visible:outline-none ${
+                  workspaceTab === "quickstarts"
+                    ? "border-teal-600 text-teal-700"
+                    : "border-transparent text-slate-600 hover:text-teal-700"
+                }`}
+              >
+                Quickstarts
+              </button>
+            </div>
+
+            {workspaceTab === "quickstarts" ? (
+              <div className="space-y-4">
+                <input
+                  type="search"
+                  value={quickstartSearch}
+                  onChange={(e) => setQuickstartSearch(e.target.value)}
+                  placeholder="Search tools and workflows..."
+                  className="w-full max-w-md h-10 bg-white text-slate-900 border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 rounded-xl px-3.5 text-sm focus:outline-none"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {[
+                    {
+                      title: "Optimize Existing Resume",
+                      desc: "Paste your resume and target JD to score and inject technical keywords.",
+                      href: "/dashboard",
+                      onClick: () => setWorkspaceTab("workspace"),
+                      tag: "Core Tool",
+                    },
+                    {
+                      title: "Try Sample Resume Scan",
+                      desc: "Load a pre-filled sample resume and job description to test the ATS scorer.",
+                      onClick: () => {
+                        setResumeText(SAMPLE_RESUME_TEXT);
+                        setJobDescription(SAMPLE_JD_TEXT);
+                        setWorkspaceTab("workspace");
+                      },
+                      tag: "Sample",
+                    },
+                    {
+                      title: "Saved Resumes",
+                      desc: "Manage your saved resume drafts and re-run optimizations anytime.",
+                      href: "/dashboard/resumes",
+                      tag: "Library",
+                    },
+                    {
+                      title: "ATS Resume Builder",
+                      desc: "Create a clean single-column resume from scratch with PDF & DOCX export.",
+                      href: "/resume-builder",
+                      tag: "Builder",
+                    },
+                    {
+                      title: "Job Application Tracker",
+                      desc: "Track Wishlist, Applied, Interviewing, and Offer stages in one board.",
+                      href: "/dashboard/job-tracker",
+                      tag: "Pipeline",
+                    },
+                    {
+                      title: "Optimization History",
+                      desc: "Review previous ATS score lifts and re-download past PDF/DOCX exports.",
+                      href: "/dashboard/history",
+                      tag: "Logs",
+                    },
+                  ]
+                    .filter(
+                      (c) =>
+                        !quickstartSearch.trim() ||
+                        c.title.toLowerCase().includes(quickstartSearch.toLowerCase()) ||
+                        c.desc.toLowerCase().includes(quickstartSearch.toLowerCase())
+                    )
+                    .map((card) =>
+                      card.href && !card.onClick ? (
+                        <Link
+                          key={card.title}
+                          href={card.href}
+                          className="rounded-2xl border border-slate-200 hover:border-teal-300 bg-white p-5 transition-all duration-150 flex flex-col justify-between gap-3"
+                        >
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md inline-block">
+                              {card.tag}
+                            </span>
+                            <h3 className="text-sm font-semibold text-slate-900">{card.title}</h3>
+                            <p className="text-xs text-slate-500 leading-relaxed">{card.desc}</p>
+                          </div>
+                          <span className="text-xs font-medium text-teal-600 inline-flex items-center gap-1">
+                            Open <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </Link>
+                      ) : (
+                        <button
+                          key={card.title}
+                          type="button"
+                          onClick={card.onClick}
+                          className="text-left rounded-2xl border border-slate-200 hover:border-teal-300 bg-white p-5 transition-all duration-150 flex flex-col justify-between gap-3 cursor-pointer"
+                        >
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md inline-block">
+                              {card.tag}
+                            </span>
+                            <h3 className="text-sm font-semibold text-slate-900">{card.title}</h3>
+                            <p className="text-xs text-slate-500 leading-relaxed">{card.desc}</p>
+                          </div>
+                          <span className="text-xs font-medium text-teal-600 inline-flex items-center gap-1">
+                            Launch <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </button>
+                      )
+                    )}
+                </div>
+              </div>
+            ) : (
+            <div className="space-y-5">
             {/* Split-panel: Resume | Job Description (Equal size and width, side-by-side) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-stretch w-full">
               {/* Resume Card */}
-              <div className="group flex-1 flex flex-col bg-white border border-[#DCE7E9] hover:border-[#087F6E]/50 rounded-2xl p-4 sm:p-6 transition-colors duration-200 shadow-xs">
+              <div className="group flex-1 flex flex-col bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-6 transition-colors duration-150">
                 <ResumeInput
                   value={resumeText}
                   onChange={setResumeText}
@@ -1992,7 +2197,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Job Description Card */}
-              <div className="group flex-1 flex flex-col bg-white border border-[#DCE7E9] hover:border-[#087F6E]/50 rounded-2xl p-4 sm:p-6 transition-colors duration-200 shadow-xs">
+              <div className="group flex-1 flex flex-col bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-6 transition-colors duration-150">
                 <JobDescriptionInput
                   value={jobDescription}
                   onChange={setJobDescription}
@@ -2002,11 +2207,11 @@ export default function DashboardPage() {
             </div>
 
             {/* Custom optimization instructions card */}
-            <div className="bg-white border border-[#DCE7E9] rounded-2xl p-4 sm:p-6 space-y-3 sm:space-y-4 shadow-xs">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-3">
               <div className="flex items-center gap-2">
-                <h4 className="font-heading font-bold text-xs sm:text-sm text-[#111827]">
+                <h4 className="font-semibold text-xs sm:text-sm text-slate-900">
                   Custom Guidance{" "}
-                  <span className="text-[#526176] font-normal">(Optional)</span>
+                  <span className="text-slate-500 font-normal">(Optional)</span>
                 </h4>
               </div>
               <input
@@ -2014,7 +2219,7 @@ export default function DashboardPage() {
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 placeholder="e.g. 'Emphasize engineering scale' or 'Keep it concise' or 'Focus on leadership'"
-                className="w-full h-10 bg-white text-[#111827] border border-[#DCE7E9] focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20 rounded-xl px-3.5 text-xs font-normal focus:outline-none"
+                className="w-full h-10 bg-white text-slate-900 border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 rounded-xl px-3.5 text-xs font-normal focus:outline-none"
               />
             </div>
 
@@ -2160,36 +2365,44 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              {/* Optimize My Resume (Right Side - Matching Border & Corner Radius with Available Scans) */}
-              <button
-                onClick={handleOptimize}
-                disabled={!resumeText?.trim() || !jobDescription?.trim() || optimizing || isPrechecking}
-                title={
+              {/* Optimize My Resume (Rectangle box with crisp multi-color moving border on hover/active) */}
+              <div
+                className={`relative w-full sm:w-auto rounded-md p-[1.5px] transition-all duration-200 ${
                   !resumeText?.trim() || !jobDescription?.trim()
-                    ? "Enter both resume and job description to enable optimization"
-                    : "Optimize My Resume"
-                }
-                className={`w-full sm:w-auto h-10 px-7 sm:px-8 py-2 rounded-md text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all duration-200 ${
-                  !resumeText?.trim() || !jobDescription?.trim()
-                    ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60 shadow-none select-none"
-                    : "bg-[#087F6E] hover:bg-[#065F53] active:scale-98 text-white border border-[#087F6E] shadow-xs hover:shadow cursor-pointer"
+                    ? "bg-slate-200"
+                    : "bg-[#087F6E] hover:ai-moving-border focus-within:ai-moving-border active:ai-moving-border"
                 }`}
               >
-                {optimizing ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-white" /> Optimizing Resume...
-                  </>
-                ) : isPrechecking ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-white" /> Analyzing Resume &amp; Missing Metrics...
-                  </>
-                ) : (
-                  <>
-                    <GeminiIcon className={`h-4 w-4 ${resumeText?.trim() && jobDescription?.trim() ? "text-white" : "text-slate-400"}`} />
-                    <span>Optimize My Resume</span>
-                  </>
-                )}
-              </button>
+                <button
+                  onClick={handleOptimize}
+                  disabled={!resumeText?.trim() || !jobDescription?.trim() || optimizing || isPrechecking}
+                  title={
+                    !resumeText?.trim() || !jobDescription?.trim()
+                      ? "Enter both resume and job description to enable optimization"
+                      : "Optimize My Resume"
+                  }
+                  className={`relative w-full sm:w-auto h-[37px] px-7 sm:px-8 py-2 rounded-[5px] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors duration-200 focus-visible:outline-none ${
+                    !resumeText?.trim() || !jobDescription?.trim()
+                      ? "bg-slate-100 text-slate-400 cursor-not-allowed opacity-60 select-none"
+                      : "bg-[#087F6E] hover:bg-[#065F53] active:scale-[0.99] text-white cursor-pointer"
+                  }`}
+                >
+                  {optimizing ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-white" /> Optimizing Resume...
+                    </>
+                  ) : isPrechecking ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-white" /> Analyzing Resume &amp; Missing Metrics...
+                    </>
+                  ) : (
+                    <>
+                      <GeminiIcon className={`h-4 w-4 ${resumeText?.trim() && jobDescription?.trim() ? "text-white" : "text-slate-400"}`} />
+                      <span>Optimize My Resume</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* ─── EXECUTIVE OVERVIEW SECTION (Latest Scan, LinkedIn, Job Tracker) ─── */}
@@ -2437,14 +2650,25 @@ export default function DashboardPage() {
 
             {/* Trust badges (Placed below overview boxes) */}
             <div className="flex flex-wrap justify-center items-center gap-x-6 sm:gap-x-8 gap-y-2.5 pt-6 text-[10px] sm:text-xs text-slate-500 font-medium select-none">
-              <span>No data sold</span>
-              <span className="text-slate-300">|</span>
-              <span>Results in ~30s</span>
-              <span className="text-slate-300">|</span>
-              <span>ATS Tested</span>
-              <span className="text-slate-300">|</span>
-              <span>Score improvement guaranteed</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+                <span>No data sold</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+                <span>Results in ~30s</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+                <span>ATS Tested</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+                <span>Score improvement guaranteed</span>
+              </span>
             </div>
+            </div>
+            )}
           </div>
         )}
       </main>

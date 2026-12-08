@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import DashboardShell from "@/components/DashboardShell";
 
 export const metadata: Metadata = {
   title: "RoleFuse Pricing — AI Resume Builder & Optimizer Plans",
@@ -25,5 +26,5 @@ export default function PricingLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <DashboardShell>{children}</DashboardShell>;
 }

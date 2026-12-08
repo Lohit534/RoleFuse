@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,10 @@ import { toast } from "react-hot-toast";
 import ScrollFadeIn from "@/components/ScrollFadeIn";
 import GstInvoiceModal, { InvoiceData } from "@/components/GstInvoiceModal";
 import { PricingSkeleton } from "@/components/SkeletonShimmer";
+import { useOffer } from "@/components/useOffer";
+import { applyOfferDiscount, formatCompactCountdown } from "@/lib/offer";
+import OfferCountdown from "@/components/OfferCountdown";
+import { GeminiIcon } from "@/components/icons/GeminiIcon";
 
 interface Plan {
   id: "free" | "premium" | "promax";
@@ -66,11 +70,11 @@ const PLANS: Plan[] = [
   {
     id: "premium",
     name: "Premium Pro",
-    priceMonthly: "₹99",
-    priceYearly: "₹1,188",
+    priceMonthly: "₹104",
+    priceYearly: "₹1,247",
     periodMonthly: "month",
     periodYearly: "year",
-    annualCharged: "₹99/month equivalent",
+    annualCharged: "₹104/month incl. GST",
     description: "For active job hunters targeting multiple roles.",
     features: [
       "20 AI resume optimizations per month",
@@ -90,11 +94,11 @@ const PLANS: Plan[] = [
   {
     id: "promax",
     name: "Pro Max",
-    priceMonthly: "₹199",
-    priceYearly: "₹2,388",
+    priceMonthly: "₹209",
+    priceYearly: "₹2,507",
     periodMonthly: "month",
     periodYearly: "year",
-    annualCharged: "₹199/month equivalent",
+    annualCharged: "₹209/month incl. GST",
     description: "For active career changers needing maximum optimization power, LinkedIn optimization, and AI cover letters.",
     features: [
       "90 AI resume optimizations per month",
@@ -193,6 +197,19 @@ export default function PricingPage() {
 
   // Early user offer loading state
   const [earlyUserLoading, setEarlyUserLoading] = useState(false);
+
+  // Festive Offer state (client-only after mount, auto-updates every 1s)
+  const { mounted: offerMounted, status: offerStatus, msLeft: offerMsLeft, offer } = useOffer();
+  const isOfferActive = offerMounted && offerStatus === "active";
+
+  // Sync billingCycle with ?billing=yearly in URL
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("billing") === "yearly") {
+      setBillingCycle("yearly");
+    }
+  }, []);
 
   // Load Razorpay Script dynamically
   useEffect(() => {
@@ -561,7 +578,39 @@ export default function PricingPage() {
     if (userId) {
       localStorage.setItem(`fastHire_billingCycle_${userId}`, cycle);
     }
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (cycle === "yearly") {
+        url.searchParams.set("billing", "yearly");
+      } else {
+        url.searchParams.delete("billing");
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
   };
+
+  const parsePlanAmount = (raw: string): number => {
+    const num = Number(String(raw || "0").replace(/[^0-9.]/g, ""));
+    return Number.isFinite(num) ? num : 0;
+  };
+
+  const formatINR = (amount: number): string =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    }).format(amount);
+
+  const paidPlans = PLANS.filter((p) => p.id !== "free");
+  const hasPaidPlans = paidPlans.length > 0;
+  const maxYearlySavePercent = paidPlans.reduce((best, p) => {
+    const m = parsePlanAmount(p.priceMonthly);
+    const y = parsePlanAmount(p.priceYearly);
+    if (m > 0 && y > 0 && y < m * 12) {
+      return Math.max(best, Math.round((1 - y / (m * 12)) * 100));
+    }
+    return best;
+  }, 0);
 
   if (authLoading) {
     return <PricingSkeleton />;
@@ -575,131 +624,210 @@ export default function PricingPage() {
 
         {/* Title details */}
         <ScrollFadeIn className="text-center space-y-4">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-[#111827] tracking-tight leading-[1.15]">
-            Choose the plan that <span className="bg-gradient-to-r from-[#087F6E] via-[#075E53] to-[#087F6E] bg-clip-text text-transparent">fits your goals</span>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-[-0.02em] leading-[1.15]">
+            Choose the plan that <span className="text-teal-600">fits your goals</span>
           </h1>
-          <p className="text-sm sm:text-base text-[#526176] max-w-xl mx-auto font-normal leading-relaxed">
+          <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto font-normal leading-relaxed">
             Get access to powerful AI tools and take control of your career journey.
           </p>
 
-          {/* Monthly / Yearly Toggle switch (2 months free yearly) */}
-          <div className="flex justify-center items-center gap-3 pt-2 select-none">
-            <button
-              onClick={() => handleBillingCycleChange("monthly")}
-              className={`text-xs font-bold px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${billingCycle === "monthly"
-                ? "bg-white text-[#111827] border border-[#DCE7E9] shadow-xs"
-                : "text-[#526176] hover:text-[#111827]"
-                }`}
-            >
-              Bill Monthly
-            </button>
-            <button
-              onClick={() => handleBillingCycleChange("yearly")}
-              className={`text-xs font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${billingCycle === "yearly"
-                ? "bg-white text-[#111827] border border-[#DCE7E9] shadow-xs"
-                : "text-[#526176] hover:text-[#111827]"
-                }`}
-            >
-              Bill Yearly
-              <Badge className="bg-[#E5F8F5] border border-[#D4F3EF] text-[#087F6E] text-[9px] font-bold px-1.5 py-0.5 rounded-md">
-                1 month free
-              </Badge>
-            </button>
-          </div>
+          {isOfferActive && (
+            <div className="inline-flex flex-col sm:flex-row items-center gap-3 px-4 py-2.5 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900">
+              <span className="text-xs font-semibold">
+                {offer.title}: {offer.discountPercent}% OFF paid plans
+              </span>
+              <OfferCountdown variant="light" />
+            </div>
+          )}
+
+          {/* Current Plan & Billing Button Bar */}
+          {userId && (
+            <div className="max-w-3xl mx-auto w-full rounded-2xl border border-slate-200 bg-white px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+              <div className="text-xs sm:text-sm text-slate-600">
+                You&apos;re currently on{" "}
+                <span className="font-semibold text-slate-900">
+                  {isOwner
+                    ? "Owner Unlimited"
+                    : currentPlan === "promax"
+                    ? "Pro Max"
+                    : currentPlan === "premium"
+                    ? "Premium Pro"
+                    : "Free Career Tier"}
+                </span>
+              </div>
+              <Link
+                href="/dashboard/billing"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 shrink-0"
+              >
+                <CreditCard className="h-3.5 w-3.5 text-slate-600" />
+                <span>Billing</span>
+              </Link>
+            </div>
+          )}
+
+          {/* Monthly / Yearly Toggle switch (shown only if at least one paid plan exists) */}
+          {hasPaidPlans && (
+            <div className="flex justify-center pt-2 select-none">
+              <div
+                role="group"
+                aria-label="Billing cycle"
+                className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200"
+              >
+                <button
+                  type="button"
+                  aria-pressed={billingCycle === "monthly"}
+                  onClick={() => handleBillingCycleChange("monthly")}
+                  className={`text-xs font-semibold px-4 py-2 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                    billingCycle === "monthly"
+                      ? "bg-white text-slate-900 border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={billingCycle === "yearly"}
+                  onClick={() => handleBillingCycleChange("yearly")}
+                  className={`text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                    billingCycle === "yearly"
+                      ? "bg-white text-slate-900 border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <span>Yearly</span>
+                  {maxYearlySavePercent > 0 && (
+                    <Badge className="bg-teal-50 border border-teal-200 text-teal-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-md">
+                      Save {maxYearlySavePercent}%
+                    </Badge>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Non-refundable policy notice */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center max-w-xl mx-auto select-none">
+          <div className="bg-[#FAFAFA] border border-slate-200 rounded-2xl p-3.5 text-center max-w-xl mx-auto select-none">
             <p className="text-[11px] text-slate-700 font-medium flex items-center justify-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#087F6E] shrink-0" />
+              <ShieldCheck className="h-4 w-4 text-teal-600 shrink-0" />
               <span><strong>Policy Notice:</strong> All payments &amp; plan switches are final. Money is <strong>strictly non-refundable</strong> under any circumstances.</span>
             </p>
           </div>
         </ScrollFadeIn>
 
-        {/* Pricing Cards Grid with Clean Neutral Borders & Aligned Cards */}
-        <ScrollFadeIn className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 max-w-5xl mx-auto w-full items-stretch">
+        {/* Pricing Cards Grid */}
+        <ScrollFadeIn className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto w-full items-stretch">
           {PLANS.map((plan) => {
             const isActive = Boolean(userId && currentPlan === plan.id);
-            const price = billingCycle === "monthly" ? plan.priceMonthly : plan.priceYearly;
-            const period = billingCycle === "monthly" ? plan.periodMonthly : plan.periodYearly;
+            const isPaidPlan = plan.id !== "free";
+            const isRecommended = Boolean(plan.popular);
 
-            const isPro = plan.id === "premium";
+            const monthlyNum = parsePlanAmount(plan.priceMonthly);
+            const yearlyNum = parsePlanAmount(plan.priceYearly);
+            const perMonthNum =
+              billingCycle === "yearly" && yearlyNum > 0
+                ? Math.round(yearlyNum / 12)
+                : monthlyNum;
+            const billedYearlyNum = yearlyNum > 0 ? yearlyNum : monthlyNum * 12;
+
+            const showOfferOnCard = isOfferActive && isPaidPlan;
+            const discountedPerMonth = applyOfferDiscount(
+              perMonthNum,
+              offerStatus,
+              offer.discountPercent
+            );
+            const discountedYearly = applyOfferDiscount(
+              billedYearlyNum,
+              offerStatus,
+              offer.discountPercent
+            );
 
             return (
               <div
                 key={plan.id}
-                className={`relative flex flex-col justify-between rounded-3xl transition-all duration-200 bg-white ${
-                  isActive
-                    ? "border-2 border-[#087F6E] shadow-sm ring-1 ring-[#087F6E]/10"
-                    : "border border-slate-200 hover:border-slate-300 shadow-2xs hover:shadow-xs"
+                className={`relative flex flex-col justify-between rounded-2xl transition-colors duration-150 bg-white ${
+                  isRecommended || isActive
+                    ? "border-2 border-teal-600"
+                    : "border border-slate-200 hover:border-teal-300"
                 }`}
               >
-                {/* Most Popular Badge in Middle */}
-                {isPro && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10">
-                    <span className="bg-[#087F6E] text-white px-3.5 py-1 font-bold text-[10px] uppercase tracking-wider rounded-full shadow-xs select-none inline-block whitespace-nowrap">
-                      Most Popular
+                {/* Most Popular Badge */}
+                {isRecommended && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
+                    <span className="bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 text-white px-3.5 py-1 font-semibold text-[10px] uppercase tracking-wider rounded-full select-none inline-block whitespace-nowrap">
+                      Most popular
                     </span>
                   </div>
                 )}
 
-                <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                <div className="p-6 flex-1 flex flex-col justify-between">
                   {/* Top Block: Badges, Title, Price, Divider & Features */}
                   <div className="space-y-5">
-                    {/* Top spacing */}
-                    <div className="h-2" />
+                    <div className="h-1" />
 
                     {/* Tier Title and Description */}
                     <div className="space-y-1.5">
-                      <h3 className="font-heading font-extrabold text-xl text-slate-900 select-none">
-                        {plan.name}
-                      </h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-bold text-lg text-slate-900 select-none">
+                          {plan.name}
+                        </h3>
+                        {showOfferOnCard && (
+                          <span className="bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
+                            {offer.discountPercent}% OFF
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-500 leading-relaxed font-normal min-h-[36px]">
                         {plan.description}
                       </p>
                     </div>
 
-                    {/* Price Tag */}
-                    <div className="pt-1">
-                      <div className="flex items-baseline">
-                        <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                          {plan.priceMonthly}
+                    {/* Price Tag (exact final payment gateway price incl. 5% GST) */}
+                    <div className="pt-1 space-y-1">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+                          {isPaidPlan ? formatINR(perMonthNum) : plan.priceMonthly}
                         </span>
-                        <span className="text-xs text-slate-500 font-semibold ml-1.5 uppercase tracking-wider">
+                        <span className="text-xs text-slate-500 font-medium uppercase tracking-wider">
                           / {plan.periodMonthly}
                         </span>
                       </div>
-                      {billingCycle === "yearly" && plan.id !== "free" ? (
-                        <p className="text-[11px] text-slate-500 font-medium mt-1">
-                          {plan.priceYearly}/yr · <span className="text-emerald-600 font-semibold">charged annually</span>
+
+                      {billingCycle === "yearly" && isPaidPlan ? (
+                        <p className="text-xs text-slate-500">
+                          billed {formatINR(billedYearlyNum)} per year (incl. 5% GST)
                         </p>
                       ) : (
-                        billingCycle === "monthly" && plan.id !== "free" && (
-                          <p className="text-[11px] text-slate-400 font-medium mt-1">
-                            Billed monthly
-                          </p>
+                        isPaidPlan && (
+                          <p className="text-xs text-slate-500">Billed monthly (incl. 5% GST)</p>
                         )
+                      )}
+
+                      {showOfferOnCard && (
+                        <p className="text-[11px] font-mono font-medium text-teal-700">
+                          Ends in {formatCompactCountdown(offerMsLeft)}
+                        </p>
                       )}
                     </div>
 
                     {/* Clean Border Divider */}
-                    <div className="border-t border-slate-100" />
+                    <div className="border-t border-slate-200" />
 
                     {/* Feature Items List */}
-                    <ul className="space-y-3">
+                    <ul className="space-y-2.5">
                       {plan.features.map((feature, idx) => (
                         <li key={idx} className="flex items-start gap-2.5 text-xs text-slate-700 font-medium">
-                          <Check className="h-4 w-4 shrink-0 text-[#087F6E] mt-0.5" />
+                          <Check className="h-4 w-4 shrink-0 text-teal-600 mt-0.5" />
                           <span className="leading-snug">{feature}</span>
                         </li>
                       ))}
                     </ul>
 
                     {/* First 50 Users Special Offer Box - shown inside Premium Pro, completely hidden once plan is taken */}
-                    {isPro && !isActive && currentPlan !== "premium" && currentPlan !== "promax" && (
-                      <div className="mt-4 p-3.5 rounded-2xl bg-teal-50 border border-teal-200 space-y-2 text-center select-none shadow-2xs">
-                        <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-[#087F6E]">
-                          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    {plan.id === "premium" && !isActive && currentPlan !== "premium" && currentPlan !== "promax" && (
+                      <div className="mt-4 p-3.5 rounded-2xl bg-teal-50 border border-teal-200 space-y-2 text-center select-none">
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-teal-700">
+                          <GeminiIcon className="h-3.5 w-3.5 shrink-0" />
                           <span>First 50 Users Early Offer</span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-snug">
@@ -709,7 +837,7 @@ export default function PricingPage() {
                           type="button"
                           disabled={earlyUserLoading}
                           onClick={handleAccessEarlyUser}
-                          className="w-full h-8 text-[11px] font-bold bg-[#087F6E] hover:bg-[#065F53] text-white rounded-lg shadow-xs cursor-pointer transition-all"
+                          className="w-full h-9 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-md cursor-pointer transition-colors"
                         >
                           {earlyUserLoading ? "Unlocking Access..." : "Access as Early User"}
                         </Button>
@@ -718,31 +846,42 @@ export default function PricingPage() {
                   </div>
 
                   {/* Actions CTA Trigger */}
-                  <div className="space-y-2 pt-6 mt-6 border-t border-slate-100">
-                    {isActive && plan.id !== "free" && expiresAt && (
-                      <div className="flex flex-col items-center justify-center gap-0.5 py-1 text-xs font-semibold text-slate-500">
+                  <div className="space-y-2 pt-5 mt-5 border-t border-slate-200">
+                    {isActive && isPaidPlan && expiresAt && (
+                      <div className="flex flex-col items-center justify-center gap-0.5 py-1 text-xs font-medium text-slate-500">
                         <span>
                           Plan ends: {new Date(expiresAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
                         </span>
                       </div>
                     )}
                     <Button
+                      disabled={isActive && !isOwner}
                       onClick={() => handlePlanAction(plan)}
-                      className={`w-full font-bold text-xs h-11 rounded-xl transition-all cursor-pointer ${
-                        isActive
-                          ? "bg-teal-50 border border-teal-200 text-[#087F6E] hover:bg-teal-100 shadow-2xs"
-                          : plan.id === "free"
-                          ? "bg-slate-100 hover:bg-slate-200 text-slate-800"
-                          : "bg-[#087F6E] hover:bg-[#065F53] text-white shadow-2xs"
+                      className={`w-full font-semibold text-xs h-10 rounded-md transition-all ${
+                        isActive && !isOwner
+                          ? "bg-teal-50 border border-teal-200 text-teal-700 cursor-not-allowed opacity-90"
+                          : !isPaidPlan
+                          ? "bg-white border border-slate-200 hover:bg-slate-50 text-slate-900 cursor-pointer"
+                          : "bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white cursor-pointer"
                       }`}
                     >
                       {isActive
-                        ? (isOwner ? "✓ Active (Owner Unlimited)" : "✓ Current Plan")
+                        ? isOwner
+                          ? `Simulate ${plan.name} (Active)`
+                          : "Current plan"
                         : !userId
-                        ? (plan.id === "free" ? "Get Started Free" : plan.cta)
-                        : plan.id === "free"
-                        ? "Free Plan"
-                        : (isOwner ? `Simulate ${plan.name}` : plan.cta)}
+                        ? !isPaidPlan
+                          ? "Get Started Free"
+                          : plan.cta
+                        : !isPaidPlan
+                        ? currentPlan && currentPlan !== "free"
+                          ? "Switch to Free Plan"
+                          : "Free Plan"
+                        : isOwner
+                        ? `Simulate ${plan.name}`
+                        : currentPlan && currentPlan !== "free"
+                        ? `Switch to ${plan.name}`
+                        : plan.cta}
                     </Button>
                   </div>
                 </div>
@@ -1028,8 +1167,6 @@ export default function PricingPage() {
           </div>
         </div>
       )}
-
-      <Footer />
     </div>
   );
 }

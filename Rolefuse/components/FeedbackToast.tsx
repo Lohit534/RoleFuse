@@ -8,6 +8,7 @@ interface FeedbackToastProps {
   isOpen: boolean;
   onClose: () => void;
   userEmail?: string | null;
+  anchored?: boolean;
 }
 
 type FeedbackType = "bug" | "feature" | "improvement" | "general";
@@ -26,7 +27,7 @@ const TYPE_OPTIONS: { id: FeedbackType; label: string; icon: React.ReactNode }[]
   { id: "general", label: "General", icon: <MessageSquare className="h-3.5 w-3.5 text-blue-400" /> },
 ];
 
-export default function FeedbackToast({ isOpen, onClose, userEmail }: FeedbackToastProps) {
+export default function FeedbackToast({ isOpen, onClose, userEmail, anchored = false }: FeedbackToastProps) {
   const [type, setType] = useState<FeedbackType>("general");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -107,10 +108,16 @@ export default function FeedbackToast({ isOpen, onClose, userEmail }: FeedbackTo
         onClick={onClose}
       />
 
-      {/* Below Right Corner modal wrapper — placed above bottom nav on mobile */}
-      <div className="fixed bottom-[max(76px,calc(env(safe-area-inset-bottom)+68px))] right-3 sm:bottom-6 sm:right-6 z-[100] pointer-events-none flex justify-end items-end">
+      {/* Popover wrapper: anchored directly below Feedback button when anchored=true, else bottom-right */}
+      <div
+        className={
+          anchored
+            ? "absolute right-0 top-full mt-2 z-[100] pointer-events-none flex justify-end"
+            : "fixed bottom-[max(76px,calc(env(safe-area-inset-bottom)+68px))] right-3 sm:bottom-6 sm:right-6 z-[100] pointer-events-none flex justify-end items-end"
+        }
+      >
         <div
-          className="w-[calc(100vw-24px)] max-w-[285px] sm:max-w-[340px] bg-white border border-slate-200 rounded-xl shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-150 pointer-events-auto select-none"
+          className="w-[calc(100vw-24px)] sm:w-[330px] max-w-[340px] bg-white border border-slate-200 rounded-xl shadow-lg animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto select-none"
           onClick={(e) => e.stopPropagation()}
         >
           {/* ── Compact Header ── */}
@@ -166,7 +173,7 @@ export default function FeedbackToast({ isOpen, onClose, userEmail }: FeedbackTo
               <button
                 onClick={handleSend}
                 disabled={!message.trim() || sending || sent}
-                className="h-7 sm:h-8 px-2.5 sm:px-3.5 bg-black hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] sm:text-xs font-semibold rounded-md sm:rounded-lg transition-colors cursor-pointer shrink-0 shadow-xs flex items-center justify-center gap-1"
+                className="h-7 sm:h-8 px-2.5 sm:px-3.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-1"
               >
                 {sending ? (
                   <span className="flex items-center gap-1">

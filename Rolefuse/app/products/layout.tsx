@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import DashboardShell from "@/components/DashboardShell";
 
 export const metadata: Metadata = {
   title: "RoleFuse — AI Career Suite, Resume Builder & Job Tracker",
@@ -27,5 +28,5 @@ export default function ProductsLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <DashboardShell>{children}</DashboardShell>;
 }

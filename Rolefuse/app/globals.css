@@ -8,8 +8,8 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans), 'Inter', sans-serif;
-  --font-heading: var(--font-heading), 'Plus Jakarta Sans', sans-serif;
-  --font-mono: var(--font-mono), 'JetBrains Mono', monospace;
+  --font-heading: var(--font-sans), 'Inter', sans-serif;
+  --font-mono: var(--font-sans), 'Inter', monospace;
 
   --color-surface: #f8fafc;
   --color-surface-dim: #f1f5f9;
@@ -53,67 +53,75 @@
   --radius-full: 9999px;
 }
 
-/* ── FasthireAI Premium Clean White Ground & Light Teal Shape Theme ─────────────── */
+/* ── RoleFuse Teal & White Design System ─────────────────────────────────── */
 :root {
+  --ink: #1F2937;
+  --soft: #F0FDFA;
   --background: #FFFFFF;
-  --foreground: #111827;
+  --foreground: #1F2937;
   --card: #FFFFFF;
-  --card-foreground: #111827;
+  --card-foreground: #1F2937;
   --popover: #FFFFFF;
-  --popover-foreground: #111827;
-  --primary: #087F6E;
+  --popover-foreground: #1F2937;
+  --primary: #0D9488;
+  --primary-hover: #0F766E;
   --primary-foreground: #FFFFFF;
-  --secondary: #075E53;
-  --secondary-foreground: #FFFFFF;
-  --muted: #E5F8F5;
+  --secondary: #FFFFFF;
+  --secondary-foreground: #1F2937;
+  --muted: #F0FDFA;
   --muted-foreground: #526176;
-  --accent: #D4F3EF;
-  --accent-foreground: #087F6E;
+  --accent: #CCFBF1;
+  --accent-foreground: #0F766E;
   --destructive: #DC2626;
-  --border: #DCE7E9;
-  --input: #DCE7E9;
-  --ring: #087F6E;
+  --border: #E2E8F0;
+  --input: #E2E8F0;
+  --ring: #14B8A6;
   --radius: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-banner: 1.5rem;
 
-  --sidebar: #FFFFFF;
+  --sidebar: #FAFAFA;
   --sidebar-foreground: #111827;
-  --sidebar-primary: #087F6E;
+  --sidebar-primary: #0D9488;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E5F8F5;
-  --sidebar-accent-foreground: #111827;
-  --sidebar-border: #DCE7E9;
-  --sidebar-ring: #087F6E;
+  --sidebar-accent: #F0FDFA;
+  --sidebar-accent-foreground: #0F766E;
+  --sidebar-border: #E2E8F0;
+  --sidebar-ring: #14B8A6;
 }
 
 .dark {
+  --ink: #111827;
+  --soft: #F0FDFA;
   --background: #FFFFFF;
   --foreground: #111827;
   --card: #FFFFFF;
   --card-foreground: #111827;
   --popover: #FFFFFF;
   --popover-foreground: #111827;
-  --primary: #087F6E;
+  --primary: #0D9488;
+  --primary-hover: #0F766E;
   --primary-foreground: #FFFFFF;
-  --secondary: #075E53;
-  --secondary-foreground: #FFFFFF;
-  --muted: #E5F8F5;
+  --secondary: #FFFFFF;
+  --secondary-foreground: #111827;
+  --muted: #F0FDFA;
   --muted-foreground: #526176;
-  --accent: #D4F3EF;
-  --accent-foreground: #087F6E;
+  --accent: #CCFBF1;
+  --accent-foreground: #0F766E;
   --destructive: #DC2626;
-  --border: #DCE7E9;
-  --input: #DCE7E9;
-  --ring: #087F6E;
+  --border: #E2E8F0;
+  --input: #E2E8F0;
+  --ring: #14B8A6;
   --radius: 0.75rem;
 
-  --sidebar: #FFFFFF;
+  --sidebar: #FAFAFA;
   --sidebar-foreground: #111827;
-  --sidebar-primary: #087F6E;
+  --sidebar-primary: #0D9488;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E5F8F5;
-  --sidebar-accent-foreground: #111827;
-  --sidebar-border: #DCE7E9;
-  --sidebar-ring: #087F6E;
+  --sidebar-accent: #F0FDFA;
+  --sidebar-accent-foreground: #0F766E;
+  --sidebar-border: #E2E8F0;
+  --sidebar-ring: #14B8A6;
 }
 
 @layer base {
@@ -123,16 +131,66 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans), 'Inter', sans-serif;
-    font-size: 16px;
-    line-height: 1.5;
-    letter-spacing: -0.01em;
+    font-size: 14px;
+    line-height: 1.6;
+    letter-spacing: normal;
     background-color: #FFFFFF !important;
-    color: #111827 !important;
+    color: var(--ink) !important;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading), 'Plus Jakarta Sans', sans-serif;
-    color: #111827;
+    font-family: var(--font-sans), 'Inter', sans-serif;
+    letter-spacing: -0.02em;
+    color: var(--ink);
   }
+}
+
+@keyframes banner-fill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.banner-fill-bar {
+  position: absolute;
+  inset-y: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 9999px;
+  background-color: #0D9488;
+  animation: banner-fill 4.5s linear forwards;
+}
+
+.banner-fill-bar-paused {
+  animation-play-state: paused;
+}
+
+@keyframes ai-border-move {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.ai-moving-border {
+  background: linear-gradient(
+    90deg,
+    #0D9488,
+    #06B6D4,
+    #3B82F6,
+    #10B981,
+    #F59E0B,
+    #0D9488
+  );
+  background-size: 300% 300%;
+  animation: ai-border-move 2.4s linear infinite;
 }
 
 /* ── Typography & Component Styling Helpers ───────────────── */
@@ -164,53 +222,43 @@
   box-shadow: 0 4px 20px -4px rgba(13, 110, 90, 0.12);
 }
 
-/* Primary Button — Brand Teal */
+/* Primary Button — Brand Teal Gradient */
 .btn-primary-gradient {
-  background: linear-gradient(135deg, #087F6E 0%, #075E53 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #0D9488 55%, #14B8A6 100%);
   color: #ffffff;
   border-radius: 0.75rem;
   font-family: var(--font-sans), 'Inter', sans-serif;
-  font-weight: 700;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  font-weight: 600;
+  transition: filter 0.15s ease;
 }
 .btn-primary-gradient:hover {
-  transform: scale(1.02);
-  box-shadow: 0 8px 20px -4px rgba(8, 127, 110, 0.35);
+  filter: brightness(0.95);
 }
 
 /* Secondary Button */
 .btn-secondary-glass {
   background: #FFFFFF;
-  border: 1px solid #DCE7E9;
-  color: #111827;
+  border: 1px solid #E2E8F0;
+  color: #0F172A;
   border-radius: 0.75rem;
   font-family: var(--font-sans), 'Inter', sans-serif;
   font-weight: 600;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.15s ease;
 }
 .btn-secondary-glass:hover {
-  background: #E5F8F5;
-  border-color: #087F6E;
-  color: #087F6E;
+  background: #F0FDFA;
+  border-color: #5EEAD4;
+  color: #0F766E;
 }
 
-/* Global brand teal mappings for post-login dashboard components */
-[class*="bg-[#0d6e5a]"] {
-  background-color: #087F6E !important;
+/* Removed broad [class*="bg-[#087F6E]"] wildcard rules because they matched selection:bg-[#087F6E]/15 on root page wrappers */
+
+.ats-resume-document,
+.ats-resume-document * {
+  color: #000000;
 }
-[class*="hover:bg-[#094d3f]"]:hover,
-[class*="hover:bg-[#0a5a49]"]:hover,
-[class*="hover:bg-[#0b5c4b]"]:hover {
-  background-color: #075E53 !important;
-}
-[class*="text-[#0d6e5a]"] {
-  color: #087F6E !important;
-}
-[class*="border-[#0d6e5a]"] {
-  border-color: #087F6E !important;
-}
-[class*="focus:border-[#0d6e5a]"]:focus {
-  border-color: #087F6E !important;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Monospace Input Editor */

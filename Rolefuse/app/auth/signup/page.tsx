@@ -110,8 +110,8 @@ function SignupFormContent() {
 
         {/* Top Brand Header */}
         <div className="relative z-10">
-          <Link href="/" className="inline-flex items-center gap-3 select-none group w-fit transition-transform hover:scale-[1.02]">
-            <img src="/logo.svg" alt="RoleFuse Logo" className="h-8 w-8 object-contain" />
+          <Link href="/" className="inline-flex items-center gap-2.5 select-none group w-fit transition-transform hover:scale-[1.02]">
+            <img src="/logo.svg" alt="RoleFuse Logo" className="h-6 w-6 object-contain" />
             <span className="font-extrabold text-[24px] tracking-tight text-[#111827]">
               RoleFuse
             </span>
@@ -181,7 +181,7 @@ function SignupFormContent() {
         {/* Mobile Brand Bar */}
         <div className="flex lg:hidden justify-between items-center w-full mb-8">
           <Link href="/" className="inline-flex items-center gap-2 select-none">
-            <img src="/logo.svg" alt="RoleFuse" className="h-6 w-6 object-contain" />
+            <img src="/logo.svg" alt="RoleFuse" className="h-[18px] w-[18px] object-contain" />
             <span className="font-extrabold text-lg text-[#111827]">RoleFuse</span>
           </Link>
           <Link href="/" className="text-xs font-semibold text-[#526176] hover:text-[#111827]">

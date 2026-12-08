@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import DashboardShell from "@/components/DashboardShell";
 
 export const metadata: Metadata = {
   title: "RoleFuse — Career Blog, ATS Guides & Resume Formatting Resources",
@@ -27,5 +28,5 @@ export default function ResourcesLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <DashboardShell>{children}</DashboardShell>;
 }

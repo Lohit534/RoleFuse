@@ -1071,12 +1071,16 @@ function DetailView({ resume, userPlan, onBack, onDelete }: DetailViewProps) {
                 </div>
               </div>
 
-              {/* Increased Teal ATS progress bar line */}
+              {/* Multi-color ATS score progress bar line */}
               <div className="space-y-1.5 pt-1">
                 <div className="h-5 sm:h-5.5 bg-slate-100 rounded-full overflow-hidden p-1 border border-slate-200/90 shadow-inner relative flex items-center">
                   <div
-                    className="h-full bg-linear-to-r from-[#094d3f] via-[#0d6e5a] to-[#14b8a6] rounded-full transition-all duration-1000 ease-out flex items-center justify-end pr-2 shadow-xs"
-                    style={{ width: `${animatedBarWidth}%` }}
+                    className="h-full rounded-full transition-all duration-1000 ease-out flex items-center justify-end pr-2 shadow-xs"
+                    style={{
+                      width: `${animatedBarWidth}%`,
+                      background:
+                        "linear-gradient(90deg, #f97316 0%, #f59e0b 32%, #10b981 66%, #0d9488 85%, #06b6d4 100%)",
+                    }}
                   >
                     {animatedBarWidth >= 28 && (
                       <span className="text-[10px] font-black text-white drop-shadow-xs select-none">

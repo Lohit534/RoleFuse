@@ -25,12 +25,13 @@ export default function Footer() {
   const trustLinks = [
     { label: "Privacy policy", href: "/privacy" },
     { label: "Terms", href: "/terms" },
+    { label: "Refund policy", href: "/refund-policy" },
     { label: "Support", href: "mailto:support@rolefuse.in", isExternal: true },
     { label: "Contact us", href: "mailto:contact@rolefuse.in", isExternal: true },
   ];
 
   const accountLinks = [
-    { label: "Pricing & Plans", href: "/dashboard/pricing" },
+    { label: "Pricing & Plans", href: "/pricing" },
     { label: "Billing & Invoices", href: "/dashboard/billing" },
     { label: "Optimization History", href: "/dashboard/history" },
     { label: "Sign In", href: "/auth/login" },

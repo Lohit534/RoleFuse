@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import { supabase } from "@/lib/supabase/client";
 import {
   Sparkles,
@@ -86,8 +87,8 @@ export default function ProductsPage() {
       name: "AI Resume Optimizer",
       tagline: "Tailor your resume against any target job description in under 30 seconds",
       badge: "Core AI Tool",
-      icon: <Sparkles className="h-6 w-6 text-[#087F6E]" />,
-      badgeColor: "bg-teal-50 text-[#087F6E] border-teal-200",
+      icon: <GeminiIcon className="h-6 w-6 text-teal-600" />,
+      badgeColor: "bg-teal-50 text-teal-700 border-teal-200",
       description:
         "Our neural optimization engine analyzes your resume against any job posting. It identifies missing keywords, rewrites bullet points for quantifiable impact, and boosts ATS compatibility scores by an average of 57+ points.",
       highlights: [
@@ -422,23 +423,23 @@ export default function ProductsPage() {
   ];
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FAFC] text-[#111827] font-sans selection:bg-[#087F6E]/15 selection:text-[#087F6E]">
+    <div className="flex flex-col min-h-screen bg-white text-slate-800 font-sans selection:bg-teal-100 selection:text-teal-900">
       <Navbar />
 
       <main className="flex-1">
         {/* Hero Section */}
         <section className="relative overflow-hidden pt-12 pb-16 md:pt-16 md:pb-20 border-b border-slate-200 bg-white">
-          <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
             {/* Top Badge & Header */}
             <div className="text-center space-y-4 max-w-3xl mx-auto">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-[#087F6E] text-xs font-semibold">
-                <Sparkles className="h-3.5 w-3.5" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold">
+                <GeminiIcon className="h-3.5 w-3.5" />
                 <span>The Complete RoleFuse Career Platform</span>
               </div>
 
-              <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
+              <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-[-0.02em] text-slate-800 leading-[1.12]">
                 Every Tool You Need to <br />
-                <span className="text-[#087F6E]">Land More Tech &amp; Corporate Interviews</span>
+                <span className="text-teal-600">Land More Tech &amp; Corporate Interviews</span>
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
@@ -448,7 +449,7 @@ export default function ProductsPage() {
             </div>
 
             {/* Split Showcase: Content on Left + Reduced Size Image on Right */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-slate-50 border border-slate-200 rounded-3xl p-6 sm:p-8 lg:p-10 shadow-xs">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-[#FAFAFA] border border-slate-200 rounded-2xl p-6 sm:p-8 lg:p-10">
               {/* Left Column: Useful Information & Features */}
               <div className="lg:col-span-7 space-y-5 text-left">
                 <div className="space-y-2">

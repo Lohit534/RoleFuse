@@ -63,7 +63,7 @@ export function ResumePreview({
 
   return (
     <div
-      className={`w-full max-w-3xl mx-auto bg-white text-black p-6 sm:p-10 rounded-xl shadow-sm border border-slate-200 select-text ${className}`}
+      className={`ats-resume-document w-full max-w-3xl mx-auto bg-white text-black p-6 sm:p-10 rounded-xl border border-slate-200 select-text ${className}`}
       style={{ fontFamily: "Times-Roman, 'Times New Roman', Times, serif", lineHeight: "1.35" }}
     >
       {/* 1. Header: Name & Role */}

@@ -19,7 +19,7 @@ import {
   Lock,
   FileText,
   Sparkles,
-  DollarSign,
+  IndianRupee,
   Gift,
   Menu,
   X,
@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { LinkedInIcon } from "@/components/icons/LinkedInIcon";
 import { GeminiIcon } from "@/components/icons/GeminiIcon";
+import Logo from "@/components/Logo";
 import { CreditInfo } from "@/types";
 import { toast } from "react-hot-toast";
 import SupportChatbot from "@/components/SupportChatbot";
@@ -62,23 +63,25 @@ interface NavbarProps {
 export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<User | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (key && key.startsWith("sb-") && key.endsWith("-auth-token")) {
-            const raw = localStorage.getItem(key);
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (parsed?.user) return parsed.user as User;
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("sb-") && key.endsWith("-auth-token")) {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.user) {
+              setUser(parsed.user as User);
+              break;
             }
           }
         }
-      } catch {}
-    }
-    return null;
-  });
+      }
+    } catch {}
+  }, []);
   const [credits, setCredits] = useState<CreditInfo | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -342,7 +345,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     { label: "Resumes", href: "/dashboard/resumes", icon: <FileText className="h-4 w-4" /> },
     { label: "Job Tracker", href: "/dashboard/job-tracker", icon: <Briefcase className="h-4 w-4" /> },
     { label: "History", href: "/dashboard/history", icon: <History className="h-4 w-4" /> },
-    { label: "Pricing", href: "/dashboard/pricing", icon: <DollarSign className="h-4 w-4" /> },
+    { label: "Pricing", href: "/dashboard/pricing", icon: <IndianRupee className="h-4 w-4" /> },
     {
       label: "LinkedIn Optimizer",
       href: "/dashboard/linkedin-optimizer",
@@ -415,23 +418,28 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     }
   };
 
+  // Authenticated users on app/product/resource/pricing routes use DashboardShell (unified sidebar + top bar + profile)
+  const usesDashboardShell =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/products") ||
+    pathname.startsWith("/resources") ||
+    pathname.startsWith("/pricing") ||
+    pathname.startsWith("/ats-resume");
+
+  if (usesDashboardShell && user) {
+    return null;
+  }
+
   return (
     <>
-      <nav className="border-t-[3px] border-t-[#087F6E] border-b border-[#DCE7E9] bg-white text-[#111827] sticky top-0 z-50 shadow-xs select-none">
+      <nav className="border-b border-slate-200 bg-white text-slate-900 sticky top-0 z-50 select-none">
         <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-8 lg:px-12">
           <div className="flex h-16 items-center justify-between relative">
             {/* Left: Brand logo & Dashboard internal navigation */}
             <div className="flex items-center gap-7">
               {/* Brand Logo */}
-              <Link href="/" className="flex items-center gap-2 group select-none">
-                <img
-                  src="/logo.svg"
-                  alt="RoleFuse Logo"
-                  className="h-5 w-5 object-contain group-hover:scale-105 transition-transform"
-                />
-                <span className="font-heading font-black text-[19px] tracking-tight text-[#111827] leading-none">
-                  RoleFuse
-                </span>
+              <Link href="/" className="flex items-center group select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-lg">
+                <Logo />
               </Link>
 
               {/* Inside Dashboard: Direct subpage tabs */}
@@ -592,6 +600,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
 
                           <button
                             onClick={() => {
+                              if (!user) {
+                                handleProtectedNavigate("/dashboard/mock-interview");
+                                return;
+                              }
                               if (!isOwner && !isProMax) {
                                 setActiveMenu(null);
                                 useUpgradeModalStore.getState().openModal({
@@ -614,7 +626,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                                 <span className="text-xs font-bold text-slate-900 group-hover:text-[#087F6E] transition-colors line-clamp-1">
                                   AI Mock Interview Coach
                                 </span>
-                                {!isOwner && !isProMax && (
+                                {user && !isOwner && !isProMax && (
                                   <span className="text-[10px] font-semibold text-slate-800 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-full shrink-0 tracking-normal inline-flex items-center">
                                     MAX
                                   </span>
@@ -628,6 +640,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
 
                           <button
                             onClick={() => {
+                              if (!user) {
+                                handleProtectedNavigate("/dashboard/linkedin-optimizer");
+                                return;
+                              }
                               if (!isOwner && !isProMax) {
                                 setActiveMenu(null);
                                 useUpgradeModalStore.getState().openModal({
@@ -650,7 +666,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                                 <span className="text-xs font-bold text-slate-900 group-hover:text-[#087F6E] transition-colors line-clamp-1">
                                   LinkedIn Profile Optimizer
                                 </span>
-                                {!isOwner && !isProMax && (
+                                {user && !isOwner && !isProMax && (
                                   <span className="text-[10px] font-semibold text-slate-800 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-full shrink-0 tracking-normal inline-flex items-center">
                                     MAX
                                   </span>
@@ -854,7 +870,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
 
                   {/* 3. Pricing */}
                   <Link
-                    href="/dashboard/pricing"
+                    href={user ? "/dashboard/pricing" : "/pricing"}
                     className={`px-3 py-2 text-[14px] font-medium rounded-lg transition-colors ${
                       pathname === "/dashboard/pricing" || pathname === "/pricing"
                         ? "text-[#087F6E] bg-teal-50 font-semibold"
@@ -1327,7 +1343,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                             onClick={() => setIsDropdownOpen(false)}
                             className="flex items-center gap-2 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100/70 transition-colors"
                           >
-                            <DollarSign className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-400 shrink-0" />
+                            <IndianRupee className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-400 shrink-0" />
                             <span>Pricing Plans</span>
                           </Link>
                           <Link
@@ -1513,11 +1529,11 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
             <span>ATS Resume</span>
           </Link>
           <Link
-            href="/dashboard/pricing"
+            href={user ? "/dashboard/pricing" : "/pricing"}
             onClick={() => setIsMobileMenuOpen(false)}
             className="flex items-center gap-2.5 text-sm font-semibold text-[#111827] hover:text-[#087F6E] py-1.5"
           >
-            <DollarSign className="h-4 w-4 text-[#087F6E]" />
+            <IndianRupee className="h-4 w-4 text-[#087F6E]" />
             <span>Pricing</span>
           </Link>
           <Link
@@ -1694,7 +1710,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
       <ReferralModal isOpen={isReferralOpen} onClose={() => setIsReferralOpen(false)} />
       <DemoVideoModal isOpen={isDemoModalOpen} onClose={() => setIsDemoModalOpen(false)} />
       <DataPreferencesModal isOpen={isDataPreferencesOpen} onClose={() => setIsDataPreferencesOpen(false)} />
-      <UpgradePaywallModal />
+      {user && <UpgradePaywallModal />}
       <MonthlyNotificationModal credits={credits} userEmail={user?.email} />
     </>
   );

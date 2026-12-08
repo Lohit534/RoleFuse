@@ -1,9 +1,9 @@
 import React from "react";
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
-import { Toaster } from "react-hot-toast";
+import { Inter } from "next/font/google";
 import SiteBackground from "@/components/SiteBackground";
 import HomescreenPrompt from "@/components/HomescreenPrompt";
+import OfferAnnouncementBar from "@/components/OfferAnnouncementBar";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -13,24 +13,11 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-heading",
-  display: "swap",
-  preload: false,
-});
-
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-  preload: false,
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -246,7 +233,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`h-full ${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`h-full ${inter.variable}`}>
       <head>
         <meta name="norton-safeweb-site-verification" content="I-HR2IAX7LA75LSGHTF8HPWDV28BSRGRULI27TR9XPREBA5T1EATLMP0WBUJBBV10BLANWC0A0G19NAAVWX67VTPWYDCXOPBS4PK-3P1YLV36CX0BPKEJB5-YP6TKYE5" />
         <meta name="theme-color" content="#FFFFFF" />
@@ -289,42 +276,11 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
-      <body className="min-h-screen bg-white text-[#111827] flex flex-col antialiased font-sans relative selection:bg-[#087F6E]/15 selection:text-[#087F6E]">
+      <body className="min-h-screen bg-white text-teal-900 flex flex-col antialiased font-sans relative selection:bg-teal-100 selection:text-teal-900">
         <SiteBackground />
         <HomescreenPrompt />
-        <Toaster
-          position="top-center"
-          gutter={8}
-          toastOptions={{
-            duration: 3500,
-            style: {
-              background: "#0f172a",
-              color: "#f8fafc",
-              padding: "11px 18px",
-              borderRadius: "14px",
-              fontSize: "13.5px",
-              fontWeight: "500",
-              letterSpacing: "-0.01em",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              maxWidth: "min(440px, 92vw)",
-              width: "auto",
-            },
-            success: {
-              duration: 0,
-              style: {
-                display: "none",
-              },
-            },
-            error: {
-              iconTheme: {
-                primary: "#f43f5e",
-                secondary: "#0f172a",
-              },
-              duration: 4500,
-            },
-          }}
-        />
         <div className="flex flex-col min-h-screen flex-1 relative z-0">
+          <OfferAnnouncementBar />
           <main className="flex-1 flex flex-col">
             {children}
           </main>

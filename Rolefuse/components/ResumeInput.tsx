@@ -114,7 +114,7 @@ export default function ResumeInput({
       {/* Header with Title and Segmented Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
         <div>
-          <h3 className="font-heading font-extrabold text-[#111827] text-base tracking-tight flex items-center gap-1.5">
+          <h3 className="font-heading font-bold text-slate-900 text-base tracking-[-0.02em] flex items-center gap-1.5">
             <span>1 · Your resume</span>
           </h3>
           <p className="text-xs text-[#526176] font-normal mt-0.5">
@@ -122,34 +122,32 @@ export default function ResumeInput({
           </p>
         </div>
 
-        {/* Segmented Tab Control: Upload file first, then Paste text */}
-        <div className="bg-[#F1F5F7] p-1 rounded-xl flex items-center gap-1 shrink-0 w-full sm:w-auto overflow-x-auto border border-slate-200/60 shadow-xs">
+        {/* Segmented Tab Control: Clean outline-only tabs */}
+        <div className="bg-transparent p-1 rounded-xl flex items-center gap-1 shrink-0 w-full sm:w-auto overflow-x-auto border border-slate-200">
           <button
             type="button"
             onClick={() => setActiveTab("upload")}
-            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "upload"
-                ? "bg-white text-[#087F6E] shadow-xs"
-                : "text-[#526176] hover:text-[#087F6E]"
-            }`}
+            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap border ${activeTab === "upload"
+              ? "bg-transparent border-teal-500 text-teal-700"
+              : "border-transparent text-slate-600 hover:text-teal-700"
+              }`}
           >
             Upload file
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("paste")}
-            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "paste"
-                ? "bg-white text-[#087F6E] shadow-xs"
-                : "text-[#526176] hover:text-[#087F6E]"
-            }`}
+            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap border ${activeTab === "paste"
+              ? "bg-transparent border-teal-500 text-teal-700"
+              : "border-transparent text-slate-600 hover:text-teal-700"
+              }`}
           >
             Paste text
           </button>
           <button
             type="button"
             onClick={() => onOpenSavedResumes?.()}
-            className="flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg text-[#526176] hover:text-[#087F6E] transition-all cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-transparent text-slate-600 hover:text-teal-700 transition-colors cursor-pointer whitespace-nowrap"
           >
             Saved resumes
           </button>
@@ -176,23 +174,23 @@ export default function ResumeInput({
           ) : (
             <div
               {...getRootProps()}
-              className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all duration-200 min-h-[290px] flex flex-col items-center justify-center ${
+              className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors duration-200 min-h-[290px] flex flex-col items-center justify-center bg-transparent ${
                 isDragActive
-                  ? "border-[#087F6E] bg-[#E5F8F5] shadow-sm"
-                  : "border-[#DCE7E9] bg-[#F9FBFC] hover:border-[#087F6E]/60 hover:bg-[#F5FAFA]"
+                  ? "border-teal-600 bg-teal-50/30"
+                  : "border-teal-500 hover:border-teal-600"
               }`}
             >
               <input {...getInputProps()} />
-              <div className="h-12 w-12 rounded-2xl bg-[#E5F8F5] text-[#087F6E] border border-[#D4F3EF] flex items-center justify-center mb-3">
+              <div className="h-12 w-12 rounded-2xl bg-transparent text-teal-600 border border-teal-300 flex items-center justify-center mb-3">
                 <UploadCloud className="h-6 w-6" />
               </div>
-              <p className="text-sm font-bold text-[#111827]">
+              <p className="text-sm font-semibold text-slate-800">
                 {isDragActive ? "Drop the resume here..." : "Drag & drop your resume file"}
               </p>
-              <p className="text-xs text-[#526176] mt-1">Supports PDF, DOCX, or DOC (Max 5MB)</p>
+              <p className="text-xs text-slate-500 mt-1">Supports PDF, DOCX, or DOC (Max 5MB)</p>
               <button
                 type="button"
-                className="mt-4 px-4 py-2 bg-white border border-[#DCE7E9] hover:border-[#087F6E] text-[#087F6E] text-xs font-bold rounded-xl shadow-xs transition-colors"
+                className="mt-4 px-4 py-2 bg-transparent border border-teal-500 hover:border-teal-600 hover:bg-teal-50 text-teal-700 text-xs font-semibold rounded-xl transition-colors"
               >
                 Browse file
               </button>
@@ -233,7 +231,7 @@ export default function ResumeInput({
             autoComplete="off"
             spellCheck={false}
             data-lpignore="true"
-            className="flex-1 min-h-[290px] h-full overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed border border-[#DCE7E9] bg-white text-[#111827] placeholder:text-[#526176]/50 focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20 rounded-xl resize-y p-3.5 pr-4 transition-colors"
+            className="flex-1 min-h-[290px] h-full overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 rounded-xl resize-y p-3.5 pr-4 transition-colors"
           />
 
           <div className="flex items-center justify-between mt-2 text-[11px] text-[#526176]">

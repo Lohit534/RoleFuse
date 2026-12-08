@@ -91,7 +91,7 @@ export default function JobDescriptionInput({
       {/* Header with Title and Segmented Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
         <div>
-          <h3 className="font-heading font-extrabold text-[#111827] text-base tracking-tight flex items-center gap-1.5">
+          <h3 className="font-heading font-bold text-slate-900 text-base tracking-[-0.02em] flex items-center gap-1.5">
             <span>2 · The job you want</span>
           </h3>
           <p className="text-xs text-[#526176] font-normal mt-0.5">
@@ -202,7 +202,7 @@ export default function JobDescriptionInput({
             autoComplete="off"
             spellCheck={false}
             data-lpignore="true"
-            className={`flex-1 min-h-[290px] h-full overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed bg-white text-[#111827] placeholder:text-[#526176]/50 rounded-xl resize-y p-3.5 pr-4 transition-colors ${
+            className={`flex-1 min-h-[290px] h-full overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed bg-white text-slate-900 placeholder:text-slate-400 rounded-xl resize-y p-3.5 pr-4 transition-colors ${
               isOverLimit
                 ? "border-rose-400 focus:border-rose-500"
                 : "border border-[#DCE7E9] focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20"

@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import {
   Search,
   Key,
@@ -77,19 +78,19 @@ const ALL_RESOURCES = [
 
 export default function ResourcesPage() {
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FAFC] text-[#111827] font-sans selection:bg-[#087F6E]/15 selection:text-[#087F6E]">
+    <div className="flex flex-col min-h-screen bg-white text-slate-800 font-sans selection:bg-teal-100 selection:text-teal-900">
       <Navbar />
 
       <main className="flex-1">
         {/* Header Hero */}
         <section className="bg-white border-b border-slate-200 pt-12 pb-16 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-[1240px] mx-auto space-y-10">
+          <div className="max-w-6xl mx-auto space-y-10">
             <div className="text-center space-y-4 max-w-3xl mx-auto">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-[#087F6E] text-xs font-bold">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold">
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>Career Resources &amp; Guides</span>
               </div>
-              <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-semibold text-slate-800 tracking-[-0.02em] leading-tight">
                 RoleFuse Career &amp; ATS Knowledge Hub
               </h1>
               <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
@@ -99,7 +100,7 @@ export default function ResourcesPage() {
             </div>
 
             {/* Split Layout: Useful text on Left + Reduced Size Image on Right */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-slate-50 border border-slate-200 rounded-3xl p-6 sm:p-8 lg:p-10 shadow-xs">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-[#FAFAFA] border border-slate-200 rounded-2xl p-6 sm:p-8 lg:p-10">
               {/* Left Column: Useful Editorial Text */}
               <div className="lg:col-span-7 space-y-5 text-left">
                 <div className="space-y-2">
@@ -137,8 +138,8 @@ export default function ResourcesPage() {
                   </div>
 
                   <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-1 shadow-2xs">
-                    <div className="flex items-center gap-2 font-bold text-xs text-slate-900">
-                      <Sparkles className="h-4 w-4 text-[#087F6E] shrink-0" />
+                    <div className="flex items-center gap-2 font-semibold text-xs text-slate-800">
+                      <GeminiIcon className="h-4 w-4 text-teal-600 shrink-0" />
                       <span>Actionable Bullets</span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
