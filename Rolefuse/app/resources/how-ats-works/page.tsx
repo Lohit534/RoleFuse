@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   Search,
@@ -36,6 +37,9 @@ export default function HowAtsWorksPage() {
               Understand the exact parsing pipeline and candidate ranking algorithms used by
               Workday, Taleo, Greenhouse, and Lever before your resume ever reaches human eyes.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="howAtsWorks" pricingHref="/pricing" />
           </div>
         </section>
 

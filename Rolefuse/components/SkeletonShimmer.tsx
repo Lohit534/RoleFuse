@@ -4,21 +4,24 @@ import React, { CSSProperties, ReactNode } from "react";
 import { motion } from "motion/react";
 
 /**
- * FastHire AI - Pure Dynamic Motion Skeleton Shimmer Components
- * Connected to FastHire brand palette: Clean white, subtle slate borders, brand teal (#0d6e5a).
- * No hardcoded static fake values — pure animated shimmer bones reflecting dynamic layout.
+ * RoleFuse - Shimmer Loaders
+ * - History, Pricing, AI Coach, and Cover Letter use clean stacked rectangle shimmers.
+ * - All remaining pages use a centered RoleFuse logo shimmer with no loading text.
  */
 
-const BONE_BASE = "rgba(226, 232, 240, 0.55)";
-const BONE_HIGHLIGHT = "rgba(8, 127, 110, 0.08)";
-const SHIMMER_GRADIENT = `linear-gradient(90deg, rgba(226, 232, 240, 0.5) 0%, rgba(241, 245, 249, 0.9) 35%, rgba(8, 127, 110, 0.08) 50%, rgba(241, 245, 249, 0.9) 65%, rgba(226, 232, 240, 0.5) 100%)`;
-const shimmerAnimate = { backgroundPosition: ["-200% 0", "200% 0"] };
+const SHIMMER_GRADIENT =
+  "linear-gradient(90deg, rgba(241, 245, 249, 0.9) 0%, rgba(226, 232, 240, 0.85) 35%, rgba(248, 250, 252, 1) 50%, rgba(226, 232, 240, 0.85) 65%, rgba(241, 245, 249, 0.9) 100%)";
+
+const LOGO_SHIMMER_SWEEP =
+  "linear-gradient(110deg, rgba(15, 23, 42, 0.55) 20%, rgba(15, 23, 42, 0.22) 50%, rgba(15, 23, 42, 0.55) 80%)";
+
+const shimmerAnimate = { backgroundPosition: ["200% 0", "-200% 0"] };
 
 export const Bone = ({
   width = "100%",
   height = 16,
   borderRadius = 8,
-  duration = 2.4,
+  duration = 1.6,
   className = "",
   style,
 }: {
@@ -31,14 +34,14 @@ export const Bone = ({
 }) => (
   <motion.div
     animate={shimmerAnimate}
-    transition={{ duration, ease: [0.4, 0, 0.2, 1], repeat: Infinity }}
-    className={`claude-shimmer ${className}`}
+    transition={{ duration, ease: "linear", repeat: Infinity }}
+    className={className}
     style={{
       width,
       height,
       borderRadius,
       background: SHIMMER_GRADIENT,
-      backgroundSize: "250% 100%",
+      backgroundSize: "200% 100%",
       flexShrink: 0,
       ...style,
     }}
@@ -46,8 +49,8 @@ export const Bone = ({
 );
 
 export const Shimmer = ({
-  duration = 2.4,
-  borderRadius = "8px",
+  duration = 1.6,
+  borderRadius = "12px",
   style,
   className = "",
   children,
@@ -60,12 +63,12 @@ export const Shimmer = ({
 }) => (
   <motion.div
     animate={shimmerAnimate}
-    transition={{ duration, ease: [0.4, 0, 0.2, 1], repeat: Infinity }}
-    className={`claude-shimmer ${className}`}
+    transition={{ duration, ease: "linear", repeat: Infinity }}
+    className={className}
     style={{
       borderRadius,
       background: SHIMMER_GRADIENT,
-      backgroundSize: "250% 100%",
+      backgroundSize: "200% 100%",
       overflow: "hidden",
       ...style,
     }}
@@ -74,973 +77,191 @@ export const Shimmer = ({
   </motion.div>
 );
 
-/**
- * Top Navbar Skeleton shared across page loaders
- */
+function ShimmerRowCard() {
+  return (
+    <Bone
+      width="100%"
+      height={112}
+      borderRadius={16}
+      className="border border-slate-200/70"
+    />
+  );
+}
+
+export function ShimmerPageLoader({
+  fullScreen = false,
+  count = 4,
+}: {
+  label?: string;
+  fullScreen?: boolean;
+  count?: number;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading"
+      className={`${
+        fullScreen ? "min-h-screen" : "min-h-[68vh]"
+      } w-full flex items-center justify-center px-4 sm:px-6 py-10 select-none`}
+    >
+      <div className="w-full max-w-3xl mx-auto space-y-4">
+        {Array.from({ length: count }).map((_, idx) => (
+          <ShimmerRowCard key={idx} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ShimmerSectionLoader({ count = 3 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading"
+      className="w-full max-w-3xl mx-auto space-y-4 py-4 select-none"
+    >
+      {Array.from({ length: Math.max(1, Math.min(count, 4)) }).map((_, idx) => (
+        <ShimmerRowCard key={idx} />
+      ))}
+    </div>
+  );
+}
+
+export function LogoShimmerLoader({
+  fullScreen = false,
+  compact = false,
+}: {
+  fullScreen?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading"
+      className={`${
+        compact ? "py-16" : fullScreen ? "min-h-screen" : "min-h-[68vh]"
+      } w-full flex items-center justify-center select-none`}
+    >
+      <motion.div
+        animate={{ opacity: [0.65, 1, 0.65], scale: [0.97, 1.03, 0.97], backgroundPosition: ["200% 0", "-200% 0"] }}
+        transition={{
+          opacity: { duration: 1.6, ease: "easeInOut", repeat: Infinity },
+          scale: { duration: 1.6, ease: "easeInOut", repeat: Infinity },
+          backgroundPosition: { duration: 1.5, ease: "linear", repeat: Infinity },
+        }}
+        className="h-10 w-10"
+        style={{
+          background: LOGO_SHIMMER_SWEEP,
+          backgroundSize: "200% 100%",
+          WebkitMaskImage: "url(/logo.svg)",
+          maskImage: "url(/logo.svg)",
+          WebkitMaskRepeat: "no-repeat",
+          maskRepeat: "no-repeat",
+          WebkitMaskPosition: "center",
+          maskPosition: "center",
+          WebkitMaskSize: "contain",
+          maskSize: "contain",
+        }}
+      />
+    </div>
+  );
+}
+
 export function NavbarSkeleton() {
-  return (
-    <div className="border-b border-slate-200 bg-white h-16 px-4 sm:px-8 flex items-center justify-between shadow-xs sticky top-0 z-40 select-none">
-      <div className="flex items-center gap-7">
-        <div className="flex items-center gap-2.5">
-          <Bone width={32} height={32} borderRadius={10} duration={1.2} />
-          <Bone width={110} height={20} borderRadius={6} duration={1.2} />
-        </div>
-        <div className="hidden md:flex items-center gap-5">
-          <Bone width={65} height={14} borderRadius={6} duration={1.2} />
-          <Bone width={65} height={14} borderRadius={6} duration={1.2} />
-          <Bone width={80} height={14} borderRadius={6} duration={1.2} />
-          <Bone width={55} height={14} borderRadius={6} duration={1.2} />
-          <Bone width={55} height={14} borderRadius={6} duration={1.2} />
-          <Bone width={50} height={14} borderRadius={6} duration={1.2} />
-        </div>
-      </div>
-      <div className="flex items-center gap-3">
-        <Bone width={36} height={36} borderRadius="50%" duration={1.2} />
-      </div>
-    </div>
-  );
+  return null;
 }
 
-/**
- * 1. DASHBOARD OPTIMIZER SKELETON
- * Dynamic skeleton for /dashboard (2-column layout)
- */
-export function DashboardSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-[1280px] w-full px-4 sm:px-6 lg:px-8 py-7 flex flex-col gap-6">
-        {/* Header Title & Quota Pill */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2.5">
-              <Bone width={230} height={28} borderRadius={8} duration={1.3} />
-              <Bone width={75} height={22} borderRadius={12} duration={1.3} />
-            </div>
-            <Bone width={380} height={14} borderRadius={6} duration={1.3} />
-          </div>
-          <div className="flex items-center gap-3">
-            <Bone width={130} height={36} borderRadius={12} duration={1.3} />
-          </div>
-        </div>
-
-        {/* 2-Column Optimizer Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left Column: Resume Input */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <Bone width={24} height={24} borderRadius={6} duration={1.4} />
-                <Bone width={170} height={18} borderRadius={6} duration={1.4} />
-              </div>
-              <Bone width={90} height={28} borderRadius={8} duration={1.4} />
-            </div>
-
-            <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 flex flex-col items-center justify-center gap-3 bg-slate-50/50">
-              <Bone width={44} height={44} borderRadius="50%" duration={1.4} />
-              <Bone width={200} height={16} borderRadius={6} duration={1.4} />
-              <Bone width={140} height={12} borderRadius={4} duration={1.4} />
-            </div>
-
-            <div className="space-y-2.5 pt-2">
-              <Bone width="100%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="92%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="96%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="85%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="70%" height={14} borderRadius={4} duration={1.4} />
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 mt-auto">
-              <Bone width={90} height={12} borderRadius={4} duration={1.4} />
-              <Bone width={110} height={28} borderRadius={8} duration={1.4} />
-            </div>
-          </div>
-
-          {/* Right Column: Job Description Input */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <Bone width={24} height={24} borderRadius={6} duration={1.4} />
-                <Bone width={180} height={18} borderRadius={6} duration={1.4} />
-              </div>
-              <Bone width={110} height={28} borderRadius={8} duration={1.4} />
-            </div>
-
-            <div className="space-y-3 py-2 flex-1">
-              <Bone width="100%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="95%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="88%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="98%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="76%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="90%" height={14} borderRadius={4} duration={1.4} />
-              <Bone width="60%" height={14} borderRadius={4} duration={1.4} />
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 mt-auto">
-              <Bone width={100} height={12} borderRadius={4} duration={1.4} />
-              <Bone width={100} height={28} borderRadius={8} duration={1.4} />
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom CTA Action Card */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="space-y-1.5 text-center sm:text-left">
-            <Bone width={220} height={18} borderRadius={6} duration={1.5} />
-            <Bone width={320} height={12} borderRadius={4} duration={1.5} />
-          </div>
-          <Bone width={210} height={46} borderRadius={14} duration={1.5} />
-        </div>
-      </main>
-    </div>
-  );
+/* ── Rectangle Shimmer Pages (History, Pricing, AI Coach, Cover Letter) ── */
+export function HistoryListSkeleton({ count = 3 }: { count?: number }) {
+  return <ShimmerSectionLoader count={count} />;
 }
 
-/**
- * 2. RESUMES GRID SKELETON
- * Pure dynamic shimmer placeholder cards matching the Resume library grid
- */
-export function ResumesGridSkeleton({ count = 2 }: { count?: number }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch select-none">
-      {Array.from({ length: Math.max(1, count) }).map((_, idx) => (
-        <div key={idx} className="border border-slate-200 bg-white rounded-2xl p-5 shadow-xs flex flex-col justify-between min-h-[160px] space-y-4">
-          <div className="flex justify-between items-start gap-4">
-            <div className="space-y-2 flex-1">
-              <Bone width={idx % 2 === 0 ? "70%" : "55%"} height={18} borderRadius={6} duration={1.3} />
-              <Bone width="40%" height={11} borderRadius={4} duration={1.3} />
-            </div>
-            <Bone width={44} height={22} borderRadius={12} duration={1.3} />
-          </div>
-          <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
-            <Bone width="100%" height={36} borderRadius={20} duration={1.3} />
-            <Bone width={36} height={36} borderRadius={12} duration={1.3} />
-          </div>
-        </div>
-      ))}
-
-      {/* Dashed "+ New Resume" Placeholder Card */}
-      <div className="border-2 border-dashed border-slate-200/90 rounded-2xl p-5 flex flex-col items-center justify-center min-h-[160px] gap-2.5 bg-slate-50/40">
-        <Bone width={24} height={24} borderRadius={6} duration={1.4} />
-        <Bone width={95} height={14} borderRadius={4} duration={1.4} />
-      </div>
-    </div>
-  );
-}
-
-/**
- * 2b. FULL RESUMES PAGE SKELETON
- */
-export function ResumesSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 sm:pb-10 flex flex-col gap-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="space-y-1.5">
-            <Bone width={160} height={28} borderRadius={8} duration={1.3} />
-            <Bone width={90} height={13} borderRadius={4} duration={1.3} />
-          </div>
-          <Bone width={130} height={36} borderRadius={20} duration={1.3} />
-        </div>
-
-        <ResumesGridSkeleton />
-      </main>
-    </div>
-  );
-}
-
-/**
- * 3. JOB TRACKER SKELETON
- * Pure dynamic shimmer matching Job Tracker: 4 Metric Cards + 5 Kanban Columns
- */
-export function JobTrackerSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 pt-4 sm:pt-8 pb-28 sm:pb-8 flex flex-col gap-6">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Bone width={24} height={24} borderRadius={6} duration={1.3} />
-              <Bone width={250} height={28} borderRadius={8} duration={1.3} />
-            </div>
-            <Bone width={420} height={13} borderRadius={4} duration={1.3} />
-          </div>
-
-          <div className="flex items-center gap-2 self-end md:self-auto">
-            <Bone width={220} height={36} borderRadius={20} duration={1.3} />
-            <Bone width={100} height={36} borderRadius={20} duration={1.3} />
-          </div>
-        </div>
-
-        {/* 4 Metric Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-              <div className="space-y-2">
-                <Bone width={90} height={10} borderRadius={4} duration={1.4} />
-                <Bone width={36} height={28} borderRadius={6} duration={1.4} />
-              </div>
-              <Bone width={32} height={32} borderRadius={10} duration={1.4} />
-            </div>
-          ))}
-        </div>
-
-        {/* 5 Kanban Columns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-start">
-          {[1, 2, 3, 4, 5].map((colIdx) => (
-            <div key={colIdx} className="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-3 flex flex-col gap-3 min-h-[440px]">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 px-1">
-                <div className="flex items-center gap-2">
-                  <Bone width={8} height={8} borderRadius="50%" duration={1.4} />
-                  <Bone width={75} height={14} borderRadius={4} duration={1.4} />
-                </div>
-                <Bone width={20} height={20} borderRadius="50%" duration={1.4} />
-              </div>
-
-              {colIdx < 4 ? (
-                <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs space-y-2.5">
-                  <div className="space-y-1">
-                    <Bone width="80%" height={14} borderRadius={4} duration={1.4} />
-                    <Bone width="60%" height={11} borderRadius={4} duration={1.4} />
-                  </div>
-                  <Bone width="90%" height={18} borderRadius={6} duration={1.4} />
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                    <Bone width={40} height={10} borderRadius={3} duration={1.4} />
-                    <Bone width={24} height={14} borderRadius={3} duration={1.4} />
-                  </div>
-                </div>
-              ) : (
-                <div className="border border-dashed border-slate-200 rounded-xl p-8 flex items-center justify-center text-center bg-white/40 min-h-[160px]">
-                  <Bone width={85} height={12} borderRadius={4} duration={1.4} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </main>
-    </div>
-  );
-}
-
-/**
- * 4. HISTORY LIST SKELETON
- * Pure dynamic shimmer matching Resume History list rows (No fake static text)
- */
-export function HistoryListSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <div className="flex flex-col gap-3 select-none">
-      {Array.from({ length: Math.max(1, count) }).map((_, idx) => (
-        <div
-          key={idx}
-          className="flex items-center justify-between p-3.5 sm:p-4 px-5 sm:px-6 rounded-full border border-slate-200 bg-white shadow-2xs hover:shadow-xs transition-all"
-        >
-          {/* Left: Score Pill & Title Details */}
-          <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-            {/* Score pill shimmer */}
-            <div className="h-8 px-3.5 rounded-full bg-slate-50 border border-slate-200/90 flex items-center gap-1.5 shrink-0">
-              <Bone width={18} height={12} borderRadius={3} duration={1.3} />
-              <span className="text-slate-300 text-xs font-bold select-none">&rarr;</span>
-              <Bone width={18} height={12} borderRadius={3} duration={1.3} />
-            </div>
-
-            {/* Title & Date shimmer */}
-            <div className="space-y-1.5 min-w-0 flex-1">
-              <Bone width={idx % 2 === 0 ? "55%" : "40%"} height={16} borderRadius={4} duration={1.3} />
-              <div className="flex items-center gap-2">
-                <Bone width={12} height={12} borderRadius={2} duration={1.3} />
-                <Bone width={100} height={10} borderRadius={3} duration={1.3} />
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Improvement Badge & Chevron shimmer */}
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0 pl-2">
-            <div className="h-6 px-3 rounded-full bg-emerald-50 border border-emerald-200/60 flex items-center justify-center">
-              <Bone width={24} height={12} borderRadius={3} duration={1.3} />
-            </div>
-            <div className="w-4 h-4 flex items-center justify-center text-slate-300 font-bold text-base select-none">
-              &rsaquo;
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * 4b. FULL HISTORY PAGE SKELETON
- */
 export function HistorySkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-5xl w-full px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 sm:pb-10 flex flex-col gap-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
-          <div className="flex items-center gap-3">
-            <div className="h-7 w-7 rounded-xl bg-teal-50 flex items-center justify-center text-[#0d6e5a] shadow-2xs">
-              <Bone width={18} height={18} borderRadius={4} duration={1.2} />
-            </div>
-            <div className="space-y-1">
-              <Bone width={160} height={24} borderRadius={6} duration={1.2} />
-              <Bone width={240} height={12} borderRadius={4} duration={1.2} />
-            </div>
-          </div>
-
-          <Bone width={130} height={36} borderRadius={20} duration={1.2} />
-        </div>
-
-        <HistoryListSkeleton />
-      </main>
-    </div>
-  );
+  return <ShimmerPageLoader />;
 }
 
-/**
- * 5. PRICING SKELETON
- */
 export function PricingSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-[1180px] w-full px-4 sm:px-6 lg:px-8 py-9 flex flex-col gap-8">
-        <div className="flex flex-col items-center text-center gap-3">
-          <Bone width={260} height={32} borderRadius={8} duration={1.3} />
-          <Bone width={420} height={16} borderRadius={6} duration={1.3} />
-          <div className="pt-3">
-            <Bone width={210} height={40} borderRadius={20} duration={1.3} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-          {[
-            { title: "Free Career Tier", isPopular: false },
-            { title: "Premium Pro", isPopular: true },
-            { title: "Pro Max", isPopular: false }
-          ].map((plan, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-2xl p-6 shadow-sm flex flex-col gap-5 border border-slate-200"
-            >
-              {plan.isPopular && (
-                <div className="self-start -mt-3">
-                  <Bone width={90} height={20} borderRadius={10} duration={1.4} />
-                </div>
-              )}
-              <div className="space-y-1.5">
-                <Bone width={130} height={20} borderRadius={6} duration={1.4} />
-                <Bone width={200} height={12} borderRadius={4} duration={1.4} />
-              </div>
-
-              <div className="flex items-baseline gap-1 py-1">
-                <Bone width={70} height={36} borderRadius={8} duration={1.4} />
-                <Bone width={50} height={14} borderRadius={4} duration={1.4} />
-              </div>
-
-              <Bone width="100%" height={40} borderRadius={12} duration={1.4} />
-
-              <div className="space-y-3 pt-3 border-t border-slate-100 flex-1">
-                {[1, 2, 3, 4, 5].map((f) => (
-                  <div key={f} className="flex items-center gap-2.5">
-                    <Bone width={16} height={16} borderRadius="50%" duration={1.4} />
-                    <Bone width={f % 2 === 0 ? "75%" : "88%"} height={12} borderRadius={4} duration={1.4} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
-    </div>
-  );
+  return <ShimmerPageLoader />;
 }
 
-/**
- * 6. BILLING SKELETON
- */
+export function MockInterviewSkeleton() {
+  return <ShimmerPageLoader />;
+}
+
+export function CoverLetterSkeleton() {
+  return <ShimmerPageLoader />;
+}
+
+/* ── Logo Shimmer Pages (All Remaining) ── */
+export function DashboardSkeleton() {
+  return <LogoShimmerLoader />;
+}
+
+export function ResumesGridSkeleton({ count: _count = 3 }: { count?: number }) {
+  return <LogoShimmerLoader compact />;
+}
+
+export function ResumesSkeleton() {
+  return <LogoShimmerLoader />;
+}
+
+export function JobTrackerSkeleton() {
+  return <LogoShimmerLoader />;
+}
+
 export function BillingSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-[1100px] w-full px-4 sm:px-6 lg:px-8 py-7 flex flex-col gap-6">
-        <div className="border-b border-slate-200/80 pb-5 space-y-2">
-          <Bone width={230} height={28} borderRadius={8} duration={1.3} />
-          <Bone width={360} height={14} borderRadius={6} duration={1.3} />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <Bone width={120} height={18} borderRadius={6} duration={1.4} />
-              <Bone width={80} height={24} borderRadius={12} duration={1.4} />
-            </div>
-            <Bone width={160} height={26} borderRadius={8} duration={1.4} />
-            <Bone width={220} height={12} borderRadius={4} duration={1.4} />
-            <div className="pt-2 border-t border-slate-100 flex gap-2">
-              <Bone width={110} height={34} borderRadius={8} duration={1.4} />
-              <Bone width={120} height={34} borderRadius={8} duration={1.4} />
-            </div>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <Bone width={130} height={18} borderRadius={6} duration={1.4} />
-              <Bone width={90} height={14} borderRadius={4} duration={1.4} />
-            </div>
-            <div className="flex items-center gap-3">
-              <Bone width={40} height={30} borderRadius={8} duration={1.4} />
-              <Bone width="100%" height={12} borderRadius={6} duration={1.4} />
-            </div>
-            <Bone width={240} height={12} borderRadius={4} duration={1.4} />
-            <div className="pt-2 border-t border-slate-100">
-              <Bone width={130} height={34} borderRadius={8} duration={1.4} />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <Bone width={140} height={18} borderRadius={6} duration={1.5} />
-            <Bone width={80} height={14} borderRadius={4} duration={1.5} />
-          </div>
-
-          <div className="space-y-3">
-            {[1, 2, 3].map((row) => (
-              <div key={row} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <Bone width={32} height={32} borderRadius={8} duration={1.5} />
-                  <div className="space-y-1">
-                    <Bone width={130} height={14} borderRadius={4} duration={1.5} />
-                    <Bone width={90} height={10} borderRadius={4} duration={1.5} />
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Bone width={60} height={18} borderRadius={10} duration={1.5} />
-                  <Bone width={80} height={28} borderRadius={8} duration={1.5} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader />;
 }
 
-/**
- * 7. ADMIN SKELETON
- */
-export function AdminUsersSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 select-none">
-      {Array.from({ length: count }).map((_, idx) => (
-        <div key={idx} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3.5">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <Bone width={36} height={36} borderRadius={12} duration={1.3} />
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <Bone width="65%" height={14} borderRadius={4} duration={1.3} />
-                <Bone width="80%" height={10} borderRadius={3} duration={1.3} />
-              </div>
-            </div>
-            <Bone width={55} height={20} borderRadius={8} duration={1.3} />
-          </div>
-
-          <div className="border-t border-slate-200/80 pt-3 space-y-2">
-            <div className="flex justify-between items-center">
-              <Bone width={70} height={10} borderRadius={3} duration={1.3} />
-              <Bone width={85} height={10} borderRadius={3} duration={1.3} />
-            </div>
-            <div className="flex justify-between items-center">
-              <Bone width={90} height={10} borderRadius={3} duration={1.3} />
-              <Bone width={50} height={10} borderRadius={3} duration={1.3} />
-            </div>
-            <div className="flex justify-between items-center">
-              <Bone width={75} height={10} borderRadius={3} duration={1.3} />
-              <Bone width={65} height={10} borderRadius={3} duration={1.3} />
-            </div>
-          </div>
-
-          <div className="border-t border-slate-200/80 pt-3 flex items-center justify-between">
-            <Bone width={60} height={12} borderRadius={3} duration={1.3} />
-            <Bone width={90} height={26} borderRadius={8} duration={1.3} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+export function AdminUsersSkeleton({ count: _count = 3 }: { count?: number }) {
+  return <LogoShimmerLoader compact />;
 }
 
-export function AdminTicketsSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <div className="space-y-3 select-none">
-      {Array.from({ length: count }).map((_, idx) => (
-        <div key={idx} className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between shadow-2xs">
-          <div className="flex items-center gap-3 flex-1">
-            <Bone width={36} height={36} borderRadius={10} duration={1.3} />
-            <div className="space-y-1.5 flex-1">
-              <Bone width="45%" height={14} borderRadius={4} duration={1.3} />
-              <Bone width="65%" height={10} borderRadius={3} duration={1.3} />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Bone width={60} height={22} borderRadius={10} duration={1.3} />
-            <Bone width={70} height={30} borderRadius={8} duration={1.3} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+export function AdminTicketsSkeleton({ count: _count = 3 }: { count?: number }) {
+  return <LogoShimmerLoader compact />;
 }
 
 export function AdminSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col select-none">
-      <NavbarSkeleton />
-
-      <main className="flex-1 mx-auto max-w-[1280px] w-full px-4 sm:px-6 lg:px-8 py-7 flex flex-col gap-6">
-        <div className="border-b border-slate-200/80 pb-5 space-y-2">
-          <Bone width={210} height={28} borderRadius={8} duration={1.3} />
-          <Bone width={340} height={14} borderRadius={6} duration={1.3} />
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-2">
-              <Bone width={100} height={14} borderRadius={4} duration={1.4} />
-              <Bone width={70} height={26} borderRadius={6} duration={1.4} />
-            </div>
-          ))}
-        </div>
-
-        <AdminUsersSkeleton count={6} />
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader />;
 }
 
 export function AuthSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col items-center justify-center p-4 select-none">
-      <div className="w-full max-w-[420px] bg-white border border-slate-200/90 rounded-3xl p-7 shadow-xs space-y-6">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <Bone width={40} height={40} borderRadius={12} duration={1.2} />
-          <Bone width={180} height={24} borderRadius={6} duration={1.2} />
-          <Bone width={240} height={14} borderRadius={4} duration={1.2} />
-        </div>
-        <div className="space-y-3 pt-2">
-          <Bone width="100%" height={46} borderRadius={14} duration={1.3} />
-          <div className="flex items-center gap-3 py-1">
-            <div className="h-[1px] flex-1 bg-slate-200" />
-            <Bone width={30} height={10} borderRadius={2} duration={1.3} />
-            <div className="h-[1px] flex-1 bg-slate-200" />
-          </div>
-          <Bone width="100%" height={42} borderRadius={12} duration={1.3} />
-          <Bone width="100%" height={42} borderRadius={12} duration={1.3} />
-          <Bone width="100%" height={44} borderRadius={12} duration={1.3} />
-        </div>
-      </div>
-    </div>
-  );
+  return <LogoShimmerLoader fullScreen />;
 }
 
-/**
- * Cover Letter Studio Skeleton
- */
-export function CoverLetterSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Bone width={90} height={20} borderRadius={6} />
-              <Bone width={120} height={14} borderRadius={4} />
-            </div>
-            <Bone width={320} height={28} borderRadius={8} />
-            <Bone width={480} height={16} borderRadius={4} />
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Bone width={110} height={36} borderRadius={10} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5 bg-white border border-slate-200 shadow-xs rounded-2xl p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <Bone width={160} height={20} borderRadius={6} />
-            </div>
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Bone width={140} height={14} borderRadius={4} />
-                <Bone width="100%" height={40} borderRadius={10} />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Bone width={70} height={14} borderRadius={4} />
-                  <Bone width="100%" height={40} borderRadius={10} />
-                </div>
-                <div className="space-y-1.5">
-                  <Bone width={80} height={14} borderRadius={4} />
-                  <Bone width="100%" height={40} borderRadius={10} />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Bone width={130} height={14} borderRadius={4} />
-                <Bone width="100%" height={120} borderRadius={10} />
-              </div>
-              <div className="space-y-1.5">
-                <Bone width={80} height={14} borderRadius={4} />
-                <div className="grid grid-cols-4 gap-2">
-                  <Bone width="100%" height={32} borderRadius={8} />
-                  <Bone width="100%" height={32} borderRadius={8} />
-                  <Bone width="100%" height={32} borderRadius={8} />
-                  <Bone width="100%" height={32} borderRadius={8} />
-                </div>
-              </div>
-              <Bone width="100%" height={44} borderRadius={12} />
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 bg-white border border-slate-200 shadow-xs rounded-2xl p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Bone width={180} height={20} borderRadius={6} />
-                <Bone width={70} height={18} borderRadius={12} />
-              </div>
-              <div className="flex items-center gap-2">
-                <Bone width={70} height={32} borderRadius={8} />
-                <Bone width={70} height={32} borderRadius={8} />
-              </div>
-            </div>
-            <div className="space-y-3 pt-2">
-              <Bone width={140} height={16} borderRadius={4} />
-              <Bone width={200} height={14} borderRadius={4} />
-              <div className="pt-3 space-y-2.5">
-                <Bone width="100%" height={14} borderRadius={4} />
-                <Bone width="96%" height={14} borderRadius={4} />
-                <Bone width="92%" height={14} borderRadius={4} />
-                <Bone width="98%" height={14} borderRadius={4} />
-              </div>
-              <div className="pt-2 space-y-2.5">
-                <Bone width="100%" height={14} borderRadius={4} />
-                <Bone width="94%" height={14} borderRadius={4} />
-                <Bone width="97%" height={14} borderRadius={4} />
-                <Bone width="60%" height={14} borderRadius={4} />
-              </div>
-              <div className="pt-2 space-y-2">
-                <Bone width={120} height={14} borderRadius={4} />
-                <Bone width={160} height={16} borderRadius={4} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-/**
- * LinkedIn Optimizer Studio Skeleton
- */
 export function LinkedInOptimizerSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="flex justify-center">
-            <Bone width={150} height={24} borderRadius={12} />
-          </div>
-          <Bone width="90%" height={32} borderRadius={8} className="mx-auto" />
-          <Bone width="80%" height={18} borderRadius={6} className="mx-auto" />
-        </div>
-
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6 max-w-3xl mx-auto">
-          <div className="grid grid-cols-2 gap-3 pb-2 border-b border-slate-100">
-            <Bone width="100%" height={44} borderRadius={14} />
-            <Bone width="100%" height={44} borderRadius={14} />
-          </div>
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-            <Bone width={160} height={16} borderRadius={4} />
-            <div className="space-y-1.5">
-              <Bone width="90%" height={12} borderRadius={3} />
-              <Bone width="80%" height={12} borderRadius={3} />
-              <Bone width="85%" height={12} borderRadius={3} />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Bone width={180} height={14} borderRadius={4} />
-            <Bone width="100%" height={46} borderRadius={12} />
-          </div>
-          <Bone width="100%" height={48} borderRadius={14} />
-        </div>
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader />;
 }
 
-/**
- * Mock Interview Skeleton
- */
-export function MockInterviewSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
-          <div className="space-y-2">
-            <Bone width={140} height={20} borderRadius={6} />
-            <Bone width={300} height={28} borderRadius={8} />
-            <Bone width={420} height={16} borderRadius={4} />
-          </div>
-          <Bone width={130} height={36} borderRadius={10} />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
-            <Bone width={180} height={20} borderRadius={6} />
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Bone width={110} height={14} borderRadius={4} />
-                <Bone width="100%" height={42} borderRadius={10} />
-              </div>
-              <div className="space-y-1.5">
-                <Bone width={120} height={14} borderRadius={4} />
-                <Bone width="100%" height={42} borderRadius={10} />
-              </div>
-              <div className="space-y-1.5">
-                <Bone width={100} height={14} borderRadius={4} />
-                <div className="grid grid-cols-3 gap-2">
-                  <Bone width="100%" height={36} borderRadius={8} />
-                  <Bone width="100%" height={36} borderRadius={8} />
-                  <Bone width="100%" height={36} borderRadius={8} />
-                </div>
-              </div>
-              <Bone width="100%" height={46} borderRadius={12} />
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-              <Bone width={44} height={44} borderRadius={22} />
-              <div className="space-y-1.5 flex-1">
-                <Bone width={160} height={16} borderRadius={4} />
-                <Bone width={100} height={12} borderRadius={3} />
-              </div>
-              <Bone width={80} height={24} borderRadius={12} />
-            </div>
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-              <Bone width="95%" height={14} borderRadius={4} />
-              <Bone width="88%" height={14} borderRadius={4} />
-            </div>
-            <Bone width="100%" height={120} borderRadius={12} />
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-/**
- * Products Catalog Skeleton
- */
 export function ProductsSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-12 space-y-10">
-        <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="flex justify-center">
-            <Bone width={130} height={22} borderRadius={12} />
-          </div>
-          <Bone width={360} height={34} borderRadius={8} className="mx-auto" />
-          <Bone width={460} height={18} borderRadius={6} className="mx-auto" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <Bone width={42} height={42} borderRadius={12} />
-                <Bone width={60} height={20} borderRadius={10} />
-              </div>
-              <Bone width={180} height={20} borderRadius={6} />
-              <div className="space-y-1.5">
-                <Bone width="100%" height={13} borderRadius={3} />
-                <Bone width="90%" height={13} borderRadius={3} />
-              </div>
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                <Bone width={100} height={14} borderRadius={4} />
-                <Bone width={24} height={24} borderRadius={12} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader />;
 }
 
-/**
- * ATS Resume Checker Skeleton
- */
 export function AtsResumeSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8">
-        <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="flex justify-center">
-            <Bone width={140} height={22} borderRadius={12} />
-          </div>
-          <Bone width={380} height={32} borderRadius={8} className="mx-auto" />
-          <Bone width={480} height={16} borderRadius={4} className="mx-auto" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-          <div className="bg-white border-2 border-dashed border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center space-y-4 min-h-[320px]">
-            <Bone width={56} height={56} borderRadius={16} />
-            <Bone width={220} height={20} borderRadius={6} />
-            <Bone width={280} height={14} borderRadius={4} />
-            <Bone width={140} height={40} borderRadius={10} />
-          </div>
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <Bone width={150} height={20} borderRadius={6} />
-              <Bone width={50} height={50} borderRadius={25} />
-            </div>
-            <div className="space-y-3 pt-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <Bone width={100} height={14} borderRadius={4} />
-                    <Bone width={40} height={14} borderRadius={4} />
-                  </div>
-                  <Bone width="100%" height={8} borderRadius={4} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader />;
 }
 
-/**
- * Resources Library Skeleton
- */
 export function ResourcesSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8">
-        <div className="text-center space-y-3 max-w-xl mx-auto">
-          <Bone width={120} height={20} borderRadius={10} className="mx-auto" />
-          <Bone width={300} height={32} borderRadius={8} className="mx-auto" />
-          <Bone width={400} height={16} borderRadius={4} className="mx-auto" />
-          <div className="pt-2">
-            <Bone width="100%" height={46} borderRadius={14} className="max-w-md mx-auto" />
-          </div>
-        </div>
-
-        <div className="flex justify-center gap-2 flex-wrap">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Bone key={i} width={90} height={32} borderRadius={16} />
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs">
-              <Bone width="100%" height={140} borderRadius={12} />
-              <Bone width={80} height={16} borderRadius={6} />
-              <Bone width={200} height={18} borderRadius={6} />
-              <div className="space-y-1">
-                <Bone width="100%" height={12} borderRadius={3} />
-                <Bone width="80%" height={12} borderRadius={3} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader />;
 }
 
-/**
- * Landing Page Root Skeleton
- */
 export function LandingSkeleton() {
-  return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900 select-none">
-      <NavbarSkeleton />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-14 space-y-12">
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="flex justify-center">
-            <Bone width={220} height={28} borderRadius={14} />
-          </div>
-          <Bone width="90%" height={44} borderRadius={10} className="mx-auto" />
-          <Bone width="75%" height={40} borderRadius={10} className="mx-auto" />
-          <Bone width="80%" height={20} borderRadius={6} className="mx-auto" />
-          <div className="pt-4 flex justify-center gap-4">
-            <Bone width={160} height={48} borderRadius={12} />
-            <Bone width={160} height={48} borderRadius={12} />
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs max-w-4xl mx-auto space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-3">
-              <Bone width={40} height={40} borderRadius={10} />
-              <div className="space-y-1.5">
-                <Bone width={180} height={18} borderRadius={4} />
-                <Bone width={120} height={12} borderRadius={3} />
-              </div>
-            </div>
-            <Bone width={90} height={36} borderRadius={18} />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Bone width="100%" height={90} borderRadius={14} />
-            <Bone width="100%" height={90} borderRadius={14} />
-            <Bone width="100%" height={90} borderRadius={14} />
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+  return <LogoShimmerLoader fullScreen />;
 }
 
-/**
- * Fallback & default exports
- */
-export function PageMotionLoader({
-  title = "Loading RoleFuse Workspace...",
-  subtitle = "Preparing ATS scoring engine and optimization models...",
-}: {
+export function PageMotionLoader(_props: {
   title?: string;
   subtitle?: string;
 }) {
-  return <DashboardSkeleton />;
+  return <LogoShimmerLoader />;
 }
 
-export default function SkeletonShimmer({
-  shimmerDuration = 2.4,
-  loadDelay = 2200,
-}: {
+export default function SkeletonShimmer(_props: {
   shimmerDuration?: number;
   loadDelay?: number;
 }) {
-  return <DashboardSkeleton />;
+  return <LogoShimmerLoader />;
 }

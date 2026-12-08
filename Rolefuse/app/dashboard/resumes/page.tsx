@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { useResumeStore } from "@/store/useResumeStore";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1385,11 +1386,11 @@ function ResumesPageContent() {
             <ScrollFadeIn className="flex flex-col gap-6 w-full">
               {/* Header Details */}
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
+                <div className="max-w-2xl">
                   <h1 className="text-2xl sm:text-3xl font-semibold text-slate-800 tracking-[-0.02em] flex items-center gap-2 select-none">
                     Resume Builder &amp; Saved Resumes
                   </h1>
-                  <p className="text-sm text-slate-500 font-normal mt-1 tabular-nums">
+                  <p className="text-sm text-slate-500 font-normal mt-1 tabular-nums line-clamp-2">
                     Build an ATS-ready resume from scratch or edit your saved versions. ({resumes.length} / {maxLimit})
                   </p>
                 </div>
@@ -1407,6 +1408,8 @@ function ResumesPageContent() {
                   New Resume
                 </Button>
               </div>
+
+              <HeroOfferBanner variant="resumes" />
 
               {/* Grid display options */}
               {loading ? (

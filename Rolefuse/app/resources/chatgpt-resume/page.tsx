@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   Sparkles,
@@ -92,6 +93,10 @@ export default function ChatGptResumePage() {
               Creating a compelling resume with ChatGPT is easy. Follow our guide to quickly create a
               professional and impactful resume that stands out.
             </p>
+
+            <div className="pt-2">
+              <HeroOfferBanner variant="chatgptResume" pricingHref="/pricing" />
+            </div>
 
             {/* Author Meta */}
             <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-100">

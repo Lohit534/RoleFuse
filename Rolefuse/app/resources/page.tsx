@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import {
   Search,
@@ -83,21 +84,18 @@ export default function ResourcesPage() {
 
       <main className="flex-1">
         {/* Header Hero */}
-        <section className="bg-white border-b border-slate-200 pt-12 pb-16 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto space-y-10">
-            <div className="text-center space-y-4 max-w-3xl mx-auto">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold">
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Career Resources &amp; Guides</span>
-              </div>
+        <section className="bg-white border-b border-slate-200 pt-8 pb-16 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto space-y-8">
+            <div className="text-center space-y-2.5 max-w-2xl mx-auto">
               <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-semibold text-slate-800 tracking-[-0.02em] leading-tight">
-                RoleFuse Career &amp; ATS Knowledge Hub
+                Career &amp; ATS Guides
               </h1>
-              <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
-                Practical, research-backed guides on recruiter screening algorithms, resume keyword matching,
-                and technical career growth.
+              <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed line-clamp-2">
+                Practical guides on recruiter screening systems, resume keywords, and clean ATS formatting.
               </p>
             </div>
+
+            <HeroOfferBanner variant="resources" pricingHref="/pricing" />
 
             {/* Split Layout: Useful text on Left + Reduced Size Image on Right */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-[#FAFAFA] border border-slate-200 rounded-2xl p-6 sm:p-8 lg:p-10">

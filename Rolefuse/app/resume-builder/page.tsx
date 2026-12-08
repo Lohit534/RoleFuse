@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -115,6 +116,10 @@ export default function ResumeBuilderPage() {
             <p className="text-[11px] text-slate-400 font-medium">
               Free to use &bull; Sign in to create &amp; save your manual resume cards
             </p>
+
+            <div className="pt-4 text-left max-w-5xl mx-auto">
+              <HeroOfferBanner variant="resumeBuilder" pricingHref="/pricing" />
+            </div>
 
             {/* Visual Resume Builder Workspace Preview */}
             <div className="pt-6 max-w-[360px] mx-auto">

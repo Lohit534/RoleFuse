@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   FileCheck,
@@ -34,6 +35,9 @@ export default function ConvertResumeAtsPage() {
               How to transform complex graphic designs, dual-column PDFs, and unstructured Word documents
               into clean, 100% parseable ATS-compliant resumes.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="convert" pricingHref="/pricing" />
           </div>
         </section>
 

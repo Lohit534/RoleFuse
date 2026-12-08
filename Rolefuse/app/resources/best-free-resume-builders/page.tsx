@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   Sparkles,
@@ -64,6 +65,9 @@ export default function BestFreeResumeBuildersPage() {
             <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
               Create a recruiter-ready, ATS-compliant resume without hidden fees, paywall traps, or complex design software.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="builders" pricingHref="/pricing" />
           </div>
         </section>
 

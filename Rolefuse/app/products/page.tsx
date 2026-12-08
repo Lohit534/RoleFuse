@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -428,25 +429,20 @@ export default function ProductsPage() {
 
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative overflow-hidden pt-12 pb-16 md:pt-16 md:pb-20 border-b border-slate-200 bg-white">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
-            {/* Top Badge & Header */}
-            <div className="text-center space-y-4 max-w-3xl mx-auto">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold">
-                <GeminiIcon className="h-3.5 w-3.5" />
-                <span>The Complete RoleFuse Career Platform</span>
-              </div>
-
+        <section className="relative overflow-hidden pt-8 pb-16 md:pt-10 md:pb-20 border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
+            {/* Clean Header */}
+            <div className="text-center space-y-2.5 max-w-2xl mx-auto">
               <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-[-0.02em] text-slate-800 leading-[1.12]">
-                Every Tool You Need to <br />
-                <span className="text-teal-600">Land More Tech &amp; Corporate Interviews</span>
+                RoleFuse <span className="text-teal-600">Career Suite</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                From scoring your existing resume against real ATS algorithms to tailoring keyword-rich
-                bullet points and tracking your applications — explore our full suite of career tools.
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal line-clamp-2">
+                Resume scoring, keyword tailoring, structured templates, and application tracking in one workspace.
               </p>
             </div>
+
+            <HeroOfferBanner variant="products" pricingHref={user ? "/dashboard/pricing" : "/pricing"} />
 
             {/* Split Showcase: Content on Left + Reduced Size Image on Right */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-[#FAFAFA] border border-slate-200 rounded-2xl p-6 sm:p-8 lg:p-10">

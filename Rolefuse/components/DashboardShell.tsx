@@ -101,7 +101,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           }
         }
       }
-    } catch {}
+    } catch { }
 
     async function getSessionUser() {
       try {
@@ -109,7 +109,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         if (sessionData?.session?.user) setUser(sessionData.session.user);
         const { data } = await supabase.auth.getUser();
         if (data?.user) setUser(data.user);
-      } catch {}
+      } catch { }
     }
     getSessionUser();
 
@@ -130,7 +130,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           const data = await res.json();
           setCredits(data);
         }
-      } catch {}
+      } catch { }
     };
     fetchCredits();
     window.addEventListener("rolefuse_credits_updated", fetchCredits);
@@ -177,10 +177,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const planLabel = isOwner
     ? "Owner Unlimited"
     : isProMax
-    ? "Pro Max"
-    : isPremium
-    ? "Premium Pro"
-    : "Free Career Tier";
+      ? "Pro Max"
+      : isPremium
+        ? "Premium Pro"
+        : "Free Career Tier";
   const creditsDisplay = isOwner ? "Unlimited" : `${freeRemaining} left`;
   const userAvatarUrl =
     user?.user_metadata?.avatar_url || user?.user_metadata?.picture || null;
@@ -188,13 +188,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const handleSignOut = async () => {
     try {
       await supabase.auth.signOut();
-    } catch {}
+    } catch { }
     if (typeof window !== "undefined") {
       try {
         sessionStorage.clear();
         useResumeStore.getState().setResumeText("");
         useResumeStore.getState().setJobDescription("");
-      } catch {}
+      } catch { }
     }
     router.push("/");
     router.refresh();
@@ -225,12 +225,12 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     href: string;
     icon: any;
   }> = [
-    { label: "ATS Optimizer", href: "/dashboard", icon: GeminiIcon },
-    { label: "Resume Builder", href: "/dashboard/resumes", icon: LayoutTemplate },
-    { label: "ATS Checker", href: "/dashboard/ats-checker", icon: Search },
-    { label: "Job Tracker", href: "/dashboard/job-tracker", icon: Briefcase },
-    { label: "Scan History", href: "/dashboard/history", icon: History },
-  ];
+      { label: "ATS Optimizer", href: "/dashboard", icon: GeminiIcon },
+      { label: "Resume Builder", href: "/dashboard/resumes", icon: LayoutTemplate },
+      { label: "ATS Checker", href: "/dashboard/ats-checker", icon: Search },
+      { label: "Job Tracker", href: "/dashboard/job-tracker", icon: Briefcase },
+      { label: "Scan History", href: "/dashboard/history", icon: History },
+    ];
 
   const careerSuiteLinks: Array<{
     label: string;
@@ -240,34 +240,34 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     modalTitle: string;
     modalDesc: string;
   }> = [
-    {
-      label: "Cover Letter Studio",
-      href: "/dashboard/cover-letter",
-      icon: FileText,
-      minTier: "pro",
-      modalTitle: "Unlock Cover Letter Studio",
-      modalDesc:
-        "Cover Letter AI Studio (5 / month) is included in Premium Pro and Pro Max. Upgrade to generate tailored cover letters for every job description.",
-    },
-    {
-      label: "LinkedIn Optimizer",
-      href: "/dashboard/linkedin-optimizer",
-      icon: LinkedInIcon,
-      minTier: "promax",
-      modalTitle: "Unlock LinkedIn Profile Optimizer",
-      modalDesc:
-        "LinkedIn Profile Optimizer is available for Pro Max members. Upgrade to Pro Max to optimize your headline, bio, and recruiter search rankings.",
-    },
-    {
-      label: "AI Coach",
-      href: "/dashboard/mock-interview",
-      icon: Target,
-      minTier: "promax",
-      modalTitle: "Unlock AI Interview Coach",
-      modalDesc:
-        "AI Interview Coach is available for Pro Max members. Upgrade to Pro Max to practice role-specific technical and behavioral interviews.",
-    },
-  ];
+      {
+        label: "Cover Letter Studio",
+        href: "/dashboard/cover-letter",
+        icon: FileText,
+        minTier: "pro",
+        modalTitle: "Unlock Cover Letter Studio",
+        modalDesc:
+          "Cover Letter AI Studio (5 / month) is included in Premium Pro and Pro Max. Upgrade to generate tailored cover letters for every job description.",
+      },
+      {
+        label: "LinkedIn Optimizer",
+        href: "/dashboard/linkedin-optimizer",
+        icon: LinkedInIcon,
+        minTier: "promax",
+        modalTitle: "Unlock LinkedIn Profile Optimizer",
+        modalDesc:
+          "LinkedIn Profile Optimizer is available for Pro Max members. Upgrade to Pro Max to optimize your headline, bio, and recruiter search rankings.",
+      },
+      {
+        label: "AI Coach",
+        href: "/dashboard/mock-interview",
+        icon: Target,
+        minTier: "promax",
+        modalTitle: "Unlock AI Interview Coach",
+        modalDesc:
+          "AI Interview Coach is available for Pro Max members. Upgrade to Pro Max to practice role-specific technical and behavioral interviews.",
+      },
+    ];
 
   const resourcesLinks = [
     { label: "All Products", href: "/products", icon: Layers },
@@ -319,16 +319,14 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   }
                 }}
                 title={sidebarCollapsed && !isMobile ? item.label : undefined}
-                className={`h-9 px-2.5 rounded-lg flex items-center gap-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
-                  active
-                    ? "bg-teal-50 text-teal-700 font-semibold"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-800 font-medium"
-                }`}
+                className={`h-9 px-2.5 rounded-lg flex items-center gap-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${active
+                  ? "bg-teal-50 text-teal-700 font-semibold"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-800 font-medium"
+                  }`}
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active ? "text-teal-600" : "text-slate-500"
-                  }`}
+                  className={`h-4 w-4 shrink-0 ${active ? "text-teal-600" : "text-slate-500"
+                    }`}
                 />
                 {(!sidebarCollapsed || isMobile) && (
                   <span className="truncate">{item.label}</span>
@@ -387,17 +385,15 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 key={item.href}
                 href={item.href}
                 title={sidebarCollapsed && !isMobile ? item.label : undefined}
-                className={`h-9 px-2.5 rounded-lg flex items-center justify-between gap-2 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
-                  active
-                    ? "bg-teal-50 text-teal-700 font-semibold"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-800 font-medium"
-                }`}
+                className={`h-9 px-2.5 rounded-lg flex items-center justify-between gap-2 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${active
+                  ? "bg-teal-50 text-teal-700 font-semibold"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-800 font-medium"
+                  }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active ? "text-teal-600" : "text-slate-500"
-                    }`}
+                    className={`h-4 w-4 shrink-0 ${active ? "text-teal-600" : "text-slate-500"
+                      }`}
                   />
                   {(!sidebarCollapsed || isMobile) && (
                     <span className="truncate">{item.label}</span>
@@ -423,16 +419,14 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 key={item.href}
                 href={item.href}
                 title={sidebarCollapsed && !isMobile ? item.label : undefined}
-                className={`h-9 px-2.5 rounded-lg flex items-center gap-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
-                  active
-                    ? "bg-teal-50 text-teal-700 font-semibold"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium"
-                }`}
+                className={`h-9 px-2.5 rounded-lg flex items-center gap-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${active
+                  ? "bg-teal-50 text-teal-700 font-semibold"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium"
+                  }`}
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active ? "text-teal-600" : "text-slate-500"
-                  }`}
+                  className={`h-4 w-4 shrink-0 ${active ? "text-teal-600" : "text-slate-500"
+                    }`}
                 />
                 {(!sidebarCollapsed || isMobile) && (
                   <span className="truncate">{item.label}</span>
@@ -487,9 +481,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     <div className="flex min-h-screen bg-white text-slate-900">
       {/* Desktop Left Sidebar (256px expanded, 68px collapsed) */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200 bg-[#FAFAFA] transition-all duration-200 sticky top-0 h-screen ${
-          sidebarCollapsed ? "w-[68px]" : "w-64"
-        }`}
+        className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200 bg-[#FAFAFA] transition-all duration-200 sticky top-0 h-screen ${sidebarCollapsed ? "w-[68px]" : "w-64"
+          }`}
       >
         {renderSidebarContent(false)}
       </aside>
@@ -694,9 +687,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                             return (
                               <span
                                 key={i}
-                                className={`${isProMax ? "h-1" : "h-1.5"} flex-1 rounded-full transition-all ${
-                                  isActiveDot ? "bg-teal-600" : "bg-slate-200"
-                                }`}
+                                className={`${isProMax ? "h-1" : "h-1.5"} flex-1 rounded-full transition-all ${isActiveDot ? "bg-teal-600" : "bg-slate-200"
+                                  }`}
                               />
                             );
                           })}
@@ -840,8 +832,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           </div>
         </header>
 
-        {/* Page Content: centered max-w-6xl, responsive mobile/tablet/desktop spacing */}
-        <div className="flex-1 w-full max-w-6xl mx-auto pt-5 sm:pt-7 lg:pt-8 pb-10 sm:pb-14 px-3.5 sm:px-6 lg:px-8">
+        {/* Page Content: full-width seamless workspace */}
+        <div className="flex-1 w-full pt-5 sm:pt-7 lg:pt-8 pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8">
           {children}
         </div>
       </div>

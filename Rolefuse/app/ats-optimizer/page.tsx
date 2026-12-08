@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -124,6 +125,10 @@ export default function AtsOptimizerPage() {
             <p className="text-[11px] text-slate-400 font-medium">
               Adaptive summaries &bull; Single clean skills section &bull; Zero date hallucinations
             </p>
+          </div>
+
+          <div className="mt-8 max-w-5xl mx-auto">
+            <HeroOfferBanner variant="atsOptimizer" pricingHref="/pricing" />
           </div>
         </section>
 

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   Type,
@@ -80,6 +81,9 @@ export default function BestResumeFontsPage() {
               Why custom downloadable fonts break parser character mapping, and which
               system-safe fonts guarantee 100% optical character recognition accuracy.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="fonts" pricingHref="/pricing" />
           </div>
         </section>
 

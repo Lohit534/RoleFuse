@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   Target,
@@ -34,6 +35,9 @@ export default function TailorResumePage() {
               Why submitting 1 generic resume to 50 jobs rarely works, and how tailoring your
               bullet points for specific roles boosts interview callback rates by 3.8x.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="tailor" pricingHref="/pricing" />
           </div>
         </section>
 

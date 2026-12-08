@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import { COMPANY_OPTIONS, IT_ROLE_OPTIONS } from "@/lib/constants/career-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -734,55 +735,28 @@ export default function LinkedInOptimizerPage() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col text-[#111827]">
       <Navbar />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-10 space-y-6 sm:space-y-8 pb-28 sm:pb-16">
-        {/* Jobscan-style Hero Header - Exclusively Teal & Black (Hidden when viewing results, history, or generating) */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6 pb-28 sm:pb-16">
         {currentView === "form" && !generating && (
-          <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#087F6E] text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-                <LinkedInIcon className="h-3.5 w-3.5" />
-                <span>LinkedIn Optimization</span>
+          <div className="space-y-6">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="max-w-2xl">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#111827]">
+                  LinkedIn Profile Optimizer
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1 line-clamp-2">
+                  Score your profile against target roles and refine your headline, summary, and skills for recruiter search visibility.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCurrentView("history")}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:text-[#0A66C2] hover:border-[#0A66C2] text-[11px] sm:text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#0A66C2] hover:border-[#0A66C2] text-xs font-semibold transition-all cursor-pointer"
               >
                 <History className="h-3.5 w-3.5 text-[#0A66C2]" />
-                <span>LinkedIn Scan History ({linkedinHistory.length})</span>
+                <span>Scan History ({linkedinHistory.length})</span>
               </button>
             </div>
-
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[#111827] leading-tight">
-              Get noticed on LinkedIn. <br />
-              <span className="text-[#087F6E]">Your LinkedIn profile score is just 2 steps away.</span>
-            </h1>
-
-            <p className="text-xs sm:text-base font-bold text-[#111827]">
-              Get found on LinkedIn:
-            </p>
-
-            {/* 3 Core Value Props matching Jobscan */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-left pt-1">
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-start gap-2.5 shadow-2xs">
-                <CheckCircle2 className="h-4 w-4 text-[#087F6E] shrink-0 mt-0.5" />
-                <p className="text-xs text-slate-700 font-medium leading-snug">
-                  A profile score that shows exactly where recruiters lose interest
-                </p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-start gap-2.5 shadow-2xs">
-                <CheckCircle2 className="h-4 w-4 text-[#087F6E] shrink-0 mt-0.5" />
-                <p className="text-xs text-slate-700 font-medium leading-snug">
-                  AI-rewritten headline &amp; summary that actually get you found
-                </p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-start gap-2.5 shadow-2xs">
-                <CheckCircle2 className="h-4 w-4 text-[#087F6E] shrink-0 mt-0.5" />
-                <p className="text-xs text-slate-700 font-medium leading-snug">
-                  Skill gaps flagged against the job you&apos;re targeting
-                </p>
-              </div>
-            </div>
+            <HeroOfferBanner variant="linkedin" />
           </div>
         )}
 

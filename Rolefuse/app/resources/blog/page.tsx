@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   BookOpen,
@@ -69,6 +70,9 @@ export default function BlogPage() {
               Actionable advice, hiring trends, and resume optimization secrets curated
               by technical recruiters and career coaches.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="blog" pricingHref="/pricing" />
           </div>
         </section>
 

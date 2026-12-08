@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   Key,
@@ -36,6 +37,9 @@ export default function ResumeKeywordsPage() {
               Discover how applicant tracking systems extract, weigh, and rank technical skills,
               certifications, and domain terms without falling into keyword stuffing traps.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="keywords" pricingHref="/pricing" />
           </div>
         </section>
 

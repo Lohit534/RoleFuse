@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import {
   AlertTriangle,
@@ -79,6 +80,9 @@ export default function AtsFormattingMistakesPage() {
               Formatting errors are the #1 reason qualified candidates get silently rejected.
               Review the critical layout traps that break resume parsers and how to fix them.
             </p>
+          </div>
+          <div className="max-w-5xl mx-auto mt-8">
+            <HeroOfferBanner variant="formatting" pricingHref="/pricing" />
           </div>
         </section>
 

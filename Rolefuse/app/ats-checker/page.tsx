@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -125,6 +126,10 @@ export default function AtsCheckerPage() {
             <p className="text-[11px] text-slate-400 font-medium">
               Free monthly scans &bull; Instant ATS compatibility score in under 30 seconds
             </p>
+
+            <div className="pt-4 text-left max-w-5xl mx-auto">
+              <HeroOfferBanner variant="atsChecker" pricingHref="/pricing" />
+            </div>
 
             {/* Visual ATS Audit Report Preview */}
             <div className="pt-6 max-w-[360px] mx-auto">

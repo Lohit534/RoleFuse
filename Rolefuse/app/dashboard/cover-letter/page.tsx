@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import { COMPANY_OPTIONS, IT_ROLE_OPTIONS } from "@/lib/constants/career-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -342,22 +343,15 @@ function CoverLetterContent() {
     <div className="min-h-screen bg-[#F8FAFB] flex flex-col text-slate-900">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-6 pb-28 sm:pb-16">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6 pb-28 sm:pb-16">
         {/* Header Breadcrumb & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 pb-4 sm:pb-5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#087F6E] bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200/60">
-                AI Career Suite
-              </span>
-              <span className="text-xs text-slate-400">&bull;</span>
-              <span className="text-xs font-medium text-slate-500">Commercial Standard</span>
-            </div>
-            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-              One-Click AI Cover Letter Generator
+          <div className="space-y-1 max-w-2xl">
+            <h1 className="text-xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+              Cover Letter Studio
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-2xl">
-              Turn your resume and target job description into a high-converting, personalized cover letter that highlights your exact skills and metrics.
+            <p className="text-xs sm:text-sm text-slate-500 line-clamp-2">
+              Draft role-specific cover letters tailored to your resume and target job description.
             </p>
           </div>
 
@@ -370,6 +364,8 @@ function CoverLetterContent() {
             </Link>
           </div>
         </div>
+
+        <HeroOfferBanner variant="coverLetter" />
 
         {/* Studio 2-Column Grid / Free User Limit Gate */}
         {!isAllowed ? (

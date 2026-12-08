@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import HeroOfferBanner from "@/components/HeroOfferBanner";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -155,6 +156,10 @@ export default function AtsResumePage() {
             <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
               Over 75% of job applications are filtered out by applicant tracking systems. RoleFuse ATS resume tools and our free ATS scanner help you build, test, and download resumes proven to pass algorithmic filters.
             </p>
+
+            <div className="pt-2 text-left">
+              <HeroOfferBanner variant="atsResume" pricingHref="/pricing" />
+            </div>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Button
