@@ -63,7 +63,7 @@ import {
   Search,
   MinusCircle,
 } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { showSiteMessage } from "@/store/useSiteMessageStore";
 import Link from "next/link";
 import CircleGauge from "@/components/CircleGauge";
 import ScrollFadeIn from "@/components/ScrollFadeIn";
@@ -374,12 +374,12 @@ export default function DashboardPage() {
 
   const handleSaveToResumes = async () => {
     if (!user) {
-      toast.error("Please sign in to save resumes to your library.");
+      showSiteMessage("error", "Please sign in to save resumes to your library.");
       return;
     }
     const textToSave = optimizeResult?.optimizedText || resumeText;
     if (!textToSave) {
-      toast.error("No optimized resume text found to save.");
+      showSiteMessage("error", "No optimized resume text found to save.");
       return;
     }
 
@@ -411,9 +411,9 @@ export default function DashboardPage() {
       }
 
       setIsSavedToResumes(true);
-      toast.success("Saved to My Resumes! You can now view and edit it in My Resumes.");
+      showSiteMessage("success", "Saved to My Resumes! You can now view and edit it in My Resumes.");
     } catch (err: any) {
-      toast.error(err.message || "Failed to save resume.");
+      showSiteMessage("error", err.message || "Failed to save resume.");
     } finally {
       setSavingToResumes(false);
     }
@@ -558,7 +558,7 @@ export default function DashboardPage() {
       localStorage.removeItem("fastHire_dashboard_prefill_title");
       localStorage.removeItem("fastHire_dashboard_prefill_company");
       setViewMode("editor");
-      toast.success("Resume loaded for optimization!");
+      showSiteMessage("success", "Resume loaded for optimization!");
       return;
     }
 
@@ -626,7 +626,7 @@ export default function DashboardPage() {
       try {
         const { data, error } = await supabase.auth.getUser();
         if (error || !data?.user) {
-          toast.error("Please sign in to continue.");
+          showSiteMessage("error", "Please sign in to continue.");
           const hasSample =
             typeof window !== "undefined" &&
             (new URLSearchParams(window.location.search).get("sample") ===
@@ -641,7 +641,8 @@ export default function DashboardPage() {
           data.user.app_metadata?.provider === "email" ||
           data.user.identities?.[0]?.provider === "email";
         if (isEmailProvider && !data.user.email_confirmed_at) {
-          toast.error(
+          showSiteMessage(
+            "error",
             "Please verify your email address before accessing your dashboard.",
           );
           await supabase.auth.signOut();
@@ -1152,7 +1153,7 @@ export default function DashboardPage() {
             newScoreData.impactBullets
           ));
 
-          toast.success(`Bullet updated! ATS Score increased to ${newScoreData.overall}% (+${dynamicBoost} pts)`);
+          showSiteMessage("success", `Bullet updated! ATS Score increased to ${newScoreData.overall}% (+${dynamicBoost} pts)`);
         } else if (prevOverall > 0 && newScoreData.overall < prevOverall) {
           newScoreData.overall = prevOverall;
           newScoreData.keywordMatch = Math.max(prevKeyword, newScoreData.keywordMatch);
@@ -1331,7 +1332,8 @@ export default function DashboardPage() {
       );
     } else {
       if (selectedRoadmapSkills.length >= 3) {
-        toast.error(
+        showSiteMessage(
+          "error",
           "You can select up to 3 skills for your comprehensive roadmap.",
         );
         return;
@@ -1354,7 +1356,8 @@ export default function DashboardPage() {
     }
 
     if (selectedRoadmapSkills.length === 0) {
-      toast.error(
+      showSiteMessage(
+        "error",
         "Please select at least 1 skill (up to 3) to generate your roadmap.",
       );
       return;
@@ -1426,7 +1429,7 @@ export default function DashboardPage() {
         } catch (_e) {}
       }
     } catch (e: any) {
-      toast.error(e?.message || "Failed to generate learning roadmap.");
+      showSiteMessage("error", e?.message || "Failed to generate learning roadmap.");
     } finally {
       setRoadmapLoading(false);
     }
@@ -1534,7 +1537,7 @@ export default function DashboardPage() {
         } catch (_e) {}
       }
     } catch (e: any) {
-      toast.error(e.message || "Failed to generate cover letter.");
+      showSiteMessage("error", e.message || "Failed to generate cover letter.");
     } finally {
       setGeneratingLetter(false);
     }
@@ -1565,7 +1568,7 @@ export default function DashboardPage() {
               <OptimizingProgress
                 onComplete={handleOptimizationComplete}
                 onError={(err) => {
-                  toast.error(err);
+                  showSiteMessage("error", err);
                   setOptimizing(false);
                 }}
                 resumeText={activeOptimizationText || resumeText}

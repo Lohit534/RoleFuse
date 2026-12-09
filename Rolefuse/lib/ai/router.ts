@@ -847,18 +847,19 @@ export async function callAI(
 
 const GROQ_MODELS = [
   process.env.GROQ_MODEL,
-  "llama-3.3-70b-versatile",          // Best Groq model for structured JSON tasks
-  "llama-3.3-70b-specdec",            // Speculative decoding — fast + accurate
-  "llama-3.1-70b-versatile",          // Stable fallback
-  "deepseek-r1-distill-llama-70b",    // Reasoning model for complex rewrites
-  "llama-3.1-8b-instant",             // Last resort only — small model
+  "llama-3.3-70b-versatile",                     // Primary Groq production 70B model
+  "meta-llama/llama-4-scout-17b-16e-instruct",   // Active Llama 4 Scout fallback
+  "qwen/qwen3-32b",                              // Active Qwen3 32B fallback
+  "llama-3.1-8b-instant",                        // Fast lightweight fallback
 ].filter(Boolean) as string[];
 
 export async function callAIText(prompt: string): Promise<string> {
   const apiKeyGroq = (process.env.GROQ_API_KEY || "")
     .replace(/^["']|["']$/g, "")
     .trim();
-  if (apiKeyGroq && !isGroqKeyInvalid) {
+  const hasValidGroqKey =
+    !!apiKeyGroq && apiKeyGroq.startsWith("gsk_") && apiKeyGroq.length > 25 && !isGroqKeyInvalid;
+  if (hasValidGroqKey) {
     for (const modelName of GROQ_MODELS) {
       try {
         logger.info(

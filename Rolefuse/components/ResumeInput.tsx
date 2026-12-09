@@ -5,7 +5,7 @@ import { useDropzone } from "react-dropzone";
 import { Textarea } from "@/components/ui/textarea";
 import { countWords } from "@/lib/utils";
 import { FileText, Loader2, UploadCloud, X, AlertCircle } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { showSiteMessage } from "@/store/useSiteMessageStore";
 
 interface ResumeInputProps {
   value: string;
@@ -41,10 +41,10 @@ export default function ResumeInput({
         const errorType = rejections.errors[0]?.code;
         if (errorType === "file-too-large") {
           setError("File too large. Maximum size is 5MB.");
-          toast.error("File is too large (Max 5MB).");
+          showSiteMessage("error", "File is too large (Max 5MB).");
         } else {
           setError("Invalid file type. Only PDF, DOCX, and DOC formats are supported.");
-          toast.error("Only PDF, DOCX, and DOC files allowed.");
+          showSiteMessage("error", "Only PDF, DOCX, and DOC files allowed.");
         }
         return;
       }
@@ -80,7 +80,7 @@ export default function ResumeInput({
       } catch (err: any) {
         const errMsg = err.message || "Failed to extract text from resume.";
         setError(errMsg);
-        toast.error(errMsg);
+        showSiteMessage("error", errMsg);
       } finally {
         setLoading(false);
       }

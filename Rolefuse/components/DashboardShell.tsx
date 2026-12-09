@@ -37,6 +37,7 @@ import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import { LinkedInIcon } from "@/components/icons/LinkedInIcon";
 import { ChatGPTIcon } from "@/components/icons/ChatGPTIcon";
 import Logo from "@/components/Logo";
+import SiteMessageBanner from "@/components/SiteMessageBanner";
 import { NotificationBell } from "@/components/NotificationCenter";
 import SupportChatbot from "@/components/SupportChatbot";
 import FeedbackToast from "@/components/FeedbackToast";
@@ -150,14 +151,27 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   useEffect(() => {
     const handleOpenDemo = () => setIsDemoModalOpen(true);
     const handleOpenDataPref = () => setIsDataPreferencesOpen(true);
-    const handleOpenFeedback = () => setIsFeedbackOpen(true);
+    const handleOpenFeedback = () => {
+      window.dispatchEvent(new CustomEvent("rolefuse_close_popups", { detail: { source: "feedback" } }));
+      setIsFeedbackOpen(true);
+    };
+    const handleClosePopups = (e: any) => {
+      if (e.detail?.source !== "profile") {
+        setIsDropdownOpen(false);
+      }
+      if (e.detail?.source !== "feedback") {
+        setIsFeedbackOpen(false);
+      }
+    };
     window.addEventListener("open-demo-video", handleOpenDemo);
     window.addEventListener("open-data-preferences", handleOpenDataPref);
     window.addEventListener("open-feedback-toast", handleOpenFeedback);
+    window.addEventListener("rolefuse_close_popups", handleClosePopups);
     return () => {
       window.removeEventListener("open-demo-video", handleOpenDemo);
       window.removeEventListener("open-data-preferences", handleOpenDataPref);
       window.removeEventListener("open-feedback-toast", handleOpenFeedback);
+      window.removeEventListener("rolefuse_close_popups", handleClosePopups);
     };
   }, []);
 
@@ -535,7 +549,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             <div className="relative hidden sm:block">
               <button
                 type="button"
-                onClick={() => setIsFeedbackOpen((prev) => !prev)}
+                onClick={() => {
+                  const next = !isFeedbackOpen;
+                  if (next) {
+                    window.dispatchEvent(new CustomEvent("rolefuse_close_popups", { detail: { source: "feedback" } }));
+                  }
+                  setIsFeedbackOpen(next);
+                }}
                 aria-label="Send feedback"
                 className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
               >
@@ -568,7 +588,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             <div className="relative" ref={dropdownRef}>
               <button
                 type="button"
-                onClick={() => setIsDropdownOpen((o) => !o)}
+                onClick={() => {
+                  const next = !isDropdownOpen;
+                  if (next) {
+                    window.dispatchEvent(new CustomEvent("rolefuse_close_popups", { detail: { source: "profile" } }));
+                  }
+                  setIsDropdownOpen(next);
+                }}
                 aria-label="Account menu"
                 className="relative p-0.5 rounded-full hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 cursor-pointer flex items-center justify-center"
               >
@@ -834,6 +860,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
         {/* Page Content: full-width seamless workspace */}
         <div className="flex-1 w-full pt-5 sm:pt-7 lg:pt-8 pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8">
+          <SiteMessageBanner className="mb-4" />
           {children}
         </div>
       </div>

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { X, Check, Sparkles, Loader2, ShieldCheck, Zap, ArrowRight } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { toast } from "react-hot-toast";
+import { showSiteMessage } from "@/store/useSiteMessageStore";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 
 const TABLE_ROWS = [
@@ -94,7 +94,7 @@ export default function UpgradePaywallModal() {
       const { data: { user } } = await supabase.auth.getUser();
 
       if (!user) {
-        toast.error("Please sign in to upgrade your plan.");
+        showSiteMessage("error", "Please sign in to upgrade your plan.");
         closeModal();
         router.push("/login");
         return;
@@ -111,12 +111,12 @@ export default function UpgradePaywallModal() {
             body: JSON.stringify({ planId, billingCycle }),
           });
           localStorage.setItem(`fastHire_plan_${user.id}`, planId);
-          toast.success(`Owner Bypass: Switched to ${planId === "premium" ? "Premium Pro" : "Pro Max"}!`);
+          showSiteMessage("success", `Owner Bypass: Switched to ${planId === "premium" ? "Premium Pro" : "Pro Max"}!`);
           closeModal();
           window.location.reload();
           return;
         } catch (e: any) {
-          toast.error("Failed to switch plan for owner account.");
+          showSiteMessage("error", "Failed to switch plan for owner account.");
         }
       }
 
@@ -135,7 +135,7 @@ export default function UpgradePaywallModal() {
       const orderData = await orderRes.json();
 
       if (!(window as any).Razorpay) {
-        toast.error("Razorpay SDK is loading. Please try again in a few seconds.");
+        showSiteMessage("error", "Razorpay SDK is loading. Please try again in a few seconds.");
         return;
       }
 
@@ -174,11 +174,11 @@ export default function UpgradePaywallModal() {
             }
 
             localStorage.setItem(`fastHire_plan_${user.id}`, planId);
-            toast.success("Payment verified! Plan successfully upgraded! 🎉");
+            showSiteMessage("success", "Payment verified! Plan successfully upgraded!");
             closeModal();
             window.location.reload();
           } catch (err: any) {
-            toast.error(err.message || "Failed to verify payment with server.");
+            showSiteMessage("error", err.message || "Failed to verify payment with server.");
           }
         },
         modal: {
@@ -204,12 +204,12 @@ export default function UpgradePaywallModal() {
 
       const rzp = new (window as any).Razorpay(options);
       rzp.on("payment.failed", (response: any) => {
-        toast.error(response.error?.description || "Payment failed or cancelled.");
+        showSiteMessage("error", response.error?.description || "Payment failed or cancelled.");
         setLoadingPlan(null);
       });
       rzp.open();
     } catch (err: any) {
-      toast.error(err.message || "Could not start payment.");
+      showSiteMessage("error", err.message || "Could not start payment.");
     } finally {
       setLoadingPlan(null);
     }

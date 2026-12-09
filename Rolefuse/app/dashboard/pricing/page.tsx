@@ -26,7 +26,8 @@ import {
   Receipt,
   Download
 } from "lucide-react";
-import { toast } from "react-hot-toast";
+import SiteMessageBanner from "@/components/SiteMessageBanner";
+import { showSiteMessage } from "@/store/useSiteMessageStore";
 import ScrollFadeIn from "@/components/ScrollFadeIn";
 import GstInvoiceModal, { InvoiceData } from "@/components/GstInvoiceModal";
 import { PricingSkeleton } from "@/components/SkeletonShimmer";
@@ -321,10 +322,10 @@ export default function PricingPage() {
           };
           localStorage.setItem(`fastHire_mockCredits_${userId}`, JSON.stringify(creditsObject));
 
-          toast.success(`Switched simulated plan to ${plan.name} (Owner Account Bypass).`);
+          showSiteMessage("success", `Switched simulated plan to ${plan.name} (Owner Account Bypass).`);
         }
       } catch (err: any) {
-        toast.error("Failed to switch plan: " + err.message);
+        showSiteMessage("error", "Failed to switch plan: " + err.message);
       }
       return;
     }
@@ -360,7 +361,7 @@ export default function PricingPage() {
         setCurrentPlan("free");
       }
     } catch (err) {
-      toast.error("Failed to downgrade plan. Please try again.");
+      showSiteMessage("error", "Failed to downgrade plan. Please try again.");
     } finally {
       setShowDowngradeModal(false);
     }
@@ -388,9 +389,9 @@ export default function PricingPage() {
       localStorage.setItem(`fastHire_claimed_early_user_${userId}`, "true");
       setCurrentPlan("premium");
       setIsFirst50(false);
-      toast.success("Welcome! You've claimed 1 Year Free Premium Pro as an early user! 🎉");
+      showSiteMessage("success", "Welcome! You've claimed 1 Year Free Premium Pro as an early user!");
     } catch (err: any) {
-      toast.error(err.message || "Failed to activate early user offer");
+      showSiteMessage("error", err.message || "Failed to activate early user offer");
     } finally {
       setEarlyUserLoading(false);
     }
@@ -488,7 +489,7 @@ export default function PricingPage() {
                 paymentId: response.razorpay_payment_id || "pay_verified",
               });
             } catch (err: any) {
-              toast.error(err.message || "Payment processed but verification failed. Contact support.");
+              showSiteMessage("error", err.message || "Payment processed but verification failed. Contact support.");
             } finally {
               setCheckoutLoading(false);
             }
@@ -519,7 +520,7 @@ export default function PricingPage() {
         const rzp = new (window as any).Razorpay(options);
         rzp.open();
       } catch (err: any) {
-        toast.error(err.message || "Failed to initialize payment.");
+        showSiteMessage("error", err.message || "Failed to initialize payment.");
         setCheckoutLoading(false);
       }
     } else {
@@ -561,7 +562,7 @@ export default function PricingPage() {
             paymentId: "pay_simulated_" + Date.now().toString().slice(-8),
           });
         } catch (err: any) {
-          toast.error("Failed to update credits in sandbox.");
+          showSiteMessage("error", "Failed to update credits in sandbox.");
         } finally {
           setCheckoutLoading(false);
         }
@@ -621,6 +622,7 @@ export default function PricingPage() {
       <Navbar />
 
       <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 sm:pb-10 flex flex-col gap-10">
+        {!userId && <SiteMessageBanner />}
 
         {/* Title details */}
         <ScrollFadeIn className="text-center space-y-4">
