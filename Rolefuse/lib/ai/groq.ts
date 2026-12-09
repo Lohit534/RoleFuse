@@ -8,7 +8,7 @@ export async function callGroq(prompt: string, rawText = ""): Promise<any> {
   }
 
   try {
-    logger.info("Groq API: Sending optimization request to llama-3.3-70b-versatile...");
+    logger.info("Groq API: Sending optimization request to openai/gpt-oss-120b...");
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -16,7 +16,7 @@ export async function callGroq(prompt: string, rawText = ""): Promise<any> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         messages: [{ role: "user", content: prompt }],
         temperature: 0.3,
         response_format: { type: "json_object" }

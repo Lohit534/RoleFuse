@@ -847,11 +847,38 @@ export async function callAI(
 
 const GROQ_MODELS = [
   process.env.GROQ_MODEL,
-  "llama-3.3-70b-versatile",                     // Primary Groq production 70B model
-  "meta-llama/llama-4-scout-17b-16e-instruct",   // Active Llama 4 Scout fallback
-  "qwen/qwen3-32b",                              // Active Qwen3 32B fallback
-  "llama-3.1-8b-instant",                        // Fast lightweight fallback
+  "openai/gpt-oss-120b",  // Primary 120B OpenAI GPT-OSS model (confirmed 200 OK)
+  "qwen/qwen3.8-27b",     // Fast Alibaba Qwen 3.8 27B fallback (confirmed 200 OK)
+  "openai/gpt-oss-20b",   // Lightweight 20B fallback (confirmed 200 OK)
+  "allam-2-7b",           // Last-resort chat fallback (confirmed 200 OK)
 ].filter(Boolean) as string[];
+
+let cachedDiscoveredGroqModels: { models: string[]; fetchedAt: number } | null = null;
+const NON_CHAT_GROQ_PATTERN = /whisper|orpheus|prompt-guard|safeguard|tts|guard/i;
+
+async function discoverGroqChatModels(apiKey: string): Promise<string[]> {
+  if (
+    cachedDiscoveredGroqModels &&
+    Date.now() - cachedDiscoveredGroqModels.fetchedAt < 10 * 60 * 1000
+  ) {
+    return cachedDiscoveredGroqModels.models;
+  }
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list: string[] = (data?.data || [])
+      .map((m: any) => String(m?.id || ""))
+      .filter((id: string) => id && !NON_CHAT_GROQ_PATTERN.test(id));
+    cachedDiscoveredGroqModels = { models: list, fetchedAt: Date.now() };
+    return list;
+  } catch {
+    return [];
+  }
+}
 
 export async function callAIText(prompt: string): Promise<string> {
   const apiKeyGroq = (process.env.GROQ_API_KEY || "")
@@ -950,42 +977,48 @@ async function callGroqRaw(prompt: string): Promise<string> {
   if (!apiKey) throw new Error("Groq API key is missing");
 
   let lastError: any = null;
+  const attempted = new Set<string>();
+
+  const tryGroqModel = async (modelName: string): Promise<string | null> => {
+    attempted.add(modelName);
+    const response = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: modelName,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.2,
+          max_tokens: 8000,
+          response_format: { type: "json_object" },
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        isGroqKeyInvalid = true;
+        logger.warn(`Groq API key returned status ${response.status} (invalid), bypassing Groq immediately.`);
+        throw new Error(`Groq API key invalid (${response.status})`);
+      }
+      const errorText = await response.text();
+      throw new Error(
+        `Groq API (${modelName}) returned status ${response.status}: ${errorText}`,
+      );
+    }
+
+    const json = await response.json();
+    return json.choices?.[0]?.message?.content || null;
+  };
 
   for (const modelName of GROQ_MODELS) {
     try {
-      const response = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-          signal: AbortSignal.timeout(15000),
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: modelName,
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0.2,
-            max_tokens: 8000,
-            response_format: { type: "json_object" },
-          }),
-        },
-      );
-
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          isGroqKeyInvalid = true;
-          logger.warn(`Groq API key returned status ${response.status} (invalid), bypassing Groq immediately.`);
-          throw new Error(`Groq API key invalid (${response.status})`);
-        }
-        const errorText = await response.text();
-        throw new Error(
-          `Groq API (${modelName}) returned status ${response.status}: ${errorText}`,
-        );
-      }
-
-      const json = await response.json();
-      const content = json.choices?.[0]?.message?.content;
+      const content = await tryGroqModel(modelName);
       if (content) return content;
     } catch (err: any) {
       lastError = err;
@@ -994,6 +1027,21 @@ async function callGroqRaw(prompt: string): Promise<string> {
         `Groq model ${modelName} failed, trying fallback model...`,
         err?.message,
       );
+    }
+  }
+
+  // Future-proof fallback: if all static models failed (e.g. retired in future), auto-discover active chat models
+  if (!isGroqKeyInvalid) {
+    const discovered = await discoverGroqChatModels(apiKey);
+    for (const modelName of discovered) {
+      if (attempted.has(modelName)) continue;
+      try {
+        const content = await tryGroqModel(modelName);
+        if (content) return content;
+      } catch (err: any) {
+        lastError = err;
+        if (isGroqKeyInvalid) break;
+      }
     }
   }
 
