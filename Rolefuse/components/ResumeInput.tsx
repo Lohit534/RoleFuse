@@ -12,6 +12,7 @@ interface ResumeInputProps {
   onChange: (v: string) => void;
   disabled?: boolean;
   onOpenSavedResumes?: () => void;
+  errorMessage?: string | null;
 }
 
 export default function ResumeInput({
@@ -19,6 +20,7 @@ export default function ResumeInput({
   onChange,
   disabled,
   onOpenSavedResumes,
+  errorMessage,
 }: ResumeInputProps) {
   const [activeTab, setActiveTab] = useState<"upload" | "paste">("upload");
   const [loading, setLoading] = useState(false);
@@ -114,51 +116,54 @@ export default function ResumeInput({
       {/* Header with Title and Segmented Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
         <div>
-          <h3 className="font-heading font-bold text-slate-900 text-base tracking-[-0.02em] flex items-center gap-1.5">
+          <h3 className="font-heading font-bold text-slate-900 text-base tracking-[-0.02em] flex items-center gap-1">
             <span>1 · Your resume</span>
+            <span className="text-rose-500" aria-hidden="true">*</span>
           </h3>
           <p className="text-xs text-[#526176] font-normal mt-0.5">
             Paste the text, or upload the PDF you already send out.
           </p>
         </div>
 
-        {/* Segmented Tab Control: Clean outline-only tabs */}
-        <div className="bg-transparent p-1 rounded-xl flex items-center gap-1 shrink-0 w-full sm:w-auto overflow-x-auto border border-slate-200">
+        {/* Segmented Tab Control matching JobDescriptionInput */}
+        <div className="bg-[#F1F5F7] p-1 rounded-xl flex items-center gap-1 shrink-0 w-full sm:w-auto overflow-x-auto border border-slate-200/60 shadow-xs">
           <button
             type="button"
             onClick={() => setActiveTab("upload")}
-            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap border ${activeTab === "upload"
-              ? "bg-transparent border-teal-500 text-teal-700"
-              : "border-transparent text-slate-600 hover:text-teal-700"
-              }`}
+            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+              activeTab === "upload"
+                ? "bg-white text-[#087F6E] shadow-xs"
+                : "text-[#526176] hover:text-[#087F6E]"
+            }`}
           >
             Upload file
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("paste")}
-            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap border ${activeTab === "paste"
-              ? "bg-transparent border-teal-500 text-teal-700"
-              : "border-transparent text-slate-600 hover:text-teal-700"
-              }`}
+            className={`flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+              activeTab === "paste"
+                ? "bg-white text-[#087F6E] shadow-xs"
+                : "text-[#526176] hover:text-[#087F6E]"
+            }`}
           >
             Paste text
           </button>
           <button
             type="button"
             onClick={() => onOpenSavedResumes?.()}
-            className="flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-transparent text-slate-600 hover:text-teal-700 transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg text-[#526176] hover:text-[#087F6E] transition-all cursor-pointer whitespace-nowrap"
           >
             Saved resumes
           </button>
         </div>
       </div>
 
-      {/* Error Output */}
-      {error && (
-        <div className="flex items-center gap-2 p-2.5 text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
+      {/* Error Output (field-level upload or validation error) */}
+      {(errorMessage || error) && (
+        <div role="alert" className="flex items-center gap-2 px-3 py-2 text-[11px] sm:text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg font-medium">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <span>{errorMessage || error}</span>
         </div>
       )}
 

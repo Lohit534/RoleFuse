@@ -27,8 +27,7 @@ import { generateUUID } from "@/lib/utils";
 import { extractProfileUrls } from "@/lib/resume/normalize";
 
 function getPdfDownloadLimit(plan: string): number {
-  if (plan === "promax" || plan === "owner") return 30;
-  if (plan === "premium") return 15;
+  if (plan === "promax" || plan === "owner" || plan === "premium") return Infinity;
   return 1;
 }
 
@@ -186,25 +185,19 @@ export default function ResumeViewer({
   };
 
   const handleDownloadPDF = async () => {
-    if (userPlan === "free") {
-      useUpgradeModalStore.getState().openModal({
-        badge: "DOWNLOAD BLOCKED",
-        title: "Your 2 free optimizations are used up",
-        description:
-          "Your optimized resume is saved and stays in your history. Free includes the ATS score and live preview; downloading is on a paid plan.",
-      });
-      return;
-    }
-
-    const pdfLimit = getPdfDownloadLimit(userPlan);
-    if (userId && pdfLimit !== Infinity) {
-      const storageKey = `fastHire_pdfDownloads_${userId}_${getMonthKey()}`;
-      const usedCount = parseInt(localStorage.getItem(storageKey) || "0", 10);
-      if (usedCount >= pdfLimit) {
-        toast.error(`You've reached your ${pdfLimit} PDF downloads for this month. Upgrade to Pro Max for 30/month.`);
+    const downloadLimit = getPdfDownloadLimit(userPlan);
+    const freeKey = userId ? `fastHire_freeResumeDownloads_${userId}` : "fastHire_freeResumeDownloads_guest";
+    if (userPlan === "free" && downloadLimit !== Infinity) {
+      const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
+      if (usedCount >= downloadLimit) {
+        useUpgradeModalStore.getState().openModal({
+          badge: "DOWNLOAD LIMIT REACHED",
+          title: "1 Free Resume Download Used",
+          description:
+            "Your Free plan includes 1 resume download (PDF + DOCX). Upgrade to Premium Pro or Pro Max for unlimited PDF and DOCX downloads.",
+        });
         return;
       }
-      localStorage.setItem(storageKey, (usedCount + 1).toString());
     }
 
     setPdfLoading(true);
@@ -226,6 +219,10 @@ export default function ResumeViewer({
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
+      if (userPlan === "free") {
+        const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
+        localStorage.setItem(freeKey, (usedCount + 1).toString());
+      }
     } catch (err: any) {
       toast.error(err.message || "Failed to download PDF.");
     } finally {
@@ -234,14 +231,19 @@ export default function ResumeViewer({
   };
 
   const handleDownloadDOCX = async () => {
-    if (userPlan === "free") {
-      useUpgradeModalStore.getState().openModal({
-        badge: "DOWNLOAD BLOCKED",
-        title: "Your 2 free optimizations are used up",
-        description:
-          "Your optimized resume is saved and stays in your history. Free includes the ATS score and live preview; downloading is on a paid plan.",
-      });
-      return;
+    const downloadLimit = getPdfDownloadLimit(userPlan);
+    const freeKey = userId ? `fastHire_freeResumeDownloads_${userId}` : "fastHire_freeResumeDownloads_guest";
+    if (userPlan === "free" && downloadLimit !== Infinity) {
+      const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
+      if (usedCount >= downloadLimit) {
+        useUpgradeModalStore.getState().openModal({
+          badge: "DOWNLOAD LIMIT REACHED",
+          title: "1 Free Resume Download Used",
+          description:
+            "Your Free plan includes 1 resume download (PDF + DOCX). Upgrade to Premium Pro or Pro Max for unlimited PDF and DOCX downloads.",
+        });
+        return;
+      }
     }
 
     setDocxLoading(true);
@@ -263,6 +265,10 @@ export default function ResumeViewer({
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
+      if (userPlan === "free") {
+        const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
+        localStorage.setItem(freeKey, (usedCount + 1).toString());
+      }
     } catch (err: any) {
       toast.error(err.message || "Failed to download DOCX.");
     } finally {
@@ -336,7 +342,7 @@ export default function ResumeViewer({
             onClick={handleSaveToLibrary}
             disabled={savingLibrary || isSavedInLibrary}
             size="sm"
-            className={`flex-1 sm:flex-initial text-xs h-8 rounded-lg flex items-center justify-center gap-1.5 px-3 cursor-pointer font-semibold transition-all ${
+            className={`flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 cursor-pointer font-semibold transition-all ${
               isSavedInLibrary
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
                 : "bg-white text-slate-700 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 shadow-sm"
@@ -354,7 +360,7 @@ export default function ResumeViewer({
 
           <button
             onClick={handleCopy}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all text-slate-600 hover:text-slate-900 border border-slate-200 bg-white h-8 shadow-sm hover:bg-slate-50"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md transition-all text-slate-600 hover:text-slate-900 border border-slate-200 bg-white h-8 shadow-sm hover:bg-slate-50"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Copied!" : "Copy"}</span>
@@ -363,7 +369,7 @@ export default function ResumeViewer({
           <Button
             onClick={handleDownloadPDF}
             disabled={pdfLoading}
-            className={`flex-1 sm:flex-initial text-xs h-8 rounded-lg flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold shadow-sm transition-all ${
+            className={`flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold shadow-sm transition-all ${
               userPlan === "free"
                 ? "bg-slate-100 text-slate-400 hover:bg-slate-200 border border-slate-200"
                 : "bg-[#0d6e5a] hover:bg-[#0a5a49] text-white"
@@ -382,7 +388,7 @@ export default function ResumeViewer({
             onClick={handleDownloadDOCX}
             disabled={docxLoading}
             variant={userPlan === "free" ? "ghost" : "outline"}
-            className={`flex-1 sm:flex-initial text-xs h-8 rounded-lg flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold transition-all ${
+            className={`flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold transition-all ${
               userPlan === "free"
                 ? "bg-slate-100 text-slate-400 hover:bg-slate-200 border border-slate-200"
                 : "border-slate-200 text-slate-600 hover:bg-slate-50 bg-transparent shadow-sm"

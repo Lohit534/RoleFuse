@@ -36,57 +36,19 @@ export async function POST(request: NextRequest) {
     }
 
     const { getAdminClient } = await import("@/lib/supabase/admin");
-    const { isOwnerEmail } = await import("@/types");
+    const { resolveUserPlan } = await import("@/lib/server-plan");
     const admin = getAdminClient();
-    const isOwner = isOwnerEmail(user.email);
-    let activeUserId = user.id;
-    try {
-      if (user.email) {
-        const { data: existingUser } = await admin
-          .from("User")
-          .select("id")
-          .eq("email", user.email.toLowerCase().trim())
-          .maybeSingle();
-        if (existingUser?.id) activeUserId = existingUser.id;
-      }
-    } catch (_e) {}
-    let userCreditRow: any = null;
+    const plan = await resolveUserPlan(user);
+    const isOwner = plan.isOwner;
+    const activeUserId = plan.activeUserId;
+    const userCreditRow: any = plan.creditRow;
     let currentLetterCount = 0;
-    let letterLimit = 0;
+    const letterLimit = plan.limits.coverLettersPerMonth;
 
     if (!isOwner) {
-      const { data: userRow } = await admin
-        .from("User")
-        .select("planTier")
-        .eq("id", activeUserId)
-        .maybeSingle();
-
-      const { data: creditRows } = await admin
-        .from("Credit")
-        .select("*")
-        .or(`userId.eq.${activeUserId},userId.eq.${user.id}`)
-        .limit(1);
-
-      const creditRow = creditRows?.[0] || null;
-      userCreditRow = creditRow;
-
-      const hasPaidCredits = (creditRow?.paidCredits ?? 0) > 0;
-      const isProMax =
-        userRow?.planTier === "promax" ||
-        creditRow?.planId === "promax" ||
-        creditRow?.billingCycle === "admin_promax" ||
-        (creditRow?.paidCredits >= 90 && creditRow?.paidCredits < 900000);
-
-      const isPaidUser =
-        isProMax ||
-        userRow?.planTier === "premium" ||
-        creditRow?.planId === "premium" ||
-        creditRow?.billingCycle === "admin_premium" ||
-        creditRow?.billingCycle === "monthly" ||
-        creditRow?.billingCycle === "yearly" ||
-        hasPaidCredits;
-
-      letterLimit = isProMax ? 15 : isPaidUser ? 5 : 1;
+      const hasPaidCredits = (userCreditRow?.paidCredits ?? 0) > 0;
+      const isProMax = plan.planId === "promax";
+      const isPaidUser = plan.planId === "premium" || isProMax;
 
       // Count cover letters created this month
       const startOfMonth = new Date();
@@ -104,7 +66,7 @@ export async function POST(request: NextRequest) {
       currentLetterCount = monthlyLettersCount || 0;
 
       if (!isPaidUser) {
-        if (currentLetterCount >= 1 || (creditRow?.freeUsed ?? 0) >= 1) {
+        if (currentLetterCount >= 1 || (userCreditRow?.freeUsed ?? 0) >= 1) {
           return NextResponse.json(
             { error: "You have used your 1 free cover letter sample. Please upgrade to Premium Pro (5 letters/month) or Pro Max (15 letters/month) to continue generating tailored cover letters." },
             { status: 403 }
@@ -117,7 +79,7 @@ export async function POST(request: NextRequest) {
             { status: 403 }
           );
         }
-        if (!hasPaidCredits) {
+        if (!hasPaidCredits && !plan.isFirst50) {
           return NextResponse.json(
             { error: "You have 0 credits remaining in your plan. Please wait for your next billing cycle reset or renew your plan to continue using Cover Letter Studio." },
             { status: 403 }

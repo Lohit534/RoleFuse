@@ -26,57 +26,15 @@ export async function POST(request: NextRequest) {
     }
 
     const { getAdminClient } = await import("@/lib/supabase/admin");
-    const { isOwnerEmail } = await import("@/types");
+    const { resolveUserPlan } = await import("@/lib/server-plan");
     const admin = getAdminClient();
-    const isOwner = isOwnerEmail(user.email);
-    let activeUserId = user.id;
-    try {
-      if (user.email) {
-        const { data: existingUser } = await admin
-          .from("User")
-          .select("id")
-          .eq("email", user.email.toLowerCase().trim())
-          .maybeSingle();
-        if (existingUser?.id) {
-          activeUserId = existingUser.id;
-        }
-      }
-    } catch (_e) {}
-
-    let userCreditRow: any = null;
+    const plan = await resolveUserPlan(user);
+    const isOwner = plan.isOwner;
+    const activeUserId = plan.activeUserId;
+    const userCreditRow: any = plan.creditRow;
 
     if (!isOwner) {
-      const { data: userRow } = await admin
-        .from("User")
-        .select("planTier")
-        .eq("id", activeUserId)
-        .maybeSingle();
-
-      let { data: creditRow } = await admin
-        .from("Credit")
-        .select("*")
-        .eq("userId", activeUserId)
-        .maybeSingle();
-
-      if (!creditRow && activeUserId !== user.id) {
-        const { data: fallbackCredit } = await admin
-          .from("Credit")
-          .select("*")
-          .eq("userId", user.id)
-          .maybeSingle();
-        if (fallbackCredit) creditRow = fallbackCredit;
-      }
-
-      userCreditRow = creditRow;
-
-      const isProMax =
-        userRow?.planTier === "promax" ||
-        creditRow?.planId === "promax" ||
-        creditRow?.billingCycle === "admin_promax" ||
-        (creditRow?.paidCredits && creditRow.paidCredits >= 900000) ||
-        (creditRow?.paidCredits && creditRow.paidCredits >= 90);
-
-      if (!isProMax) {
+      if (!plan.limits.mockInterviewCoach) {
         return NextResponse.json(
           { error: "AI Mock Interview Coach is exclusively available for Pro Max members. Please upgrade to Pro Max to access." },
           { status: 403 }
@@ -84,7 +42,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Check for at least 2 credits
-      const currentCredits = creditRow?.paidCredits ?? 0;
+      const currentCredits = userCreditRow?.paidCredits ?? 0;
       if (currentCredits < 2) {
         return NextResponse.json(
           { error: `Generating tailored interview questions requires 2 Pro Max credits. You have ${currentCredits} credit${currentCredits === 1 ? "" : "s"} remaining in your pool. Please top up or renew your credits to continue.` },

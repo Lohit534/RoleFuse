@@ -239,13 +239,11 @@ export default function PricingPage() {
         setUserId(data.user.id);
         if (data.user.email) setUserEmail(data.user.email);
 
-        // Pre-load cached plan and billing cycle immediately to eliminate UI flash
+        // Pre-load cached plan immediately; keep default "monthly" unless ?billing=yearly is in URL
         const cachedPlan = localStorage.getItem(`fastHire_plan_${data.user.id}`);
         if (cachedPlan) {
           setCurrentPlan(cachedPlan);
         }
-        const cycle = localStorage.getItem(`fastHire_billingCycle_${data.user.id}`) as "monthly" | "yearly" || "monthly";
-        setBillingCycle(cycle);
 
         try {
           const res = await fetch("/api/credits");
@@ -970,6 +968,32 @@ export default function PricingPage() {
 
             <form onSubmit={handleCheckoutSubmit} className="space-y-4 select-none">
 
+              {/* Billing Cycle Toggle inside Checkout Modal */}
+              <div className="flex items-center justify-between bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => handleBillingCycleChange("monthly")}
+                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
+                    billingCycle === "monthly"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Monthly ({selectedPlan.priceMonthly}/mo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBillingCycleChange("yearly")}
+                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
+                    billingCycle === "yearly"
+                      ? "bg-white text-[#0d6e5a] shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Yearly ({selectedPlan.priceYearly}/yr)
+                </button>
+              </div>
+
               {/* Reference Image Style Itemized Order Summary Card */}
               {(() => {
                 const basePrice = selectedPlan.id === "premium"
@@ -984,7 +1008,9 @@ export default function PricingPage() {
                   <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
                     <div className="space-y-2.5">
                       <div className="flex justify-between items-center text-xs">
-                        <span className="text-slate-500 font-medium">{selectedPlan.name} (Base Price)</span>
+                        <span className="text-slate-500 font-medium">
+                          {selectedPlan.name} — {billingCycle === "yearly" ? "Yearly Plan (365 Days)" : "Monthly Plan (30 Days)"}
+                        </span>
                         <span className="font-semibold text-slate-900">₹{basePrice.toLocaleString()}</span>
                       </div>
 

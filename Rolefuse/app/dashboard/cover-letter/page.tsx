@@ -5,6 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
 import HeroOfferBanner from "@/components/HeroOfferBanner";
+import ResumeInput from "@/components/ResumeInput";
+import JobDescriptionInput from "@/components/JobDescriptionInput";
+import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
+import { ChevronDown } from "lucide-react";
 import { COMPANY_OPTIONS, IT_ROLE_OPTIONS } from "@/lib/constants/career-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,9 +27,9 @@ import {
   Loader2,
   BookmarkPlus,
   Zap,
-  Printer,
   Lock
 } from "lucide-react";
+import { downloadTextAsPdf } from "@/lib/export/simple-pdf";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
 import { CoverLetterSkeleton } from "@/components/SkeletonShimmer";
@@ -57,6 +61,10 @@ function CoverLetterContent() {
   // Form states
   const [savedResumes, setSavedResumes] = useState<SavedResume[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState<string>("");
+  const [isSavedResumesOpen, setIsSavedResumesOpen] = useState(false);
+  const [isToneMenuOpen, setIsToneMenuOpen] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const [jdError, setJdError] = useState<string | null>(null);
   const [resumeText, setResumeText] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [isCustomRole, setIsCustomRole] = useState(false);
@@ -144,7 +152,7 @@ function CoverLetterContent() {
           toast.success("Job details loaded into studio!");
         }
 
-        // Fetch user's saved resumes (start empty so user fills newly every time)
+        // Fetch user's saved resumes (start empty so user fills newly every time unless handed off)
         const res = await fetch("/api/resumes");
         if (res.ok) {
           const data = await res.json();
@@ -153,6 +161,25 @@ function CoverLetterContent() {
           setSelectedResumeId("");
           setResumeText("");
         }
+
+        // Pre-fill optimized resume & JD when opened from result page Career Accelerators
+        try {
+          const handoffRaw = localStorage.getItem("rolefuse_handoff_context");
+          if (handoffRaw) {
+            const handoff = JSON.parse(handoffRaw);
+            if (handoff.resumeText) setResumeText(handoff.resumeText);
+            if (handoff.jobDescription) setJobDescription(handoff.jobDescription);
+            if (handoff.company) {
+              setIsCustomCompany(true);
+              setCompany(handoff.company);
+            }
+            if (handoff.jobTitle) {
+              setIsCustomRole(true);
+              setJobTitle(handoff.jobTitle);
+            }
+            localStorage.removeItem("rolefuse_handoff_context");
+          }
+        } catch {}
       } catch (err) {
         console.error("Init cover letter error:", err);
       } finally {
@@ -202,12 +229,19 @@ function CoverLetterContent() {
       });
       return;
     }
+    setResumeError(null);
+    setJdError(null);
+
     if (!resumeText.trim()) {
-      toast.error("Please provide your resume content.");
+      setResumeError("Please upload or paste your resume first.");
+      return;
+    }
+    if (resumeText.trim().length < 60) {
+      setResumeError("Resume is too short — please provide your full resume.");
       return;
     }
     if (jobDescription.trim().length < 50) {
-      toast.error("Please paste the target job description (minimum 50 characters required).");
+      setJdError("Please paste the target job description (minimum 50 characters required).");
       return;
     }
 
@@ -283,9 +317,33 @@ function CoverLetterContent() {
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const canDownloadCoverLetter = (): boolean => {
+    if (isOwnerUser || userPlan === "premium" || userPlan === "promax") return true;
+    const freeKey = "fastHire_freeCoverLetterDownloads";
+    const used = parseInt(localStorage.getItem(freeKey) || "0", 10);
+    if (used >= 1) {
+      useUpgradeModalStore.getState().openModal({
+        badge: "DOWNLOAD LIMIT REACHED",
+        title: "1 Free Cover Letter Download Used",
+        description:
+          "Your Free plan includes 1 cover letter download. Upgrade to Premium Pro or Pro Max for unlimited cover letter downloads.",
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const recordFreeCoverLetterDownload = () => {
+    if (!isOwnerUser && userPlan === "free") {
+      const freeKey = "fastHire_freeCoverLetterDownloads";
+      const used = parseInt(localStorage.getItem(freeKey) || "0", 10);
+      localStorage.setItem(freeKey, (used + 1).toString());
+    }
+  };
+
   // Download TXT
   const handleDownloadTxt = () => {
-    if (!coverLetter) return;
+    if (!coverLetter || !canDownloadCoverLetter()) return;
     const blob = new Blob([coverLetter], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -293,12 +351,25 @@ function CoverLetterContent() {
     link.download = `Cover_Letter_${(company || "RoleFuse").replace(/\s+/g, "_")}.txt`;
     link.click();
     URL.revokeObjectURL(url);
+    recordFreeCoverLetterDownload();
     toast.success("Cover letter downloaded!");
   };
 
-  // Print / Save as PDF
-  const handlePrint = () => {
-    window.print();
+  // Save as PDF
+  const handleDownloadPdf = async () => {
+    if (!coverLetter || !canDownloadCoverLetter()) return;
+    try {
+      await downloadTextAsPdf({
+        title: jobTitle ? `Cover Letter - ${jobTitle}` : "Cover Letter",
+        subtitle: company ? `Prepared for ${company}` : undefined,
+        body: coverLetter,
+        filename: `${(jobTitle || "cover-letter").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-cover-letter.pdf`,
+      });
+      recordFreeCoverLetterDownload();
+      toast.success("Cover letter PDF downloaded!");
+    } catch {
+      toast.error("Failed to generate PDF.");
+    }
   };
 
   // Add to Job Tracker CRM
@@ -409,75 +480,20 @@ function CoverLetterContent() {
             </div>
           </Card>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Form: Inputs & Configuration */}
-          <Card className="lg:col-span-5 bg-white border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+        <div className="space-y-6">
+          {/* Top Full-Width Form: Side-by-Side Inputs & Configuration */}
+          <Card className="bg-white border-slate-200 shadow-sm rounded-2xl overflow-hidden">
             <CardContent className="p-5 sm:p-6 space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-[#087F6E]" />
                   <h2 className="font-extrabold text-sm text-slate-900">Application Parameters</h2>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                    !isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit
-                      ? "bg-rose-50 text-rose-700 border-rose-200"
-                      : "bg-teal-50 text-[#087F6E] border-teal-200"
-                  }`}>
-                    {isOwnerUser
-                      ? "Owner: Unlimited"
-                      : userPlan === "promax"
-                      ? `Pro Max: ${coverLetterUsage.used}/${coverLetterUsage.limit} used (${Math.max(0, coverLetterUsage.limit - coverLetterUsage.used)} left)`
-                      : userPlan === "premium"
-                      ? `Premium Pro: ${coverLetterUsage.used}/${coverLetterUsage.limit} used (${Math.max(0, coverLetterUsage.limit - coverLetterUsage.used)} left)`
-                      : `Free: ${coverLetterUsage.used}/${coverLetterUsage.limit} sample used (${Math.max(0, coverLetterUsage.limit - coverLetterUsage.used)} left)`
-                    }
-                  </span>
-                </div>
               </div>
 
-              <form onSubmit={handleGenerate} className="space-y-4">
-                {/* 1. Resume Source Selection */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                    <span>Candidate Resume Source</span>
-                    {savedResumes.length > 0 && (
-                      <span className="text-[10px] text-teal-700 font-semibold">{savedResumes.length} saved in library</span>
-                    )}
-                  </label>
-
-                  {savedResumes.length > 0 && (
-                    <select
-                      value={selectedResumeId}
-                      onChange={(e) => handleSelectResume(e.target.value)}
-                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#087F6E]/20 focus:border-[#087F6E] mb-2"
-                    >
-                      <option value="">-- Choose a saved resume (or paste text below) --</option>
-                      {savedResumes.map((res) => (
-                        <option key={res.id} value={res.id}>
-                          {res.title || res.jobTitle || "Master Resume"} {res.company ? `(${res.company})` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  <Textarea
-                    placeholder="Paste your resume content or bullet points here..."
-                    value={resumeText}
-                    onChange={(e) => {
-                      setResumeText(e.target.value);
-                      if (selectedResumeId) setSelectedResumeId("");
-                    }}
-                    rows={4}
-                    autoComplete="off"
-                    spellCheck={false}
-                    data-lpignore="true"
-                    className="text-xs bg-slate-50 border-slate-200 focus:border-[#087F6E] rounded-xl"
-                  />
-                </div>
-
-                {/* 2. Target Company & Job Title (Dropdown + Manual Type) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <form onSubmit={handleGenerate} className="space-y-5">
+                {/* 1. Target Company & Job Title (Side by Side) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-700 block">
@@ -575,106 +591,155 @@ function CoverLetterContent() {
                   </div>
                 </div>
 
-                {/* 3. Target Job Description */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 block">
-                      Target Job Description
-                    </label>
-                    <span className="text-[10px] text-slate-400">
-                      {jobDescription.trim().length} chars {jobDescription.trim().length < 50 ? "(min 50)" : ""}
+                {/* 2. Dual Side-by-Side ATS Scanner Inputs: Resume & Target Job Description */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                  <div className="bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-5 flex flex-col">
+                    <ResumeInput
+                      value={resumeText}
+                      onChange={(val) => {
+                        setResumeText(val);
+                        if (selectedResumeId) setSelectedResumeId("");
+                        if (resumeError) setResumeError(null);
+                      }}
+                      disabled={generating}
+                      onOpenSavedResumes={() => setIsSavedResumesOpen(true)}
+                      errorMessage={resumeError}
+                    />
+                  </div>
+
+                  <div className="bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-5 flex flex-col">
+                    <JobDescriptionInput
+                      value={jobDescription}
+                      onChange={(val) => {
+                        setJobDescription(val);
+                        if (jdError) setJdError(null);
+                      }}
+                      disabled={generating}
+                      errorMessage={jdError}
+                    />
+                    {jobDescription.trim().length > 0 && jobDescription.trim().length < 50 && (
+                      <p className="text-[11px] text-amber-600 font-medium mt-2">
+                        Job description is too short ({jobDescription.trim().length}/50 characters). Please paste the full requirements.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Compact Dashboard-Style Action Bar (Available Letters + Tone Popover + Compact Generate Button) */}
+                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
+                  {/* Available Letters Pill */}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 h-10 bg-slate-50/90 border border-slate-200/80 rounded-md text-xs font-medium text-slate-600 select-none">
+                    <span>
+                      Available letters:{" "}
+                      <strong className="font-semibold text-slate-900">
+                        {isOwnerUser
+                          ? "∞"
+                          : Math.max(0, coverLetterUsage.limit - coverLetterUsage.used)}
+                      </strong>
                     </span>
                   </div>
-                  <Textarea
-                    placeholder="Paste the job description or core responsibilities here (minimum 50 characters required)..."
-                    value={jobDescription}
-                    onChange={(e) => setJobDescription(e.target.value)}
-                    rows={6}
-                    required
-                    autoComplete="off"
-                    spellCheck={false}
-                    data-lpignore="true"
-                    className="text-xs bg-white border-slate-200 focus:border-[#0A66C2] focus:ring-1 focus:ring-[#0A66C2] rounded-md p-3 leading-relaxed"
-                  />
-                  {jobDescription.trim().length > 0 && jobDescription.trim().length < 50 && (
-                    <p className="text-[11px] text-amber-600 font-medium">
-                      Job description is too short ({jobDescription.trim().length}/50 characters). Please paste the full requirements.
-                    </p>
-                  )}
-                </div>
 
-                {/* 4. Tone Selection */}
-                <div className="space-y-2 pt-1">
-                  <label className="text-xs font-bold text-slate-700">Writing Tone &amp; Style</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: "modern", label: "Modern & Direct", desc: "Confident, metric-driven" },
-                      { id: "formal", label: "Executive & Formal", desc: "Corporate, leadership" },
-                      { id: "startup", label: "High-Growth Startup", desc: "Agile, enthusiastic" },
-                      { id: "creative", label: "Story & Narrative", desc: "Memorable hook" }
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setTone(t.id as any)}
-                        className={`p-2.5 rounded-md border text-left transition-all cursor-pointer ${
-                          tone === t.id
-                            ? "bg-blue-50/70 border-[#0A66C2] shadow-xs"
-                            : "bg-white border-slate-200 hover:bg-slate-50"
-                        }`}
-                      >
-                        <div className={`text-xs font-bold ${tone === t.id ? "text-[#0A66C2]" : "text-slate-800"}`}>
-                          {t.label}
+                  {/* Writing Tone & Style Popover Button (matching Dashboard Auto-detect button) */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsToneMenuOpen((prev) => !prev)}
+                      className={`h-10 px-3.5 rounded-md border text-xs font-medium flex items-center gap-2 transition-all cursor-pointer shadow-xs select-none ${
+                        isToneMenuOpen
+                          ? "bg-slate-100 border-[#087F6E] text-[#087F6E]"
+                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span>
+                        Tone:{" "}
+                        <strong className="font-semibold text-slate-900">
+                          {tone === "modern"
+                            ? "Modern & Direct"
+                            : tone === "formal"
+                            ? "Executive & Formal"
+                            : tone === "startup"
+                            ? "High-Growth Startup"
+                            : "Story & Narrative"}
+                        </strong>
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+                    </button>
+
+                    {isToneMenuOpen && (
+                      <div className="absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 sm:left-auto sm:right-0 sm:translate-x-0 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl p-2.5 z-50 space-y-1.5">
+                        <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Writing Tone &amp; Style
                         </div>
-                        <div className="text-[10px] text-slate-500 font-medium">{t.desc}</div>
-                      </button>
-                    ))}
+                        {[
+                          { id: "modern", label: "Modern & Direct", desc: "Confident, metric-driven" },
+                          { id: "formal", label: "Executive & Formal", desc: "Corporate, leadership" },
+                          { id: "startup", label: "High-Growth Startup", desc: "Agile, enthusiastic" },
+                          { id: "creative", label: "Story & Narrative", desc: "Memorable hook" },
+                        ].map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              setTone(t.id as any);
+                              setIsToneMenuOpen(false);
+                            }}
+                            className={`w-full p-2 rounded-lg border text-left transition-all cursor-pointer ${
+                              tone === t.id
+                                ? "bg-teal-50/70 border-[#087F6E] text-[#087F6E]"
+                                : "bg-white border-transparent hover:bg-slate-50 text-slate-800"
+                            }`}
+                          >
+                            <div className="text-xs font-bold">{t.label}</div>
+                            <div className="text-[10px] text-slate-500 font-medium">{t.desc}</div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
 
-                {/* Submit Action */}
-                <div className="space-y-1.5 pt-1">
+                  {/* Compact Generate Cover Letter Button */}
                   <Button
                     type="submit"
                     disabled={generating || jobDescription.trim().length < 50 || (!isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit)}
-                    className={`w-full h-10 font-bold text-xs rounded-md flex items-center justify-center gap-2 shadow-xs transition-all ${
+                    className={`w-full sm:w-auto h-10 px-6 font-bold text-xs rounded-md flex items-center justify-center gap-2 shadow-xs transition-all ${
                       !isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit
                         ? "bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300"
                         : jobDescription.trim().length >= 50 && !generating
-                        ? "bg-[#0A66C2] hover:bg-[#084e96] text-white cursor-pointer"
+                        ? "bg-[#087F6E] hover:bg-[#065F53] text-white cursor-pointer"
                         : "bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300"
                     }`}
                   >
                     {generating ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin text-white" />
-                        Analyzing Resume &amp; Drafting Letter...
+                        Generating...
                       </>
                     ) : !isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit ? (
-                      <span>Monthly Quota Reached ({coverLetterUsage.used}/{coverLetterUsage.limit}) — Please Upgrade</span>
+                      <span>Quota Reached ({coverLetterUsage.used}/{coverLetterUsage.limit})</span>
                     ) : (
-                      <span>Generate Personalized Cover Letter</span>
+                      <span>Generate Cover Letter</span>
                     )}
                   </Button>
-                  {!isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit && (
-                    <span className="text-[11px] text-rose-600 font-semibold text-center block">
-                      You have reached your {userPlan === "promax" ? "Pro Max (15/mo)" : userPlan === "premium" ? "Premium Pro (5/mo)" : "Free (1 sample)"} cover letter limit. Upgrade to unlock more!
-                    </span>
-                  )}
-                  {(!isOwnerUser && coverLetterUsage.used < coverLetterUsage.limit || isOwnerUser) && jobDescription.trim().length < 50 && (
-                    <span className="text-[11px] text-amber-600 font-medium text-center block">
-                      {jobDescription.trim().length === 0
-                        ? "Paste target job description above (min 50 chars) to generate letter"
-                        : `Need ${50 - jobDescription.trim().length} more characters to enable generator`}
-                    </span>
-                  )}
                 </div>
+
+                {!isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit && (
+                  <span className="text-[11px] text-rose-600 font-semibold text-center block">
+                    You have reached your {userPlan === "promax" ? "Pro Max (15/mo)" : userPlan === "premium" ? "Premium Pro (5/mo)" : "Free (1 sample)"} cover letter limit. Upgrade to unlock more!
+                  </span>
+                )}
+                {(!isOwnerUser && coverLetterUsage.used < coverLetterUsage.limit || isOwnerUser) && jobDescription.trim().length < 50 && (
+                  <span className="text-[11px] text-amber-600 font-medium text-center block">
+                    {jobDescription.trim().length === 0
+                      ? "Paste target job description above (min 50 chars) to generate letter"
+                      : `Need ${50 - jobDescription.trim().length} more characters to enable generator`}
+                  </span>
+                )}
               </form>
             </CardContent>
           </Card>
 
-          {/* Right Column: Live Letter Studio Output */}
-          <Card className="lg:col-span-7 bg-white border-slate-200 shadow-sm rounded-2xl overflow-hidden flex flex-col min-h-[440px] sm:min-h-[580px]">
+          {/* Generated Cover Letter Output */}
+          <Card className="bg-white border-slate-200 shadow-sm rounded-2xl overflow-hidden flex flex-col min-h-[420px]">
             {/* Top Toolbar */}
             <div className="bg-slate-50 border-b border-slate-200 p-3 sm:p-4 sm:px-5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-2 sm:gap-3">
@@ -717,12 +782,12 @@ function CoverLetterContent() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={handlePrint}
+                    onClick={handleDownloadPdf}
                     className="h-8 text-xs font-bold border-slate-200 hover:bg-slate-100"
-                    title="Print or Save as PDF"
+                    title="Download as PDF"
                   >
-                    <Printer className="h-3.5 w-3.5 mr-1" />
-                    Print / PDF
+                    <Download className="h-3.5 w-3.5 mr-1" />
+                    PDF
                   </Button>
 
                   <Button
@@ -776,6 +841,15 @@ function CoverLetterContent() {
         </div>
         )}
       </main>
+
+      <UseSavedResumeModal
+        isOpen={isSavedResumesOpen}
+        onClose={() => setIsSavedResumesOpen(false)}
+        onSelectResume={(text) => {
+          setResumeText(text);
+          setSelectedResumeId("");
+        }}
+      />
     </div>
   );
 }

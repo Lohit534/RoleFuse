@@ -172,20 +172,10 @@ export async function POST(request: NextRequest) {
     const admin = getAdminClient() as any;
 
     // Enforce resumes built from scratch limit (empty jobDescription)
-    const isOwner = isOwnerEmail(user.email);
-    if (!isOwner && (!body.jobDescription || body.jobDescription.trim() === "")) {
-      const { data: creditRows } = await admin
-        .from("Credit")
-        .select("paidCredits")
-        .or(`userId.eq.${activeUserId},userId.eq.${user.id}`)
-        .limit(1);
-      const paidCredits = creditRows?.[0]?.paidCredits ?? 0;
-
-      let tier = "free";
-      if (paidCredits >= 900000) tier = "promax";
-      else if (paidCredits > 0) tier = "premium";
-
-      const maxResumes = tier === "free" ? 2 : tier === "premium" ? 20 : 40;
+    const { resolveUserPlan } = await import("@/lib/server-plan");
+    const plan = await resolveUserPlan(user);
+    if (!plan.isOwner && (!body.jobDescription || body.jobDescription.trim() === "")) {
+      const maxResumes = plan.limits.maxSavedResumes;
 
       const { data: existingResumes } = await admin
         .from("Resume")
@@ -198,7 +188,7 @@ export async function POST(request: NextRequest) {
 
       if (builderCount >= maxResumes) {
         return NextResponse.json(
-          { error: `Resume limit reached. Your plan allows building up to ${maxResumes} resumes from scratch.` },
+          { error: `Resume limit reached. Your ${plan.limits.label} plan allows building up to ${maxResumes} resumes from scratch.` },
           { status: 403 }
         );
       }

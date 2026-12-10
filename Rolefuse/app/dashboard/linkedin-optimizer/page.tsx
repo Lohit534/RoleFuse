@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
 import HeroOfferBanner from "@/components/HeroOfferBanner";
+import ResumeInput from "@/components/ResumeInput";
+import JobDescriptionInput from "@/components/JobDescriptionInput";
+import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
 import { COMPANY_OPTIONS, IT_ROLE_OPTIONS } from "@/lib/constants/career-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -478,6 +481,7 @@ export default function LinkedInOptimizerPage() {
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [savedResumes, setSavedResumes] = useState<any[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState("");
+  const [isSavedResumesOpen, setIsSavedResumesOpen] = useState(false);
   const [resumeText, setResumeText] = useState("");
   const [showUrlGuide, setShowUrlGuide] = useState(true);
   const [showProfileText, setShowProfileText] = useState(false);
@@ -579,6 +583,18 @@ export default function LinkedInOptimizerPage() {
             if (first.jobTitle) setTargetRole(first.jobTitle);
           }
         }
+        // Pre-fill optimized resume & JD when opened from result page Career Accelerators
+        try {
+          const handoffRaw = localStorage.getItem("rolefuse_handoff_context");
+          if (handoffRaw) {
+            const handoff = JSON.parse(handoffRaw);
+            if (handoff.resumeText) setResumeText(handoff.resumeText);
+            if (handoff.jobDescription) setJobDescription(handoff.jobDescription);
+            if (handoff.company) setTargetCompany(handoff.company);
+            if (handoff.jobTitle) setTargetRole(handoff.jobTitle);
+            localStorage.removeItem("rolefuse_handoff_context");
+          }
+        } catch {}
       } catch (err) {
         console.error("Init linkedin optimizer error:", err);
       } finally {
@@ -1072,7 +1088,7 @@ export default function LinkedInOptimizerPage() {
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-[#111827] flex items-center gap-1.5">
                       <LinkedInIcon className="h-4 w-4 text-[#0A66C2]" />
-                      <span>Add LinkedIn Profile URL</span>
+                      <span>Add LinkedIn Profile URL <span className="text-rose-500">*</span></span>
                     </label>
                     <div className="relative">
                       <span className="absolute left-3.5 top-3 text-xs font-bold text-slate-400 select-none">
@@ -1126,16 +1142,14 @@ export default function LinkedInOptimizerPage() {
                     </div>
 
                     {showProfileText && (
-                      <div className="pt-2 space-y-1.5 animate-in fade-in duration-200">
+                      <div className="pt-2 space-y-2 animate-in fade-in duration-200 bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4">
                         <label className="text-[11px] font-bold text-slate-700 block">
                           Paste LinkedIn Profile Text or Export (Optional)
                         </label>
-                        <Textarea
-                          placeholder="Paste your LinkedIn profile text or export details here (headline, about, experience, skills)..."
+                        <ResumeInput
                           value={resumeText}
-                          onChange={(e) => setResumeText(e.target.value)}
-                          rows={4}
-                          className="text-xs bg-white border-slate-200 focus:border-[#0A66C2] focus:ring-1 focus:ring-[#0A66C2] rounded-md p-2.5"
+                          onChange={setResumeText}
+                          disabled={generating}
                         />
                         <p className="text-[10px] text-slate-400">
                           Our parser extracts your exact headline, experience, skills, and contact info from this text or your saved profile.
@@ -1220,15 +1234,15 @@ export default function LinkedInOptimizerPage() {
               </div>
             )}
 
-            {/* STEP 2: ADD JOBS */}
+            {/* STEP 2: ADD JOBS (Side-by-Side Profile/Resume & Job Description) */}
             {currentStep === 2 && (
-              <div className="space-y-5 max-w-3xl mx-auto">
+              <div className="space-y-5 max-w-5xl mx-auto">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* 1. Target Job Title - Dropdown + Manual Adding, Rectangle box, light padding edges, no symbols */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-[#111827] block">
-                        Target Job Title
+                        Target Job Title <span className="text-rose-500">*</span>
                       </label>
                       <button
                         type="button"
@@ -1323,26 +1337,36 @@ export default function LinkedInOptimizerPage() {
                   </div>
                 </div>
 
-                {/* 3. Job Description - Strict 50 chars validation */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                {/* 3. Side-by-Side Resume / Profile Text & Job Description (ATS Scanner Input UI) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                  <div className="space-y-1.5 bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 flex flex-col">
                     <label className="text-xs font-bold text-[#111827] flex items-center gap-1.5">
-                      <LinkedInIcon className="h-4 w-4 text-[#0A66C2]" />
-                      <span>Job Description</span>
+                      <FileText className="h-4 w-4 text-teal-600" />
+                      <span>Resume / Profile Context</span>
                     </label>
-                    <span className="text-[10px] text-slate-400">
-                      {jobDescription.trim().length} chars {jobDescription.trim().length < MIN_JD_CHARS ? `(min ${MIN_JD_CHARS})` : ""}
-                    </span>
+                    <ResumeInput
+                      value={resumeText}
+                      onChange={setResumeText}
+                      disabled={generating}
+                      onOpenSavedResumes={() => setIsSavedResumesOpen(true)}
+                    />
                   </div>
-                  <Textarea
-                    placeholder="Paste the target job description requirements here (minimum 50 characters required to scan)..."
-                    value={jobDescription}
-                    onChange={(e) => setJobDescription(e.target.value)}
-                    rows={6}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="text-xs bg-white border-slate-200 focus:border-[#0A66C2] focus:ring-1 focus:ring-[#0A66C2] rounded-md p-3"
-                  />
+
+                  <div className="space-y-1.5 bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 flex flex-col">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-[#111827] flex items-center gap-1.5">
+                        <LinkedInIcon className="h-4 w-4 text-[#0A66C2]" />
+                        <span>Job Description</span>
+                      </label>
+                      <span className="text-[10px] text-slate-400">
+                        {jobDescription.trim().length} chars {jobDescription.trim().length < MIN_JD_CHARS ? `(min ${MIN_JD_CHARS})` : ""}
+                      </span>
+                    </div>
+                    <JobDescriptionInput
+                      value={jobDescription}
+                      onChange={setJobDescription}
+                      disabled={generating}
+                    />
                   {jobDescription.trim().length > 0 && jobDescription.trim().length < MIN_JD_CHARS && (
                     <p className="text-[11px] text-amber-600 font-medium flex items-center gap-1">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -1355,6 +1379,7 @@ export default function LinkedInOptimizerPage() {
                       Target job description verified ({jobDescription.trim().length} characters).
                     </p>
                   )}
+                  </div>
                 </div>
 
                 {/* Gated Scan Button & Back Button */}
@@ -2227,6 +2252,15 @@ export default function LinkedInOptimizerPage() {
           onClose={() => setHelpModalInfo(null)}
         />
       )}
+
+      <UseSavedResumeModal
+        isOpen={isSavedResumesOpen}
+        onClose={() => setIsSavedResumesOpen(false)}
+        onSelectResume={(text) => {
+          setResumeText(text);
+          setSelectedResumeId("");
+        }}
+      />
     </div>
   );
 }

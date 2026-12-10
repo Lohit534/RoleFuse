@@ -59,55 +59,9 @@ export async function GET(request: NextRequest) {
     } catch (_e) {}
 
     // ── Determine plan tier ────────────────────────────────────────────────────
-    let planTier = "free";
-    const userEmail = (user.email || "").toLowerCase().trim();
-    try {
-      if (isOwnerEmail(user.email)) {
-        planTier = "owner";
-      } else {
-        // Check first 50 early adopters (they get Premium Pro)
-        let isFirst50 = false;
-        try {
-          const { count: totalUsers } = await admin.from("User").select("id", { count: "exact", head: true });
-          if (totalUsers !== null && totalUsers <= 50) {
-            isFirst50 = true;
-          } else {
-            const { data: first50 } = await admin.from("User").select("id").order("createdAt", { ascending: true }).limit(50);
-            if (first50?.some((u: any) => u.id === activeUserId || u.id === user.id)) {
-              isFirst50 = true;
-            }
-          }
-        } catch (_e) {}
-
-        const { data: creditRows } = await admin
-          .from("Credit")
-          .select("paidCredits, planId, billingCycle")
-          .or(`userId.eq.${activeUserId},userId.eq.${user.id}`)
-          .limit(1);
-
-        const creditRow = creditRows?.[0] || null;
-
-        const isKnownProMax = Boolean(process.env.PRO_MAX_EMAILS && process.env.PRO_MAX_EMAILS.toLowerCase().includes(userEmail));
-
-        if (
-          isKnownProMax ||
-          creditRow?.planId === "promax" ||
-          creditRow?.billingCycle === "admin_promax" ||
-          (creditRow?.paidCredits >= 90 && creditRow?.paidCredits < 900000)
-        ) {
-          planTier = "promax";
-        } else if (
-          creditRow?.planId === "premium" ||
-          creditRow?.billingCycle === "admin_premium" ||
-          creditRow?.billingCycle === "yearly" ||
-          creditRow?.billingCycle === "monthly" ||
-          isFirst50 ||
-          (creditRow?.paidCredits && creditRow.paidCredits > 0)
-        ) {
-          planTier = "premium";
-        }
-      }
-    } catch (_e) {}
+    const { resolveUserPlan } = await import("@/lib/server-plan");
+    const plan = await resolveUserPlan(user);
+    const planTier = plan.isOwner ? "owner" : plan.planId;
 
     // ── Free users: no history access ─────────────────────────────────────────
     if (planTier === "free") {

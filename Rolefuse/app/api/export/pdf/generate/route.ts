@@ -17,32 +17,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const admin = getAdminClient() as any;
-    let activeUserId = user.id;
-    if (user.email) {
-      const { data: existingUser } = await admin
-        .from("User")
-        .select("id")
-        .eq("email", user.email.toLowerCase().trim())
-        .maybeSingle();
-      if (existingUser) {
-        activeUserId = existingUser.id;
-      }
-    }
-
-    // Determine if the user should get a watermarked PDF
-    const isOwner = isOwnerEmail(user.email);
-    let watermarked = false;
-    if (!isOwner) {
-      const { data: creditRow } = await admin
-        .from("Credit")
-        .select("paidCredits")
-        .eq("userId", activeUserId)
-        .maybeSingle();
-      if (!creditRow || creditRow.paidCredits <= 0) {
-        watermarked = true;
-      }
-    }
+    const { resolveUserPlan } = await import("@/lib/server-plan");
+    const plan = await resolveUserPlan(user);
+    const watermarked = !plan.isOwner && plan.planId === "free";
 
     // 2. Parse Request Body
     const body = await request.json();

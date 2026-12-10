@@ -224,8 +224,19 @@ function ResumesPageContent() {
         if (active) {
           setUserId(user.id);
           setAuthLoading(false);
-          const plan = localStorage.getItem(`fastHire_plan_${user.id}`) || "free";
-          setActivePlan(plan);
+          const cachedPlan = localStorage.getItem(`fastHire_plan_${user.id}`) || "free";
+          setActivePlan(cachedPlan);
+          fetch("/api/credits")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((creds) => {
+              if (!active || !creds) return;
+              const resolvedPlan = creds.isOwner ? "promax" : (creds.planId || "free");
+              setActivePlan(resolvedPlan);
+              try {
+                localStorage.setItem(`fastHire_plan_${user.id}`, resolvedPlan);
+              } catch {}
+            })
+            .catch(() => {});
         }
 
         // Optimistically load cached resumes if available (strictly standalone resumes only, no optimization scans)
@@ -1005,20 +1016,19 @@ function ResumesPageContent() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const credRes = await fetch("/api/credits");
-        let isFree = true;
+        let isFree = activePlan === "free";
         if (credRes.ok) {
           const creds = await credRes.json();
-          const storedPlan = localStorage.getItem(`fastHire_plan_${user.id}`) || "free";
-          if (creds.isOwner || creds.isFirst50 || storedPlan === "premium" || storedPlan === "promax" || creds.paidCredits > 0) {
-            isFree = false;
-          }
+          const resolved = creds.isOwner ? "promax" : (creds.planId || "free");
+          isFree = resolved === "free";
         }
-        
+
         if (isFree) {
-          toast.error("Auto-Improve is a Premium Pro/Pro Max feature. Redirecting to upgrades...");
-          setTimeout(() => {
-            window.location.href = "/dashboard/pricing";
-          }, 1500);
+          useUpgradeModalStore.getState().openModal({
+            badge: "PREMIUM PRO",
+            title: "AI Resume Builder is a Pro Feature",
+            description: "Upgrade to Premium Pro or Pro Max to unlock AI summary writing and bullet improvements.",
+          });
           return;
         }
       }

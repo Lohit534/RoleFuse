@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
 import HeroOfferBanner from "@/components/HeroOfferBanner";
+import ResumeInput from "@/components/ResumeInput";
+import JobDescriptionInput from "@/components/JobDescriptionInput";
+import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
 import { COMPANY_OPTIONS, IT_ROLE_OPTIONS } from "@/lib/constants/career-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,7 +25,7 @@ import {
   HelpCircle, 
   Briefcase, 
   Building2, 
-  Printer, 
+  Download, 
   Send, 
   Trophy, 
   Star, 
@@ -35,6 +38,7 @@ import { toast } from "react-hot-toast";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 import { MockInterviewSkeleton } from "@/components/SkeletonShimmer";
 import { isOwnerEmail } from "@/types";
+import { downloadTextAsPdf } from "@/lib/export/simple-pdf";
 
 interface InterviewQuestion {
   id: string;
@@ -69,6 +73,9 @@ export default function MockInterviewPage() {
   // Setup inputs
   const [savedResumes, setSavedResumes] = useState<any[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState("");
+  const [isSavedResumesOpen, setIsSavedResumesOpen] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const [jdError, setJdError] = useState<string | null>(null);
   const [resumeText, setResumeText] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [isCustomRole, setIsCustomRole] = useState(false);
@@ -123,6 +130,24 @@ export default function MockInterviewPage() {
           setSelectedResumeId("");
           setResumeText("");
         }
+        // Pre-fill optimized resume & JD when opened from result page Career Accelerators
+        try {
+          const handoffRaw = localStorage.getItem("rolefuse_handoff_context");
+          if (handoffRaw) {
+            const handoff = JSON.parse(handoffRaw);
+            if (handoff.resumeText) setResumeText(handoff.resumeText);
+            if (handoff.jobDescription) setJobDescription(handoff.jobDescription);
+            if (handoff.company) {
+              setIsCustomCompany(true);
+              setCompany(handoff.company);
+            }
+            if (handoff.jobTitle) {
+              setIsCustomRole(true);
+              setJobTitle(handoff.jobTitle);
+            }
+            localStorage.removeItem("rolefuse_handoff_context");
+          }
+        } catch {}
       } catch (err) {
         console.error("Init mock interview error:", err);
       } finally {
@@ -157,12 +182,19 @@ export default function MockInterviewPage() {
       });
       return;
     }
+    setResumeError(null);
+    setJdError(null);
+
     if (!resumeText.trim()) {
-      toast.error("Please supply your resume content.");
+      setResumeError("Please upload or paste your resume first.");
+      return;
+    }
+    if (resumeText.trim().length < 60) {
+      setResumeError("Resume is too short — please provide your full resume.");
       return;
     }
     if (jobDescription.trim().length < 50) {
-      toast.error("Please paste the target job description (minimum 50 characters required).");
+      setJdError("Please paste the target job description (minimum 50 characters required).");
       return;
     }
 
@@ -266,13 +298,41 @@ export default function MockInterviewPage() {
 
           {questions.length > 0 && (
             <Button
+              type="button"
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={async () => {
+                const body = [
+                  overview ? `Overview:\n${overview}\n` : "",
+                  ...questions.map((q, idx) =>
+                    [
+                      `${idx + 1}. [${q.category.toUpperCase()} • ${q.difficulty}] ${q.question}`,
+                      q.whyAsked ? `Why asked: ${q.whyAsked}` : "",
+                      q.keyPoints?.length ? `Key points: ${q.keyPoints.join(" | ")}` : "",
+                      q.sampleAnswer ? `Sample Answer:\n${q.sampleAnswer}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join("\n")
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join("\n\n");
+                try {
+                  await downloadTextAsPdf({
+                    title: jobTitle ? `Interview Prep - ${jobTitle}` : "Interview Prep Questions",
+                    subtitle: company ? `Company: ${company}` : undefined,
+                    body,
+                    filename: `${(jobTitle || "interview-questions").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-interview-prep.pdf`,
+                  });
+                  toast.success("Interview questions PDF downloaded!");
+                } catch {
+                  toast.error("Failed to generate PDF.");
+                }
+              }}
               className="w-full sm:w-auto h-9 text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              <Printer className="h-3.5 w-3.5 mr-1.5" />
-              Print / Save Questions
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+              Download PDF
             </Button>
           )}
         </div>
@@ -382,40 +442,7 @@ export default function MockInterviewPage() {
                   </div>
 
                   <form onSubmit={handleGenerateQuestions} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {/* Resume Source */}
-                      <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-700">Resume Background</label>
-                        {savedResumes.length > 0 && (
-                          <select
-                            value={selectedResumeId}
-                            onChange={(e) => handleSelectResume(e.target.value)}
-                            className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#087F6E]/20 mb-1.5"
-                          >
-                            <option value="">-- Choose saved resume (or paste below) --</option>
-                            {savedResumes.map((res) => (
-                              <option key={res.id} value={res.id}>
-                                {res.title || res.jobTitle || "Master Resume"}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <Input
-                          placeholder="Paste resume excerpt..."
-                          value={resumeText}
-                          onChange={(e) => {
-                            setResumeText(e.target.value);
-                            if (selectedResumeId) setSelectedResumeId("");
-                          }}
-                          autoComplete="off"
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          data-lpignore="true"
-                          className="text-xs bg-slate-50 border-slate-200 rounded-xl h-9"
-                        />
-                      </div>
-
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {/* Company Name (Dropdown + Manual Type) */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
@@ -515,32 +542,38 @@ export default function MockInterviewPage() {
                       </div>
                     </div>
 
-                    {/* Job Description */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-slate-700 block">
-                          Job Description &amp; Requirements
-                        </label>
-                        <span className="text-[10px] text-slate-400">
-                          {jobDescription.trim().length} chars {jobDescription.trim().length < 50 ? "(min 50)" : ""}
-                        </span>
+                    {/* Dual ATS Scanner Style Inputs: Resume Background & Job Description */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                      <div className="bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-5 flex flex-col">
+                        <ResumeInput
+                          value={resumeText}
+                          onChange={(val) => {
+                            setResumeText(val);
+                            if (selectedResumeId) setSelectedResumeId("");
+                            if (resumeError) setResumeError(null);
+                          }}
+                          disabled={generatingQuestions}
+                          onOpenSavedResumes={() => setIsSavedResumesOpen(true)}
+                          errorMessage={resumeError}
+                        />
                       </div>
-                      <Textarea
-                        placeholder="Paste the target job description to pinpoint interview questions (minimum 50 characters required)..."
-                        value={jobDescription}
-                        onChange={(e) => setJobDescription(e.target.value)}
-                        rows={4}
-                        required
-                        autoComplete="off"
-                        spellCheck={false}
-                        data-lpignore="true"
-                        className="text-xs bg-white border-slate-200 focus:border-[#0A66C2] focus:ring-1 focus:ring-[#0A66C2] rounded-md p-3"
-                      />
-                      {jobDescription.trim().length > 0 && jobDescription.trim().length < 50 && (
-                        <p className="text-[11px] text-amber-600 font-medium">
-                          Job description is too short ({jobDescription.trim().length}/50 characters). Please paste the complete requirements.
-                        </p>
-                      )}
+
+                      <div className="bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-5 flex flex-col">
+                        <JobDescriptionInput
+                          value={jobDescription}
+                          onChange={(val) => {
+                            setJobDescription(val);
+                            if (jdError) setJdError(null);
+                          }}
+                          disabled={generatingQuestions}
+                          errorMessage={jdError}
+                        />
+                        {jobDescription.trim().length > 0 && jobDescription.trim().length < 50 && (
+                          <p className="text-[11px] text-amber-600 font-medium mt-2">
+                            Job description is too short ({jobDescription.trim().length}/50 characters). Please paste the complete requirements.
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
@@ -785,6 +818,14 @@ export default function MockInterviewPage() {
           </>
         )}
       </main>
+      <UseSavedResumeModal
+        isOpen={isSavedResumesOpen}
+        onClose={() => setIsSavedResumesOpen(false)}
+        onSelectResume={(text) => {
+          setResumeText(text);
+          setSelectedResumeId("");
+        }}
+      />
     </div>
   );
 }

@@ -131,66 +131,18 @@ export async function POST(request: NextRequest) {
     }
 
     const { getAdminClient } = await import("@/lib/supabase/admin");
-    const { isOwnerEmail } = await import("@/types");
+    const { resolveUserPlan } = await import("@/lib/server-plan");
     const admin = getAdminClient();
-    const isOwner = isOwnerEmail(user.email);
+    const plan = await resolveUserPlan(user);
+    const isOwner = plan.isOwner;
+    const activeUserId = plan.activeUserId;
 
-    let activeUserId = user.id;
-    try {
-      if (user.email) {
-        const { data: existingUser } = await admin
-          .from("User")
-          .select("id")
-          .eq("email", user.email.toLowerCase().trim())
-          .maybeSingle();
-        if (existingUser?.id) activeUserId = existingUser.id;
-      }
-    } catch (_e) {}
-
-    let userPlan = "free";
-    let roadmapLimit = 0;
+    const userPlan = plan.planId;
+    const roadmapLimit = plan.limits.skillRoadmapsPerMonth;
     let currentRoadmapCount = 0;
 
     if (!isOwner) {
-      const { data: userRow } = await admin
-        .from("User")
-        .select("planTier")
-        .eq("id", activeUserId)
-        .maybeSingle();
-
-      const { data: creditRows } = await admin
-        .from("Credit")
-        .select("*")
-        .or(`userId.eq.${activeUserId},userId.eq.${user.id}`)
-        .limit(1);
-
-      const creditRow = creditRows?.[0] || null;
-      const isProMax =
-        userRow?.planTier === "promax" ||
-        creditRow?.planId === "promax" ||
-        creditRow?.billingCycle === "admin_promax" ||
-        (creditRow?.paidCredits >= 90 && creditRow?.paidCredits < 900000);
-
-      const isPremium =
-        userRow?.planTier === "premium" ||
-        creditRow?.planId === "premium" ||
-        creditRow?.billingCycle === "admin_premium" ||
-        creditRow?.billingCycle === "monthly" ||
-        creditRow?.billingCycle === "yearly" ||
-        (creditRow?.paidCredits > 0);
-
-      if (isProMax) {
-        userPlan = "promax";
-        roadmapLimit = 15;
-      } else if (isPremium) {
-        userPlan = "premium";
-        roadmapLimit = 5;
-      } else {
-        userPlan = "free";
-        roadmapLimit = 0;
-      }
-
-      if (userPlan === "free") {
+      if (roadmapLimit <= 0) {
         return NextResponse.json(
           { error: "Skills learning roadmaps are a Premium Pro (5/month) and Pro Max (15/month) feature. Please upgrade your plan to unlock personalized career roadmaps." },
           { status: 403 }

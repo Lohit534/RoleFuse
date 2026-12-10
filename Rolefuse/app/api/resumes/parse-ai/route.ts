@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { callAIText } from "@/lib/ai/router";
 import { logger } from "@/lib/logger";
-import { isOwnerEmail } from "@/types";
+import { resolveUserPlan } from "@/lib/server-plan";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -21,39 +21,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Check Plan: Pro and Pro Max (or Owner) only
-    const isOwner = isOwnerEmail(user.email);
-    if (!isOwner) {
-      const admin = getAdminClient() as any;
-      let activeUserId = user.id;
-      if (user.email) {
-        const { data: dbUser } = await admin
-          .from("User")
-          .select("id")
-          .eq("email", user.email.toLowerCase().trim())
-          .maybeSingle();
-        if (dbUser?.id) activeUserId = dbUser.id;
-      }
-
-      const { data: creditRows } = await admin
-        .from("Credit")
-        .select("paidCredits")
-        .or(`userId.eq.${activeUserId},userId.eq.${user.id}`)
-        .limit(1);
-
-      const paidCredits = creditRows?.[0]?.paidCredits ?? 0;
-      let tier = "free";
-      if (paidCredits >= 900000) tier = "promax";
-      else if (paidCredits > 0) tier = "premium";
-
-      if (tier === "free") {
-        return NextResponse.json(
-          {
-            error: "AI Resume Import is an exclusive Pro & Pro Max feature. Please upgrade your plan to import resumes via AI.",
-            isUpgradeRequired: true,
-          },
-          { status: 403 }
-        );
-      }
+    const plan = await resolveUserPlan(user);
+    if (!plan.limits.aiResumeImport) {
+      return NextResponse.json(
+        {
+          error: "AI Resume Import is an exclusive Premium Pro & Pro Max feature. Please upgrade your plan to import resumes via AI.",
+          isUpgradeRequired: true,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

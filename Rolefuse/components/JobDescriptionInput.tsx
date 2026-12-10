@@ -5,18 +5,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { countWords } from "@/lib/utils";
 import { AlertTriangle, Link2, Loader2, Check, X } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { showSiteMessage } from "@/store/useSiteMessageStore";
 
 interface JobDescriptionInputProps {
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  errorMessage?: string | null;
 }
 
 export default function JobDescriptionInput({
   value,
   onChange,
   disabled,
+  errorMessage,
 }: JobDescriptionInputProps) {
   const [activeTab, setActiveTab] = useState<"paste" | "url">("paste");
   const wordCount = countWords(value);
@@ -44,7 +46,8 @@ export default function JobDescriptionInput({
 
   const handleFetchUrl = async () => {
     if (!url.trim()) return;
-    const targetUrl = url.trim();
+    const raw = url.trim();
+    const targetUrl = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
     setFetching(true);
     setFetchError(null);
     setFetchSuccess(false);
@@ -80,7 +83,7 @@ export default function JobDescriptionInput({
     } catch (err: any) {
       const errMsg = err.message || "Failed to fetch job description.";
       setFetchError(errMsg);
-      toast.error(errMsg);
+      showSiteMessage("error", errMsg);
     } finally {
       setFetching(false);
     }
@@ -91,8 +94,9 @@ export default function JobDescriptionInput({
       {/* Header with Title and Segmented Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
         <div>
-          <h3 className="font-heading font-bold text-slate-900 text-base tracking-[-0.02em] flex items-center gap-1.5">
+          <h3 className="font-heading font-bold text-slate-900 text-base tracking-[-0.02em] flex items-center gap-1">
             <span>2 · The job you want</span>
+            <span className="text-rose-500" aria-hidden="true">*</span>
           </h3>
           <p className="text-xs text-[#526176] font-normal mt-0.5">
             Paste the posting, or give us its link and we'll read it.
@@ -131,6 +135,14 @@ export default function JobDescriptionInput({
           </button>
         </div>
       </div>
+
+      {/* Field-level validation error */}
+      {errorMessage && (
+        <div role="alert" className="flex items-center gap-2 px-3 py-2 text-[11px] sm:text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg font-medium">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
 
       {/* Mode A: Fetch from URL */}
       {activeTab === "url" && (

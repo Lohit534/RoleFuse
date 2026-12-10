@@ -8,6 +8,7 @@ interface RequirementGapChecklistProps {
   foundKeywords: string[];
   missingKeywords?: string[];
   addedKeywords?: string[];
+  embedded?: boolean;
 }
 
 const CORE_TECH_RE = /\b(python|javascript|typescript|java|c\+\+|golang|go|rust|ruby|php|c#|\.net|react|react\.js|angular|vue|svelte|node|node\.js|express|django|flask|fastapi|spring|springboot|sql|postgresql|postgres|mysql|mongodb|redis|sqlite|oracle|dynamodb|html|css|tailwind)\b/i;
@@ -18,6 +19,7 @@ export function RequirementGapChecklist({
   foundKeywords = [],
   missingKeywords = [],
   addedKeywords = [],
+  embedded = false,
 }: RequirementGapChecklistProps) {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -142,7 +144,13 @@ export function RequirementGapChecklist({
   if (!hasAnyData) return null;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-3.5 select-none">
+    <div
+      className={
+        embedded
+          ? "space-y-3.5 select-none"
+          : "bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-3.5 select-none"
+      }
+    >
       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-[#087F6E]" />

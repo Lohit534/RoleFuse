@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { stripMarkdownAsterisks } from "@/lib/export/pdf-document";
 import { hasQuantifiedMetric } from "@/lib/ats/scorer";
 import { enforceVerbAndMetric, cleanBulletText, RECOMMENDED_VERBS } from "@/lib/ats/bullets";
+import { resolveUserPlan } from "@/lib/server-plan";
 
 function cleanBulletOutput(value: unknown, originalBullet: string): string {
   if (typeof value !== "string" || !value.trim()) {
@@ -48,11 +49,30 @@ function cleanBulletOutput(value: unknown, originalBullet: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Verify Authentication (optional check)
+    // 1. Verify Authentication & Plan Entitlement (Premium Pro / Pro Max)
     const supabase = createClient();
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Unauthorized. Please sign in." },
+        { status: 401 },
+      );
+    }
+
+    const plan = await resolveUserPlan(user);
+    if (!plan.limits.aiBuilderImprove) {
+      return NextResponse.json(
+        {
+          error: "AI Resume Builder (improve bullets & write summary) is a Premium Pro and Pro Max feature. Please upgrade your plan to unlock it.",
+          isUpgradeRequired: true,
+        },
+        { status: 403 },
+      );
+    }
 
     // 2. Parse Request Body
     const body = await request.json();

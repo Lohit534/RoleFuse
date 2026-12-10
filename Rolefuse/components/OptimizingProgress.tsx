@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { Check, Sparkles, ArrowRight } from "lucide-react";
+import { Check, FileText, ArrowRight } from "lucide-react";
 
 const STEPS = [
   { id: 1, label: "Reading your resume" },
@@ -283,17 +283,21 @@ export default function OptimizingProgress({
       );
     }, 120);
 
-    // Paced slow progress: steadily progresses up to 96% across ~30-45s without racing
+    // Paced progress strictly connected to the active step's floor & ceiling
     const slowProgressInterval = setInterval(() => {
       if (awaitingInputRef.current) return;
+      const curStep = currentStepRef.current;
+      const floor = STEP_FLOORS[curStep] ?? 8;
+      const ceiling = STEP_CEILINGS[curStep] ?? 96;
       setProgress((prev) => {
-        if (prev < 96) {
-          const increment = prev < 40 ? 0.7 : prev < 75 ? 0.5 : 0.25;
-          return Math.min(96, prev + increment);
+        const base = Math.max(prev, floor);
+        if (base < ceiling) {
+          const increment = base < 40 ? 0.9 : base < 75 ? 0.6 : 0.35;
+          return Math.min(ceiling, base + increment);
         }
-        return prev;
+        return base;
       });
-    }, 480);
+    }, 450);
 
     // Start Step 1 running, then advance to Step 2
     stepTimerRef.current = setTimeout(() => {
@@ -543,14 +547,14 @@ export default function OptimizingProgress({
   // ── RENDER AI QUESTION BOX (STRICTLY STYLED MATCHING RECTANGLE BOX WITH INPUT CLARITY) ──
   if (awaitingInput && missingQuestions.length > 0 && currentQ) {
     return (
-      <div className="w-full max-w-lg mx-auto bg-white rounded-xl p-5 sm:p-7 shadow-xl border border-slate-200 select-none animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-lg mx-auto bg-white rounded-2xl p-4 sm:p-7 shadow-xl border border-slate-200 max-h-[88vh] overflow-y-auto select-none animate-in fade-in zoom-in-95 duration-200">
         {/* Top Icon Badge */}
-        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-md bg-teal-50 border border-teal-200 flex items-center justify-center text-[#087F6E] mx-auto mb-3 sm:mb-4 shadow-2xs">
-          <Sparkles className="w-5 h-5 stroke-[2]" />
+        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-[#087F6E] mx-auto mb-3 sm:mb-4">
+          <FileText className="w-5 h-5 stroke-[2]" />
         </div>
 
         {/* Headline */}
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight text-center mb-1.5 leading-tight">
+        <h2 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight text-center mb-1.5 leading-tight">
           Missing Details Detected
         </h2>
 
@@ -572,16 +576,28 @@ export default function OptimizingProgress({
 
           {/* 2-Line Reference Context Box (What internship / project / bullet is being asked about) */}
           {(currentQ.contextTitle || currentQ.contextSubtitle || currentQ.originalBullet) && (
-            <div className="bg-white border border-teal-200/90 rounded-md p-3 mb-3 shadow-2xs">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#087F6E] mb-1">
+            <div className="bg-white border border-teal-200/90 rounded-lg p-3 mb-3 shadow-2xs space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#087F6E]">
                 Target Resume Reference
               </div>
               <div className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
                 {currentQ.contextTitle || (currentQ.originalBullet ? "Target Resume Bullet" : currentQ.field)}
               </div>
-              <div className="text-[11px] sm:text-xs text-slate-600 italic mt-0.5 leading-relaxed">
-                {currentQ.contextSubtitle || currentQ.originalBullet || currentQ.hint}
-              </div>
+              {currentQ.contextSubtitle && (
+                <div className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">
+                  {currentQ.contextSubtitle}
+                </div>
+              )}
+              {currentQ.originalBullet && (
+                <div className="pl-2.5 border-l-2 border-teal-500 bg-teal-50/40 rounded-r py-1.5 pr-2">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                    From Your Resume
+                  </span>
+                  <p className="text-[11px] sm:text-xs text-slate-700 italic leading-relaxed">
+                    &ldquo;{currentQ.originalBullet}&rdquo;
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -642,7 +658,7 @@ export default function OptimizingProgress({
             className="w-full sm:flex-1 h-11 rounded-md bg-[#087F6E] hover:bg-[#065F53] active:scale-[0.98] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
           >
             <span className="flex items-center gap-1.5">
-              {isLast ? "Finish & Optimize ✨" : (
+              {isLast ? "Finish & Optimize" : (
                 <>
                   Save &amp; Next <ArrowRight className="w-4 h-4 ml-0.5" />
                 </>
@@ -668,121 +684,136 @@ export default function OptimizingProgress({
     );
   }
 
-  // ── RENDER STATIC PROGRESS PAGE (ROLEFUSE TEAL / EMERALD BRAND THEME) ──
+  // ── RENDER REALISTIC PROGRESS CARD (ROLEFUSE TEAL BRAND THEME) ──
   return (
-    <div className="flex flex-col items-center justify-center w-full max-w-lg mx-auto select-none px-3 sm:px-0">
-      {/* Circular progress ring with brand teal/emerald track and active arc */}
-      <div className="relative w-28 h-28 sm:w-36 sm:h-36 mb-3 sm:mb-6 flex-shrink-0">
-        <svg className="w-28 h-28 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 120 120">
-          <circle
-            cx="60"
-            cy="60"
-            r="52"
-            fill="none"
-            stroke="#E5F8F5"
-            strokeWidth="8"
-          />
-          <circle
-            cx="60"
-            cy="60"
-            r="52"
-            fill="none"
-            stroke="#087F6E"
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray={`${2 * Math.PI * 52}`}
-            strokeDashoffset={`${2 * Math.PI * 52 * (1 - progress / 100)}`}
-            className="transition-all duration-500 ease-out"
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-          <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{Math.round(progress)}%</span>
-          <span className="text-[10px] sm:text-xs text-[#087F6E] font-semibold mt-0.5">
-            {progress >= 100 ? "complete" : `~${Math.max(1, Math.round((100 - progress) * 0.35))}s left`}
-          </span>
+    <div className="w-full max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 shadow-sm select-none">
+      <div className="flex flex-col items-center justify-center">
+        {/* Circular progress ring connected directly to step progress */}
+        <div className="relative w-28 h-28 sm:w-36 sm:h-36 mb-4 flex-shrink-0">
+          <div className="absolute inset-2 rounded-full bg-teal-500/5 blur-lg pointer-events-none" />
+          <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="rolefuseProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#0F766E" />
+                <stop offset="100%" stopColor="#14B8A6" />
+              </linearGradient>
+            </defs>
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              fill="none"
+              stroke="#E2E8F0"
+              strokeWidth="7"
+            />
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              fill="none"
+              stroke="url(#rolefuseProgressGrad)"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={`${2 * Math.PI * 52}`}
+              strokeDashoffset={`${2 * Math.PI * 52 * (1 - progress / 100)}`}
+              className="transition-all duration-500 ease-out"
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
+            <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight tabular-nums">
+              {Math.round(progress)}%
+            </span>
+            <span className="text-[10px] sm:text-[11px] text-teal-700 font-semibold mt-0.5 tabular-nums">
+              {progress >= 100
+                ? "Complete"
+                : `Step ${currentStepId} of ${STEPS.length}`}
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* Header slot */}
-      <div className="min-h-[48px] sm:min-h-[60px] flex flex-col items-center justify-center text-center w-full max-w-md px-2 select-none mb-3 sm:mb-4">
-        <h2 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight line-clamp-1">
-          {STEPS.find((s) => s.id === currentStepId)?.label ?? "Parsing the job description"}
-        </h2>
-        <p className="text-slate-500 text-[11px] sm:text-sm mt-0.5 sm:mt-1 font-normal line-clamp-2">
-          Stay on this tab — aligning keywords and optimizing formatting for ATS.
-        </p>
-      </div>
+        {/* Header slot */}
+        <div className="min-h-[48px] sm:min-h-[56px] flex flex-col items-center justify-center text-center w-full max-w-md px-2 select-none mb-4">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight line-clamp-1">
+            {STEPS.find((s) => s.id === currentStepId)?.label ?? "Parsing the job description"}
+          </h2>
+          <p className="text-slate-500 text-xs sm:text-sm mt-1 font-normal line-clamp-2">
+            {progress >= 100
+              ? "Finalizing your optimized resume and ATS score."
+              : `Estimated ~${Math.max(1, Math.round((100 - progress) * 0.35))}s remaining — aligning keywords and formatting.`}
+          </p>
+        </div>
 
-      {/* Steps checklist — cleanly responsive rows */}
-      <div className="w-full max-w-lg space-y-2 sm:space-y-2.5 flex-shrink-0">
-        {STEPS.map((step) => {
-          const s = steps.find((x) => x.id === step.id);
-          const status = s?.status ?? "pending";
+        {/* Steps checklist */}
+        <div className="w-full space-y-2 flex-shrink-0">
+          {STEPS.map((step) => {
+            const s = steps.find((x) => x.id === step.id);
+            const status = s?.status ?? "pending";
 
-          return (
-            <div
-              key={step.id}
-              className={`
-                h-[46px] sm:h-[52px] flex items-center justify-between
-                px-3 sm:px-5 rounded-xl sm:rounded-2xl
-                transition-all duration-300
-                ${
-                  status === "done"
-                    ? "bg-[#ecfdf5] border border-[#d1fae5] shadow-xs"
-                    : status === "running"
-                    ? "bg-[#E5F8F5] border border-[#D4F3EF] shadow-xs"
-                    : "bg-white/60 border border-slate-100 opacity-60"
-                }
-              `}
-            >
-              <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 pr-2">
-                {status === "done" ? (
-                  <div className="w-5 h-5 rounded-full bg-[#087F6E] flex items-center justify-center flex-shrink-0 text-white shadow-2xs">
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  </div>
-                ) : status === "running" ? (
-                  <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
-                    <div className="w-4 h-4 border-2 border-[#087F6E] border-t-transparent rounded-full animate-spin" />
-                  </div>
-                ) : (
-                  <div className="w-4 h-4 rounded-full border border-slate-300 flex-shrink-0" />
-                )}
-
-                <span
-                  className={`text-xs sm:text-sm truncate ${
+            return (
+              <div
+                key={step.id}
+                className={`
+                  h-[44px] sm:h-[48px] flex items-center justify-between
+                  px-3.5 sm:px-4 rounded-xl border
+                  transition-all duration-300
+                  ${
                     status === "done"
-                      ? "text-slate-800 font-semibold"
+                      ? "bg-emerald-50/70 border-emerald-200/80"
                       : status === "running"
-                      ? "text-[#087F6E] font-bold"
-                      : "text-slate-400 font-medium"
-                  }`}
-                >
-                  {step.label}
-                </span>
+                      ? "bg-teal-50/90 border-teal-200"
+                      : "bg-slate-50/50 border-slate-100 opacity-65"
+                  }
+                `}
+              >
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                  {status === "done" ? (
+                    <div className="w-5 h-5 rounded-full bg-teal-600 flex items-center justify-center flex-shrink-0 text-white">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </div>
+                  ) : status === "running" ? (
+                    <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                      <div className="w-4 h-4 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border border-slate-300 flex-shrink-0 mx-0.5" />
+                  )}
+
+                  <span
+                    className={`text-xs sm:text-sm truncate ${
+                      status === "done"
+                        ? "text-slate-800 font-medium"
+                        : status === "running"
+                        ? "text-teal-800 font-semibold"
+                        : "text-slate-400 font-medium"
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </div>
+
+                {status === "done" ? (
+                  <span className="text-[11px] text-teal-700 font-medium shrink-0 ml-2 tabular-nums">
+                    {s?.duration || "Done"}
+                  </span>
+                ) : status === "running" ? (
+                  <span className="text-[11px] text-teal-700 font-semibold shrink-0 ml-2 tabular-nums flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-pulse" />
+                    <span>{s?.duration || "0.1s"}</span>
+                  </span>
+                ) : (
+                  <span className="w-6 shrink-0" />
+                )}
               </div>
+            );
+          })}
+        </div>
 
-              {status === "done" ? (
-                <span className="text-[10px] sm:text-[11px] text-[#087F6E] font-medium shrink-0 ml-2 tabular-nums">
-                  {s?.duration || "Done"}
-                </span>
-              ) : status === "running" ? (
-                <span className="text-[10px] sm:text-[11px] text-[#087F6E] font-bold shrink-0 ml-2 tabular-nums flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#087F6E] animate-pulse" />
-                  <span>{s?.duration || "0.1s"}</span>
-                </span>
-              ) : (
-                <span className="w-6 sm:w-8 shrink-0" />
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Rotating trivia */}
-      <div className="min-h-[36px] flex items-center justify-center text-center mt-4 sm:mt-6 w-full max-w-md px-2 select-none">
-        <p className="text-[11px] sm:text-xs text-slate-400 font-normal leading-relaxed line-clamp-2">
-          {funFact}
-        </p>
+        {/* Rotating trivia */}
+        <div className="min-h-[32px] flex items-center justify-center text-center mt-4 w-full max-w-md px-2 select-none">
+          <p className="text-[11px] sm:text-xs text-slate-400 font-normal leading-relaxed line-clamp-2">
+            {funFact}
+          </p>
+        </div>
       </div>
     </div>
   );

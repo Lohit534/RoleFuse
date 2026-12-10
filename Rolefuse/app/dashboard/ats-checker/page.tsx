@@ -3,12 +3,14 @@
 import React, { useState } from "react";
 import ResumeInput from "@/components/ResumeInput";
 import JobDescriptionInput from "@/components/JobDescriptionInput";
+import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
 import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import { AlertCircle, CheckCircle2, Search } from "lucide-react";
 
 export default function DashboardAtsCheckerPage() {
   const [resumeText, setResumeText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
+  const [isSavedResumesOpen, setIsSavedResumesOpen] = useState(false);
 
   return (
     <div className="space-y-6 select-none">
@@ -40,7 +42,12 @@ export default function DashboardAtsCheckerPage() {
       {/* Dual Input Workspace */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-stretch">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 flex flex-col">
-          <ResumeInput value={resumeText} onChange={setResumeText} disabled={false} />
+          <ResumeInput
+            value={resumeText}
+            onChange={setResumeText}
+            disabled={false}
+            onOpenSavedResumes={() => setIsSavedResumesOpen(true)}
+          />
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 flex flex-col">
           <JobDescriptionInput value={jobDescription} onChange={setJobDescription} disabled={false} />
@@ -89,6 +96,11 @@ export default function DashboardAtsCheckerPage() {
           Users who have completed 1 year on RoleFuse get free access to scan their resume completely free.
         </p>
       </div>
+      <UseSavedResumeModal
+        isOpen={isSavedResumesOpen}
+        onClose={() => setIsSavedResumesOpen(false)}
+        onSelectResume={(text) => setResumeText(text)}
+      />
     </div>
   );
 }

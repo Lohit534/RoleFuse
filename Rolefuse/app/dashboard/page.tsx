@@ -13,7 +13,7 @@ import { RequirementGapChecklist } from "@/components/RequirementGapChecklist";
 import { extractTechTerms, isTechnicalKeyword } from "@/lib/ats/keywords";
 import ResumeViewer from "@/components/ResumeViewer";
 import BulletImprover from "@/components/BulletImprover";
-import { hasQuantifiedMetric, MAX_ATS_SCORE } from "@/lib/ats/scorer";
+import { hasQuantifiedMetric, localScore, MAX_ATS_SCORE } from "@/lib/ats/scorer";
 import { hasStrongActionVerb, extractScorableBullets, cleanBulletText } from "@/lib/ats/bullets";
 // Removed LoadingOverlay import as user requested native background animation
 import BulletEnrichmentModal, {
@@ -31,7 +31,6 @@ import { ATSScore, isOwnerEmail } from "@/types";
 import { generateUUID } from "@/lib/utils";
 import { SAMPLE_RESUME_TEXT, SAMPLE_JD_TEXT } from "@/lib/sample-data";
 import {
-  Sparkles,
   Loader2,
   RefreshCw,
   History,
@@ -52,6 +51,7 @@ import {
   Check,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   XCircle,
   Calendar,
   FileCheck2,
@@ -458,6 +458,9 @@ export default function DashboardPage() {
   const [showOneTimeFeedback, setShowOneTimeFeedback] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const [jdError, setJdError] = useState<string | null>(null);
+  const [mismatchWarning, setMismatchWarning] = useState<{ score: number; jdRole: string } | null>(null);
   const sampleLoadedRef = useRef(false);
 
   const [viewMode, setViewMode] = useState<"result" | "editor">("editor");
@@ -1025,12 +1028,26 @@ export default function DashboardPage() {
 
   const handleOptimize = async () => {
     setValidationMessage(null);
+    setResumeError(null);
+    setJdError(null);
+
+    // Priority 1: Resume field validation (shown inside the Resume box)
     if (!resumeText?.trim()) {
-      setValidationMessage("Please add your resume first.");
+      setResumeError("Please upload or paste your resume first.");
       return;
     }
+    if (resumeText.trim().length < 60) {
+      setResumeError("Resume is too short — please provide your full resume.");
+      return;
+    }
+
+    // Priority 2: Job Description field validation (shown inside the JD box)
     if (!jobDescription?.trim()) {
-      setValidationMessage("Please paste the job description to match against.");
+      setJdError("Please paste the target job description or fetch from URL.");
+      return;
+    }
+    if (jobDescription.trim().length < 50) {
+      setJdError("Job description is too short (minimum 50 characters required).");
       return;
     }
 
@@ -1048,6 +1065,28 @@ export default function DashboardPage() {
           userPlan === "free"
             ? "You have used your free optimizations (none remaining). Upgrade to Premium Pro (20 optimizations) or Pro Max (90 optimizations) to continue."
             : `You have used all credits in your ${userPlan === "premium" ? "Premium Pro" : "Pro Max"} plan (none remaining). Upgrade or renew now to continue optimizing resumes.`,
+      });
+      return;
+    }
+
+    const extractJdRoleTitle = (jd: string): string => {
+      const explicit = jd.match(/(?:job\s*title|role|position|title)\s*[:\-]\s*([^\n\r,;]+)/i);
+      if (explicit?.[1]) return explicit[1].trim().slice(0, 60);
+      const firstLine = jd
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .find((l) => l.length >= 3 && l.length <= 65 && !/^(about|we are|overview|summary|requirements|responsibilities)/i.test(l));
+      return firstLine || "this target role";
+    };
+
+    const quickCheck = localScore(resumeText, jobDescription);
+    const isPoorMatch =
+      quickCheck.overall < 48 ||
+      (quickCheck.keywordMatch < 35 && quickCheck.semanticMatch < 50);
+    if (isPoorMatch) {
+      setMismatchWarning({
+        score: quickCheck.overall,
+        jdRole: extractJdRoleTitle(jobDescription),
       });
       return;
     }
@@ -1582,48 +1621,44 @@ export default function DashboardPage() {
 
         {/* Results header or editor title block */}
         {showResults ? (
-          <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 select-none">
+          <div className="mb-6 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 select-none">
             {/* Score improvement headline */}
-            <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-[#111827] tracking-tight">
-                Score improved{" "}
-                <span className="text-[#526176]">
-                  {beforeScore?.overall ?? 0}%
-                </span>{" "}
-                to{" "}
-                <span className="text-[#087F6E]">
-                  {afterScore?.overall ?? 0}%
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-[11px] font-semibold text-teal-800">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                  <span>ATS Audit Complete</span>
                 </span>
-              </h1>
-              {delta > 0 && (
-                <span className="text-xs font-black px-3 py-1 rounded-full bg-[#E5F8F5] text-[#087F6E] border border-[#D4F3EF]">
-                  +{delta} points
-                </span>
-              )}
-            </div>
-            {/* Actions — responsive on mobile: old clean layout with + Job Tracker, Start Over, History */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-              {/* Clear Saving Option for Optimized Resume */}
-              <Button
-                onClick={handleSaveToResumes}
-                disabled={savingToResumes || isSavedToResumes}
-                size="sm"
-                className={`flex-1 sm:flex-none text-xs font-bold h-9 rounded-md px-3.5 shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  isSavedToResumes
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
-                    : "bg-[#087F6E] hover:bg-[#065F53] text-white"
-                }`}
-              >
-                {savingToResumes ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : isSavedToResumes ? (
-                  <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
-                ) : (
-                  <BookmarkPlus className="h-3.5 w-3.5" />
+                {optimizeResult?.jobTitle && (
+                  <span className="text-xs font-medium text-slate-500 truncate max-w-[260px] sm:max-w-sm">
+                    {optimizeResult.jobTitle}
+                    {optimizeResult.company ? ` · ${optimizeResult.company}` : ""}
+                  </span>
                 )}
-                <span>{isSavedToResumes ? "Saved in Resumes" : "Save to My Resumes"}</span>
-              </Button>
-
+              </div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
+                  Score improved{" "}
+                  <span className="text-slate-500">
+                    {beforeScore?.overall ?? 0}%
+                  </span>{" "}
+                  to{" "}
+                  <span className="text-[#087F6E]">
+                    {afterScore?.overall ?? 0}%
+                  </span>
+                </h1>
+                {delta > 0 && (
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    +{delta} pts
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Tailored to your target role with aligned keywords, structured formatting, and quantified impact bullets.
+              </p>
+            </div>
+            {/* Actions — clean rectangle buttons */}
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
               <Button
                 onClick={() => {
                   if (trackerAdded) {
@@ -1633,7 +1668,7 @@ export default function DashboardPage() {
                   }
                 }}
                 size="sm"
-                className="flex-1 sm:flex-none bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold h-9 rounded-md px-3.5 shadow-xs transition-all cursor-pointer flex items-center justify-center"
+                className="flex-1 sm:flex-none bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold h-9 rounded-md px-3.5 transition-all cursor-pointer flex items-center justify-center"
               >
                 <span>{trackerAdded ? "In Tracker" : "Add to Tracker"}</span>
               </Button>
@@ -1641,7 +1676,7 @@ export default function DashboardPage() {
               <Button
                 onClick={handleOptimizeAnother}
                 size="sm"
-                className="flex-1 sm:flex-none bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold h-9 rounded-md px-3.5 shadow-xs transition-all cursor-pointer flex items-center justify-center"
+                className="flex-1 sm:flex-none bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold h-9 rounded-md px-3.5 transition-all cursor-pointer flex items-center justify-center"
               >
                 <span>Start Over</span>
               </Button>
@@ -1649,7 +1684,7 @@ export default function DashboardPage() {
               <Link href="/dashboard/history" className="flex-1 sm:flex-none">
                 <Button
                   size="sm"
-                  className="w-full bg-[#111827] hover:bg-slate-800 text-white text-xs font-semibold h-9 rounded-md px-3.5 shadow-xs flex items-center justify-center"
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold h-9 rounded-md px-3.5 flex items-center justify-center cursor-pointer"
                 >
                   History
                 </Button>
@@ -1681,111 +1716,11 @@ export default function DashboardPage() {
         {showResults ? (
           /* RESULTS WORKSPACE ROW */
           <div ref={resultsRef} className="space-y-6">
-
-            {/* Professional Executive ATS Optimization Complete Header Card */}
-            <div className="bg-white border border-slate-200/90 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs select-none">
-              <div className="flex items-center gap-3.5">
-                <div className="h-10 w-10 rounded-xl bg-teal-50 border border-teal-200/80 flex items-center justify-center shrink-0 text-[#087F6E]">
-                  <CheckCircle2 className="h-5 w-5 stroke-[2.5]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-black text-slate-900 tracking-tight">
-                      ATS Optimization Complete
-                    </h2>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-black text-[#087F6E] uppercase tracking-wider">
-                      Verified
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Your resume has been tailored with high-impact action verbs, target keywords, and quantified achievements.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 pt-1 sm:pt-0">
-                <span className="text-[11px] font-semibold text-slate-600 bg-slate-50 px-3 py-1 rounded-lg border border-slate-200/80">
-                  Ready for Job Application
-                </span>
-              </div>
-            </div>
-
-            {/* Top Row: Edit & review workspace split (Score gauges & PDF Preview) */}
+            {/* Top Row: Left = Resume Preview, Right = Unified Score & Breakdown Card */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start mb-6">
-              {/* Left Column: ATS Score circle gauges and keywords */}
+              {/* Left Column: AI Optimized Preview */}
               <ScrollFadeIn
                 direction="left"
-                className="lg:col-span-5 space-y-4 sm:space-y-6"
-              >
-                {/* Score circular gauges (like in History DetailView) */}
-                <Card className="border-slate-200 bg-white shadow-sm rounded-xl overflow-hidden">
-                  <CardContent className="p-3.5 sm:p-6 space-y-4 sm:space-y-5">
-                    <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider select-none">
-                      ATS Match Score Comparison
-                    </h3>
-
-                    <div className="flex items-center justify-around gap-2 sm:gap-4 bg-slate-50 border border-slate-100 rounded-xl p-3 sm:p-5">
-                      <CircleGauge
-                        value={beforeScore?.overall || 0}
-                        label="Original"
-                        size={76}
-                      />
-                      <div className="flex flex-col items-center gap-1 shrink-0 select-none">
-                        <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-[#0d6e5a]">
-                          <span className="text-[10px] font-black text-[#0d6e5a]">VS</span>
-                        </div>
-                        <span className="text-[9px] sm:text-[10px] font-black text-[#0d6e5a]">
-                          +{delta} pts
-                        </span>
-                      </div>
-                      <CircleGauge
-                        value={afterScore?.overall || 0}
-                        label="Optimized"
-                        size={76}
-                      />
-                    </div>
-
-                    <p className="text-[10px] text-slate-500 leading-relaxed font-semibold bg-slate-50 p-2 sm:p-2.5 rounded-lg border border-slate-100 text-center select-none">
-                      Industry Standard ATS Scorer Rubric. Overlap analysis
-                      shows your keyword matching has been successfully
-                      enhanced.
-                    </p>
-                  </CardContent>
-                </Card>
-
-                {/* 3-Tier Requirement Gap Checklist (inspired by ai-job-search) */}
-                {afterScore && (
-                  <RequirementGapChecklist
-                    foundKeywords={
-                      optimizeResult?.alreadyInResume ||
-                      beforeScore?.foundKeywords ||
-                      afterScore?.foundKeywords ||
-                      []
-                    }
-                    missingKeywords={afterScore?.missingKeywords || []}
-                    addedKeywords={optimizeResult?.keywordsAdded || []}
-                  />
-                )}
-
-                {/* Keywords Badges */}
-                {afterScore && (
-                  <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-sm select-none">
-                    <KeywordBadges
-                      added={optimizeResult?.keywordsAdded || []}
-                      found={
-                        optimizeResult?.alreadyInResume ||
-                        beforeScore?.foundKeywords ||
-                        afterScore?.foundKeywords ||
-                        []
-                      }
-                    />
-                  </div>
-                )}
-
-              </ScrollFadeIn>
-
-              {/* Right Column: AI Optimized styled Preview */}
-              <ScrollFadeIn
-                direction="right"
                 className="lg:col-span-7 space-y-4"
               >
                 <ResumeViewer
@@ -1798,6 +1733,102 @@ export default function DashboardPage() {
                   userPlan={userPlan}
                   jobTitle={optimizeResult.jobTitle || ""}
                 />
+              </ScrollFadeIn>
+
+              {/* Right Column: Unified ATS Score, Color Breakdown, Gap Matrix & Keywords */}
+              <ScrollFadeIn
+                direction="right"
+                className="lg:col-span-5"
+              >
+                <Card className="border-slate-200 bg-white rounded-2xl overflow-hidden">
+                  <CardContent className="p-4 sm:p-6 space-y-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider select-none">
+                        ATS Match Comparison
+                      </h3>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        4-Factor Rubric
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-around gap-2 sm:gap-4 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3.5 sm:p-5">
+                      <CircleGauge
+                        value={beforeScore?.overall || 0}
+                        label="Original"
+                        size={76}
+                      />
+                      <div className="flex flex-col items-center gap-1 shrink-0 select-none">
+                        <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white border border-slate-200 flex items-center justify-center">
+                          <ArrowRight className="h-3.5 w-3.5 text-teal-600" />
+                        </div>
+                        <span className="text-[10px] font-bold text-[#0d6e5a] tabular-nums">
+                          {delta >= 0 ? `+${delta} pts` : `${delta} pts`}
+                        </span>
+                      </div>
+                      <CircleGauge
+                        value={afterScore?.overall || 0}
+                        label="Optimized"
+                        size={76}
+                      />
+                    </div>
+
+                    {afterScore && (
+                      <div className="space-y-3 pt-1">
+                        {[
+                          { label: "Keyword Match", value: afterScore.keywordMatch, barColor: "bg-teal-600", textColor: "text-teal-700" },
+                          { label: "Role & Semantic Fit", value: afterScore.semanticMatch, barColor: "bg-sky-600", textColor: "text-sky-700" },
+                          { label: "Impact Bullets", value: afterScore.impactBullets, barColor: "bg-emerald-600", textColor: "text-emerald-700" },
+                          { label: "ATS Formatting", value: afterScore.formatting, barColor: "bg-indigo-600", textColor: "text-indigo-700" },
+                        ].map((metric) => (
+                          <div key={metric.label} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-slate-700">{metric.label}</span>
+                              <span className={`font-bold tabular-nums ${metric.textColor}`}>
+                                {Math.round(metric.value ?? 0)}%
+                              </span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${metric.barColor}`}
+                                style={{ width: `${Math.min(100, Math.max(0, Math.round(metric.value ?? 0)))}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {afterScore && (
+                      <div className="border-t border-slate-100 pt-5">
+                        <RequirementGapChecklist
+                          embedded
+                          foundKeywords={
+                            optimizeResult?.alreadyInResume ||
+                            beforeScore?.foundKeywords ||
+                            afterScore?.foundKeywords ||
+                            []
+                          }
+                          missingKeywords={afterScore?.missingKeywords || []}
+                          addedKeywords={optimizeResult?.keywordsAdded || []}
+                        />
+                      </div>
+                    )}
+
+                    {afterScore && (
+                      <div className="border-t border-slate-100 pt-5 select-none">
+                        <KeywordBadges
+                          added={optimizeResult?.keywordsAdded || []}
+                          found={
+                            optimizeResult?.alreadyInResume ||
+                            beforeScore?.foundKeywords ||
+                            afterScore?.foundKeywords ||
+                            []
+                          }
+                        />
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               </ScrollFadeIn>
             </div>
 
@@ -1837,37 +1868,152 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* ─── CAREER ACCELERATOR (Single Clean Dropdown) ─── */}
-            <div className="bg-white border border-slate-200 rounded-lg px-3 py-2.5 shadow-2xs flex flex-row items-center justify-between gap-3">
-              <span className="text-xs font-bold text-slate-800 shrink-0 whitespace-nowrap">
-                Career Accelerators:
-              </span>
-              <div className="flex-1 max-w-xs sm:max-w-sm">
-                <select
-                  defaultValue=""
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (!val) return;
-                    if ((val === "/dashboard/mock-interview" || val === "/dashboard/linkedin-optimizer") && !isOwner && userPlan !== "promax") {
-                      useUpgradeModalStore.getState().openModal({
-                        badge: "MAX",
-                        title: val.includes("interview") ? "Unlock AI Mock Interview Coach" : "Unlock LinkedIn Profile Optimizer",
-                        description: val.includes("interview")
-                          ? "AI Mock Interview Coach is exclusively available for Pro Max members. Upgrade to Pro Max to simulate role-specific STAR questions."
-                          : "LinkedIn Profile Optimizer is exclusively available for Pro Max members. Upgrade to Pro Max to optimize your headline, bio, and search rankings.",
-                      });
-                      e.target.value = "";
-                      return;
-                    }
-                    router.push(val);
-                  }}
-                  className="w-full text-xs font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#087F6E] focus:border-[#087F6E] cursor-pointer transition-colors"
-                >
-                  <option value="" disabled>Select Career Accelerator...</option>
-                  <option value="/dashboard/cover-letter">Cover Letter Studio</option>
-                  <option value="/dashboard/mock-interview">AI Mock Interview Coach {!isOwner && userPlan !== "promax" ? "(PRO MAX)" : ""}</option>
-                  <option value="/dashboard/linkedin-optimizer">LinkedIn Optimizer {!isOwner && userPlan !== "promax" ? "(PRO MAX)" : ""}</option>
-                </select>
+            {/* ─── 3 CAREER ACCELERATORS (Side-by-Side Cards) ─── */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Career Accelerators
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Next steps for your application
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* 1. Cover Letter Studio */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        Cover Letter Studio
+                      </span>
+                      <FileText className="h-4 w-4 text-teal-600 shrink-0" />
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Generate a role-aligned cover letter matched to your tailored resume and target JD.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem(
+                          "rolefuse_handoff_context",
+                          JSON.stringify({
+                            resumeText: optimizeResult?.optimizedText || resumeText || "",
+                            jobDescription: jobDescription || optimizeResult?.jobDescription || "",
+                            jobTitle: optimizeResult?.jobTitle || "",
+                            company: optimizeResult?.company || "",
+                          }),
+                        );
+                      } catch {}
+                      router.push("/dashboard/cover-letter");
+                    }}
+                    className="w-full h-9 rounded-md bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold cursor-pointer"
+                  >
+                    Open Cover Letter Studio
+                  </Button>
+                </div>
+
+                {/* 2. AI Mock Interview Coach */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        AI Mock Interview Coach
+                      </span>
+                      {!isOwner && userPlan !== "promax" ? (
+                        <span className="text-[10px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                          PRO MAX
+                        </span>
+                      ) : (
+                        <Target className="h-4 w-4 text-teal-600 shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Practice behavioral and technical STAR questions based on this target job description.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (!isOwner && userPlan !== "promax") {
+                        useUpgradeModalStore.getState().openModal({
+                          badge: "MAX",
+                          title: "Unlock AI Mock Interview Coach",
+                          description:
+                            "AI Mock Interview Coach is exclusively available for Pro Max members. Upgrade to Pro Max to simulate role-specific STAR questions.",
+                        });
+                        return;
+                      }
+                      try {
+                        localStorage.setItem(
+                          "rolefuse_handoff_context",
+                          JSON.stringify({
+                            resumeText: optimizeResult?.optimizedText || resumeText || "",
+                            jobDescription: jobDescription || optimizeResult?.jobDescription || "",
+                            jobTitle: optimizeResult?.jobTitle || "",
+                            company: optimizeResult?.company || "",
+                          }),
+                        );
+                      } catch {}
+                      router.push("/dashboard/mock-interview");
+                    }}
+                    className="w-full h-9 rounded-md bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold cursor-pointer"
+                  >
+                    Start Interview Practice
+                  </Button>
+                </div>
+
+                {/* 3. LinkedIn Profile Optimizer */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        LinkedIn Optimizer
+                      </span>
+                      {!isOwner && userPlan !== "promax" ? (
+                        <span className="text-[10px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                          PRO MAX
+                        </span>
+                      ) : (
+                        <LinkedInIcon className="h-4 w-4 text-teal-600 shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Align your LinkedIn headline, About section, and skills with recruiter search filters.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (!isOwner && userPlan !== "promax") {
+                        useUpgradeModalStore.getState().openModal({
+                          badge: "MAX",
+                          title: "Unlock LinkedIn Profile Optimizer",
+                          description:
+                            "LinkedIn Profile Optimizer is exclusively available for Pro Max members. Upgrade to Pro Max to optimize your headline, bio, and search rankings.",
+                        });
+                        return;
+                      }
+                      try {
+                        localStorage.setItem(
+                          "rolefuse_handoff_context",
+                          JSON.stringify({
+                            resumeText: optimizeResult?.optimizedText || resumeText || "",
+                            jobDescription: jobDescription || optimizeResult?.jobDescription || "",
+                            jobTitle: optimizeResult?.jobTitle || "",
+                            company: optimizeResult?.company || "",
+                          }),
+                        );
+                      } catch {}
+                      router.push("/dashboard/linkedin-optimizer");
+                    }}
+                    className="w-full h-9 rounded-md bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold cursor-pointer"
+                  >
+                    Optimize LinkedIn Profile
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -2193,9 +2339,13 @@ export default function DashboardPage() {
               <div className="group flex-1 flex flex-col bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-6 transition-colors duration-150">
                 <ResumeInput
                   value={resumeText}
-                  onChange={setResumeText}
+                  onChange={(val) => {
+                    setResumeText(val);
+                    if (resumeError) setResumeError(null);
+                  }}
                   disabled={optimizing}
                   onOpenSavedResumes={() => setIsSavedResumesOpen(true)}
+                  errorMessage={resumeError}
                 />
               </div>
 
@@ -2203,8 +2353,12 @@ export default function DashboardPage() {
               <div className="group flex-1 flex flex-col bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4 sm:p-6 transition-colors duration-150">
                 <JobDescriptionInput
                   value={jobDescription}
-                  onChange={setJobDescription}
+                  onChange={(val) => {
+                    setJobDescription(val);
+                    if (jdError) setJdError(null);
+                  }}
                   disabled={optimizing}
+                  errorMessage={jdError}
                 />
               </div>
             </div>
@@ -2678,6 +2832,50 @@ export default function DashboardPage() {
 
       {/* Loading Overlay */}
       {/* LoadingOverlay removed per user request */}
+
+      {/* Poor Resume-to-JD Mismatch Confirmation Modal */}
+      {mismatchWarning && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5 text-amber-600" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">
+                  Resume Doesn&apos;t Match Target Role
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Your resume does not match the given job description for{" "}
+                  <span className="font-semibold text-slate-900">{mismatchWarning.jdRole}</span>{" "}
+                  (baseline match: <span className="font-semibold text-amber-700">{mismatchWarning.score}%</span>).
+                  Continuing with an unrelated resume may still produce a low ATS score.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setMismatchWarning(null)}
+                className="w-full sm:w-auto h-10 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+              >
+                Update Resume or JD
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMismatchWarning(null);
+                  runAIAutoImprove(resumeText, instructions);
+                }}
+                className="w-full sm:w-auto h-10 px-4 rounded-lg bg-[#087F6E] hover:bg-[#065F53] text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                Continue Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Saved Resumes Modal */}
       <UseSavedResumeModal
