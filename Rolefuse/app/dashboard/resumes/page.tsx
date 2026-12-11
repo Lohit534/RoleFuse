@@ -2405,17 +2405,8 @@ function ResumesPageContent() {
 
             {/* Right Column: Live Professional Preview sheet with smooth scrolling */}
             <div className={`w-full lg:w-1/2 bg-slate-100 overflow-y-auto max-h-[calc(100vh-60px)] px-2 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 flex flex-col items-center ${mobileTab === "preview" ? "flex" : "hidden lg:flex"}`}>
-              {/* Preview Toolbar with Optimize Against Job & Full Length Toggle */}
-              <div className="w-full max-w-[800px] mb-3 flex items-center justify-between gap-2 px-1">
-                <Button
-                  type="button"
-                  onClick={() => handleOptimizeAgainstJob(editorData || editingResume)}
-                  className="h-8 px-3.5 font-bold text-xs rounded-md bg-[#087F6E] hover:bg-[#065F53] text-white flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
-                >
-                  <GeminiIcon className="h-3.5 w-3.5 text-white" />
-                  <span>Optimize Against Job</span>
-                </Button>
-
+              {/* Preview Toolbar with Full Length Toggle */}
+              <div className="w-full max-w-[850px] mb-2.5 flex items-center justify-end gap-2 px-1">
                 <button
                   type="button"
                   onClick={() => setIsFullLengthPreview(!isFullLengthPreview)}
@@ -2437,37 +2428,40 @@ function ResumesPageContent() {
 
               {editorData && (
                 <div 
-                  className={`w-full max-w-[800px] bg-white text-black p-3.5 sm:p-8 md:p-12 lg:p-[20mm] shadow-xl sm:shadow-2xl flex flex-col select-text border border-slate-300 rounded-md sm:rounded-none transition-all break-words [overflow-wrap:anywhere] overflow-x-hidden ${
-                    isFullLengthPreview ? "min-h-auto" : "min-h-[600px] sm:min-h-[850px] lg:min-h-[1056px]"
+                  className={`w-full max-w-[850px] bg-white text-black p-5 sm:p-7 shadow-xl sm:shadow-2xl flex flex-col select-text border border-slate-300 rounded-md sm:rounded-none transition-all break-words [overflow-wrap:anywhere] overflow-x-hidden ${
+                    isFullLengthPreview ? "min-h-auto" : "min-h-[640px] sm:min-h-[850px] lg:min-h-[1056px]"
                   }`}
-                  style={{ fontFamily: TEMPLATE_STYLES.find(t => t.id === templateStyle)?.fontFamily || "'Times New Roman', Times, serif" }}
+                  style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}
                 >
                   
                   {/* Name center header */}
-                  <h1 className="text-xl sm:text-2xl font-bold uppercase text-center tracking-wide leading-tight break-words [overflow-wrap:anywhere]">
+                  <h1
+                    className="text-lg sm:text-[21px] font-bold uppercase text-center tracking-wide leading-tight break-words [overflow-wrap:anywhere]"
+                    style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}
+                  >
                     {editorData.name || "Jane Smith"}
                   </h1>
 
                   {/* Contact parts centered */}
-                  <div className="text-[9px] sm:text-[10px] text-slate-700 text-center mt-1 mb-4 font-normal flex flex-wrap justify-center gap-1 sm:gap-1.5 leading-normal break-words [overflow-wrap:anywhere]">
+                  <div className="text-[10px] sm:text-[10.5px] text-black text-center mt-0.5 mb-2.5 font-normal flex flex-wrap justify-center gap-1.5 leading-normal break-words [overflow-wrap:anywhere]">
                     {[editorData.email, editorData.phone, editorData.location, editorData.linkedin, editorData.website]
                       .filter(Boolean)
                       .map((val, idx, arr) => (
                         <React.Fragment key={idx}>
                           <span className="break-all">{val}</span>
-                          {idx < arr.length - 1 && <span className="text-slate-400 select-none">|</span>}
+                          {idx < arr.length - 1 && <span className="text-black select-none">|</span>}
                         </React.Fragment>
                       ))
                     }
                   </div>
 
                   {/* Sections list mapping */}
-                  <div className="space-y-4 text-xs font-normal">
+                  <div className="space-y-2.5 text-[10.5px] sm:text-[11px] leading-[1.32] font-normal">
                     
                     {/* Summary Section */}
                     {editorData.summary && (
-                      <div className="space-y-1.5">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                      <div className="space-y-1">
+                        <h2 className="text-[11px] font-bold uppercase tracking-[0.03em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Professional Summary
                         </h2>
                         <p className="text-justify leading-relaxed break-words [overflow-wrap:anywhere]">
@@ -2479,7 +2473,7 @@ function ResumesPageContent() {
                     {/* Technical Skills Section */}
                     {editorData.skills.length > 0 && (
                       <div className="space-y-1">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                        <h2 className="text-[12.5px] sm:text-[13px] font-bold uppercase tracking-[0.04em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Technical Skills
                         </h2>
                         <div className="space-y-0.5">
@@ -2495,7 +2489,7 @@ function ResumesPageContent() {
                     {/* Experience Section */}
                     {editorData.experience.length > 0 && (
                       <div className="space-y-3">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                        <h2 className="text-[12.5px] sm:text-[13px] font-bold uppercase tracking-[0.04em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Experience / Internship
                         </h2>
                         <div className="space-y-2.5">
@@ -2503,7 +2497,7 @@ function ResumesPageContent() {
                             <div key={exp.id} className="space-y-1">
                               <div className="flex justify-between items-baseline font-bold gap-2 flex-wrap">
                                 <span className="break-words [overflow-wrap:anywhere]">{renderRichText(exp.company)} {exp.title ? `— ${exp.title}` : ""}</span>
-                                <span className="font-normal italic text-[10px] shrink-0">{exp.date}</span>
+                                <span className="font-normal italic text-xs shrink-0">{exp.date}</span>
                               </div>
                               {exp.bullets.length > 0 && (
                                 <ul className="list-disc pl-4 space-y-0.5">
@@ -2523,7 +2517,7 @@ function ResumesPageContent() {
                     {/* Projects Section */}
                     {editorData.projects.length > 0 && (
                       <div className="space-y-3">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                        <h2 className="text-[12.5px] sm:text-[13px] font-bold uppercase tracking-[0.04em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Projects
                         </h2>
                         <div className="space-y-2">
@@ -2534,9 +2528,9 @@ function ResumesPageContent() {
                                   {proj.name}
                                   {proj.techStack ? " | " : ""}
                                   {proj.techStack && <span className="font-normal italic">{proj.techStack}</span>}
-                                  {proj.link && <span className="font-normal text-[10px] text-slate-500 ml-1 break-all">({proj.link})</span>}
+                                  {proj.link && <span className="font-normal text-xs text-slate-600 ml-1 break-all">({proj.link})</span>}
                                 </span>
-                                <span className="font-normal italic text-[10px] shrink-0">{proj.date}</span>
+                                <span className="font-normal italic text-xs shrink-0">{proj.date}</span>
                               </div>
                               {proj.bullets && proj.bullets.length > 0 && (
                                 <ul className="list-disc pl-4 space-y-0.5">
@@ -2556,7 +2550,7 @@ function ResumesPageContent() {
                     {/* Education Section */}
                     {editorData.education.length > 0 && (
                       <div className="space-y-2">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                        <h2 className="text-[12.5px] sm:text-[13px] font-bold uppercase tracking-[0.04em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Education
                         </h2>
                         <div className="space-y-1.5">
@@ -2568,10 +2562,10 @@ function ResumesPageContent() {
                                   {edu.degree && <span className="italic"> — {edu.degree}</span>}
                                   {edu.field && <span> in {edu.field}</span>}
                                 </div>
-                                <span className="font-normal italic text-[10px] shrink-0">{edu.date}</span>
+                                <span className="font-normal italic text-xs shrink-0">{edu.date}</span>
                               </div>
                               {edu.gpa && (
-                                <div className="flex justify-end text-[10px] text-slate-700 italic font-bold">
+                                <div className="flex justify-end text-xs text-slate-800 italic font-bold">
                                   <span>CGPA: {edu.gpa}</span>
                                 </div>
                               )}
@@ -2584,7 +2578,7 @@ function ResumesPageContent() {
                     {/* Certifications Section */}
                     {editorData.certifications && editorData.certifications.length > 0 && editorData.certifications[0] && (
                       <div className="space-y-1">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                        <h2 className="text-[12.5px] sm:text-[13px] font-bold uppercase tracking-[0.04em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Certifications
                         </h2>
                         <ul className="list-disc pl-4 space-y-0.5">
@@ -2600,7 +2594,7 @@ function ResumesPageContent() {
                     {/* Achievements Section */}
                     {editorData.achievements && editorData.achievements.length > 0 && editorData.achievements[0] && (
                       <div className="space-y-1">
-                        <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5">
+                        <h2 className="text-[12.5px] sm:text-[13px] font-bold uppercase tracking-[0.04em] border-b border-black pb-0.5" style={{ fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif" }}>
                           Achievements
                         </h2>
                         <ul className="list-disc pl-4 space-y-0.5">

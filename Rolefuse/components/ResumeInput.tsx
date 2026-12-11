@@ -13,6 +13,7 @@ interface ResumeInputProps {
   disabled?: boolean;
   onOpenSavedResumes?: () => void;
   errorMessage?: string | null;
+  compact?: boolean;
 }
 
 export default function ResumeInput({
@@ -21,6 +22,7 @@ export default function ResumeInput({
   disabled,
   onOpenSavedResumes,
   errorMessage,
+  compact = false,
 }: ResumeInputProps) {
   const [activeTab, setActiveTab] = useState<"upload" | "paste">("upload");
   const [loading, setLoading] = useState(false);
@@ -149,13 +151,15 @@ export default function ResumeInput({
           >
             Paste text
           </button>
-          <button
-            type="button"
-            onClick={() => onOpenSavedResumes?.()}
-            className="flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg text-[#526176] hover:text-[#087F6E] transition-all cursor-pointer whitespace-nowrap"
-          >
-            Saved resumes
-          </button>
+          {onOpenSavedResumes && (
+            <button
+              type="button"
+              onClick={() => onOpenSavedResumes()}
+              className="flex-1 sm:flex-none text-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg text-[#526176] hover:text-[#087F6E] transition-all cursor-pointer whitespace-nowrap"
+            >
+              Saved resumes
+            </button>
+          )}
         </div>
       </div>
 
@@ -171,31 +175,31 @@ export default function ResumeInput({
       {activeTab === "upload" && (
         <div className="flex-1 flex flex-col justify-center">
           {loading ? (
-            <div className="border-2 border-dashed border-[#DCE7E9] rounded-2xl p-8 text-center bg-[#F9FBFC] min-h-[290px] flex flex-col items-center justify-center animate-pulse">
-              <Loader2 className="h-8 w-8 text-[#087F6E] animate-spin mb-2.5" />
+            <div className={`border-2 border-dashed border-[#DCE7E9] rounded-2xl ${compact ? "p-4 min-h-[115px]" : "p-8 min-h-[290px]"} text-center bg-[#F9FBFC] flex flex-col items-center justify-center animate-pulse`}>
+              <Loader2 className={`${compact ? "h-6 w-6 mb-1.5" : "h-8 w-8 mb-2.5"} text-[#087F6E] animate-spin`} />
               <p className="text-sm font-bold text-[#111827]">Extracting resume text...</p>
               <p className="text-xs text-[#526176] mt-1">This will only take a moment</p>
             </div>
           ) : (
             <div
               {...getRootProps()}
-              className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors duration-200 min-h-[290px] flex flex-col items-center justify-center bg-transparent ${
+              className={`border-2 border-dashed rounded-2xl ${compact ? "p-4 min-h-[115px]" : "p-8 min-h-[290px]"} text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center bg-transparent ${
                 isDragActive
                   ? "border-teal-600 bg-teal-50/30"
                   : "border-teal-500 hover:border-teal-600"
               }`}
             >
               <input {...getInputProps()} />
-              <div className="h-12 w-12 rounded-2xl bg-transparent text-teal-600 border border-teal-300 flex items-center justify-center mb-3">
-                <UploadCloud className="h-6 w-6" />
+              <div className={`${compact ? "h-9 w-9 mb-2" : "h-12 w-12 mb-3"} rounded-2xl bg-transparent text-teal-600 border border-teal-300 flex items-center justify-center`}>
+                <UploadCloud className={compact ? "h-4 w-4" : "h-6 w-6"} />
               </div>
-              <p className="text-sm font-semibold text-slate-800">
+              <p className={`${compact ? "text-xs" : "text-sm"} font-semibold text-slate-800`}>
                 {isDragActive ? "Drop the resume here..." : "Drag & drop your resume file"}
               </p>
               <p className="text-xs text-slate-500 mt-1">Supports PDF, DOCX, or DOC (Max 5MB)</p>
               <button
                 type="button"
-                className="mt-4 px-4 py-2 bg-transparent border border-teal-500 hover:border-teal-600 hover:bg-teal-50 text-teal-700 text-xs font-semibold rounded-xl transition-colors"
+                className={`${compact ? "mt-2 px-3 py-1" : "mt-4 px-4 py-2"} bg-transparent border border-teal-500 hover:border-teal-600 hover:bg-teal-50 text-teal-700 text-xs font-semibold rounded-xl transition-colors`}
               >
                 Browse file
               </button>
@@ -206,7 +210,7 @@ export default function ResumeInput({
 
       {/* Mode B: Paste Text Editor */}
       {activeTab === "paste" && (
-        <div className="relative flex-1 flex flex-col min-h-[290px]">
+        <div className={`relative flex-1 flex flex-col ${compact ? "min-h-[115px]" : "min-h-[290px]"}`}>
           {/* File Details Tag if previously uploaded */}
           {fileName && !loading && (
             <div className="flex items-center justify-between p-2 px-3 rounded-lg bg-[#E5F8F5] border border-[#D4F3EF] mb-2">
@@ -236,7 +240,7 @@ export default function ResumeInput({
             autoComplete="off"
             spellCheck={false}
             data-lpignore="true"
-            className="flex-1 min-h-[290px] h-full overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 rounded-xl resize-y p-3.5 pr-4 transition-colors"
+            className={`flex-1 ${compact ? "min-h-[115px] h-[115px]" : "min-h-[290px] h-full"} overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 rounded-xl resize-y p-3 pr-4 transition-colors`}
           />
 
           <div className="flex items-center justify-between mt-2 text-[11px] text-[#526176]">

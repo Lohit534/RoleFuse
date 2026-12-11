@@ -13,7 +13,7 @@ import { extractProfileUrls } from "@/lib/resume/normalize";
 import { generateUUID } from "@/lib/utils";
 import { isOwnerEmail, FREE_CREDITS_PER_MONTH, PRO_CREDITS_PER_MONTH, PRO_MAX_CREDITS_PER_MONTH } from "@/types";
 import { buildTrainingSample } from "@/lib/anonymizer";
-import { gatherAllMissingQuestions } from "@/app/api/pre-check/route";
+import { gatherAllMissingQuestions } from "@/lib/pre-check";
 
 export const runtime = "nodejs";
 export const maxDuration = 120; // 120s timeout for AI optimization (Vercel Pro supports up to 300s)

@@ -184,7 +184,24 @@ export function HistorySkeleton() {
 }
 
 export function PricingSkeleton() {
-  return <ShimmerPageLoader />;
+  return (
+    <div
+      className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
+      role="status"
+      aria-label="Loading pricing plans"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="h-[460px] sm:h-[520px] rounded-2xl border border-slate-200/80 bg-slate-100/80 relative overflow-hidden"
+          >
+            <div className="shimmer-sweep absolute inset-0" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function MockInterviewSkeleton() {

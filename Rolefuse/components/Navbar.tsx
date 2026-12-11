@@ -311,16 +311,8 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     setIsDropdownOpen(false);
     setIsMobileMenuOpen(false);
 
-    // Desktop goes to landing page ("/"), Mobile view goes to login page ("/auth/login")
-    const isMobile =
-      typeof window !== "undefined" &&
-      (window.innerWidth < 768 ||
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-          navigator.userAgent
-        ));
-
-    const target = isMobile ? "/auth/login" : "/";
-    window.location.href = target;
+    // Redirect to landing page ("/") after sign out
+    window.location.href = "/";
   };
 
   const handleProtectedNavigate = async (path: string) => {
@@ -524,7 +516,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                       <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-[720px] max-w-[95vw] bg-white border border-slate-200 rounded-3xl shadow-2xl p-4 sm:p-5 z-50 animate-in fade-in zoom-in-95 duration-150">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pb-3.5">
                           <button
-                            onClick={() => handleProtectedNavigate(user ? "/dashboard" : "/ats-optimizer")}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              router.push(user ? "/dashboard" : "/ats-optimizer");
+                            }}
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">
@@ -565,7 +560,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           </button>
 
                           <button
-                            onClick={() => handleProtectedNavigate(user ? "/dashboard/resumes" : "/resume-builder")}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              router.push(user ? "/dashboard/resumes" : "/resume-builder");
+                            }}
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">
@@ -582,7 +580,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           </button>
 
                           <button
-                            onClick={() => handleProtectedNavigate("/dashboard/cover-letter")}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              router.push(user ? "/dashboard/cover-letter" : "/products");
+                            }}
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">
@@ -601,7 +602,8 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           <button
                             onClick={() => {
                               if (!user) {
-                                handleProtectedNavigate("/dashboard/mock-interview");
+                                setActiveMenu(null);
+                                router.push("/products");
                                 return;
                               }
                               if (!isOwner && !isProMax) {
@@ -641,7 +643,8 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           <button
                             onClick={() => {
                               if (!user) {
-                                handleProtectedNavigate("/dashboard/linkedin-optimizer");
+                                setActiveMenu(null);
+                                router.push("/products");
                                 return;
                               }
                               if (!isOwner && !isProMax) {
@@ -679,7 +682,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           </button>
 
                           <button
-                            onClick={() => handleProtectedNavigate("/dashboard/job-tracker")}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              router.push(user ? "/dashboard/job-tracker" : "/products");
+                            }}
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">
@@ -696,7 +702,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           </button>
 
                           <button
-                            onClick={() => handleProtectedNavigate("/dashboard/history")}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              router.push(user ? "/dashboard/history" : "/products");
+                            }}
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">
@@ -787,7 +796,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           </button>
 
                           <button
-                            onClick={() => handleProtectedNavigate(user ? "/dashboard/resumes" : "/resume-builder")}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              router.push(user ? "/dashboard/resumes" : "/resume-builder");
+                            }}
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">

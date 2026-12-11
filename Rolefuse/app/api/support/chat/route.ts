@@ -24,7 +24,7 @@ const TOKENS_PER_CREDIT = 8000;
  * Remove all markdown asterisks (**bold**, *italics*, and bullet asterisks)
  * and format cleanly with standard bullet characters.
  */
-export function cleanAsterisks(text: string): string {
+function cleanAsterisks(text: string): string {
   if (!text) return "";
   return text
     // Replace **bold** with clean text

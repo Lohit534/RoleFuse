@@ -12,6 +12,7 @@ interface JobDescriptionInputProps {
   onChange: (v: string) => void;
   disabled?: boolean;
   errorMessage?: string | null;
+  compact?: boolean;
 }
 
 export default function JobDescriptionInput({
@@ -19,6 +20,7 @@ export default function JobDescriptionInput({
   onChange,
   disabled,
   errorMessage,
+  compact = false,
 }: JobDescriptionInputProps) {
   const [activeTab, setActiveTab] = useState<"paste" | "url">("paste");
   const wordCount = countWords(value);
@@ -146,10 +148,10 @@ export default function JobDescriptionInput({
 
       {/* Mode A: Fetch from URL */}
       {activeTab === "url" && (
-        <div className="flex-1 flex flex-col justify-center min-h-[290px] p-6 bg-[#F9FBFC] border border-[#DCE7E9] rounded-2xl space-y-4">
+        <div className={`flex-1 flex flex-col justify-center ${compact ? "min-h-[115px] p-4 space-y-2.5" : "min-h-[290px] p-6 space-y-4"} bg-[#F9FBFC] border border-[#DCE7E9] rounded-2xl`}>
           <div className="text-center space-y-1">
-            <div className="h-12 w-12 rounded-2xl bg-[#E5F8F5] text-[#087F6E] flex items-center justify-center mx-auto mb-2 border border-[#D4F3EF]">
-              <Link2 className="h-6 w-6" />
+            <div className={`${compact ? "h-9 w-9 mb-1.5" : "h-12 w-12 mb-2"} rounded-2xl bg-[#E5F8F5] text-[#087F6E] flex items-center justify-center mx-auto border border-[#D4F3EF]`}>
+              <Link2 className={compact ? "h-4 w-4" : "h-6 w-6"} />
             </div>
             <h4 className="text-sm font-bold text-[#111827]">Fetch Job from URL</h4>
             <p className="text-xs text-[#526176]">
@@ -205,7 +207,7 @@ export default function JobDescriptionInput({
 
       {/* Mode B: Paste Text */}
       {activeTab === "paste" && (
-        <div className="relative flex-1 flex flex-col min-h-[290px]">
+        <div className={`relative flex-1 flex flex-col ${compact ? "min-h-[115px]" : "min-h-[290px]"}`}>
           <Textarea
             placeholder="Paste the job posting description here... Include requirements, responsibilities, and qualifications."
             value={value}
@@ -214,7 +216,7 @@ export default function JobDescriptionInput({
             autoComplete="off"
             spellCheck={false}
             data-lpignore="true"
-            className={`flex-1 min-h-[290px] h-full overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed bg-white text-slate-900 placeholder:text-slate-400 rounded-xl resize-y p-3.5 pr-4 transition-colors ${
+            className={`flex-1 ${compact ? "min-h-[115px] h-[115px]" : "min-h-[290px] h-full"} overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed bg-white text-slate-900 placeholder:text-slate-400 rounded-xl resize-y p-3 pr-4 transition-colors ${
               isOverLimit
                 ? "border-rose-400 focus:border-rose-500"
                 : "border border-[#DCE7E9] focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20"

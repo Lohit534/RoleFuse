@@ -270,6 +270,8 @@ export default function DashboardPage() {
 
   const [beforeScore, setBeforeScore] = useState<ATSScore | null>(null);
   const [afterScore, setAfterScore] = useState<ATSScore | null>(null);
+  const [checkingScore, setCheckingScore] = useState(false);
+  const [quickAtsScore, setQuickAtsScore] = useState<ATSScore | null>(null);
   const [optimizeResult, setOptimizeResult] = useState<any>(null);
   const [originalResumeSnapshot, setOriginalResumeSnapshot] = useState<string>("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -1024,6 +1026,47 @@ export default function DashboardPage() {
         });
       }
     }, 100);
+  };
+
+  const handleCheckAtsScore = async () => {
+    setValidationMessage(null);
+    setResumeError(null);
+    setJdError(null);
+
+    if (!resumeText?.trim()) {
+      setResumeError("Please upload or paste your resume first.");
+      return;
+    }
+    if (resumeText.trim().length < 60) {
+      setResumeError("Resume is too short — please provide your full resume.");
+      return;
+    }
+    if (!jobDescription?.trim()) {
+      setJdError("Please paste the target job description or fetch from URL.");
+      return;
+    }
+    if (jobDescription.trim().length < 50) {
+      setJdError("Job description is too short (minimum 50 characters required).");
+      return;
+    }
+
+    setCheckingScore(true);
+    try {
+      const res = await fetch("/api/score", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeText, jobDescription }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to calculate ATS score.");
+      }
+      setQuickAtsScore(data);
+    } catch (err: any) {
+      showSiteMessage("error", err.message || "Failed to check ATS score.");
+    } finally {
+      setCheckingScore(false);
+    }
   };
 
   const handleOptimize = async () => {
@@ -2522,6 +2565,32 @@ export default function DashboardPage() {
                 )}
               </div>
 
+              {/* Check ATS Score (Zero-LLM deterministic check) */}
+              <button
+                type="button"
+                onClick={handleCheckAtsScore}
+                disabled={!resumeText?.trim() || !jobDescription?.trim() || checkingScore || optimizing || isPrechecking}
+                title={
+                  !resumeText?.trim() || !jobDescription?.trim()
+                    ? "Enter both resume and job description to check ATS score"
+                    : "Check ATS Score (Instant, Free, Zero-LLM)"
+                }
+                className={`w-full sm:w-auto h-[40px] px-5 py-2 rounded-md text-xs sm:text-sm font-bold border flex items-center justify-center gap-2 transition-colors duration-200 ${
+                  !resumeText?.trim() || !jobDescription?.trim()
+                    ? "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
+                    : "bg-white border-teal-600 text-[#087F6E] hover:bg-teal-50 cursor-pointer"
+                }`}
+              >
+                {checkingScore ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Checking Score...</span>
+                  </>
+                ) : (
+                  <span>Check ATS Score</span>
+                )}
+              </button>
+
               {/* Optimize My Resume (Rectangle box with crisp multi-color moving border on hover/active) */}
               <div
                 className={`relative w-full sm:w-auto rounded-md p-[1.5px] transition-all duration-200 ${
@@ -2561,6 +2630,104 @@ export default function DashboardPage() {
                 </button>
               </div>
             </div>
+
+            {quickAtsScore && (
+              <div className="rounded-xl border border-teal-200 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`h-12 w-12 rounded-xl flex items-center justify-center font-extrabold text-lg border ${
+                        quickAtsScore.overall >= 75
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : quickAtsScore.overall >= 50
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : "bg-rose-50 text-rose-700 border-rose-200"
+                      }`}
+                    >
+                      {quickAtsScore.overall}%
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Instant ATS Score Breakdown (Zero-LLM Scan)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Deterministic keyword, semantic, impact, and formatting check — 0 credits used.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuickAtsScore(null)}
+                    className="text-slate-400 hover:text-slate-600 p-1 rounded-md cursor-pointer"
+                    aria-label="Close ATS score breakdown"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: "Keyword Match", val: quickAtsScore.keywordMatch },
+                    { label: "Semantic Match", val: quickAtsScore.semanticMatch },
+                    { label: "Impact Bullets", val: quickAtsScore.impactBullets },
+                    { label: "Formatting", val: quickAtsScore.formatting },
+                  ].map((item) => (
+                    <div key={item.label} className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                      <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                        <span>{item.label}</span>
+                        <span className="text-slate-900 font-bold">{item.val}%</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#087F6E]"
+                          style={{ width: `${item.val}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-lg bg-emerald-50/50 border border-emerald-200/70 space-y-1.5">
+                    <div className="font-semibold text-emerald-800">
+                      Matched Keywords ({quickAtsScore.foundKeywords?.length || 0})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(quickAtsScore.foundKeywords || []).slice(0, 12).map((kw) => (
+                        <span
+                          key={kw}
+                          className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-700 font-medium"
+                        >
+                          {kw}
+                        </span>
+                      ))}
+                      {(!quickAtsScore.foundKeywords || quickAtsScore.foundKeywords.length === 0) && (
+                        <span className="text-slate-500">No target keywords matched yet.</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-rose-50/50 border border-rose-200/70 space-y-1.5">
+                    <div className="font-semibold text-rose-800">
+                      Missing Keywords ({quickAtsScore.missingKeywords?.length || 0})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(quickAtsScore.missingKeywords || []).slice(0, 12).map((kw) => (
+                        <span
+                          key={kw}
+                          className="px-2 py-0.5 rounded bg-white border border-rose-200 text-rose-700 font-medium"
+                        >
+                          {kw}
+                        </span>
+                      ))}
+                      {(!quickAtsScore.missingKeywords || quickAtsScore.missingKeywords.length === 0) && (
+                        <span className="text-emerald-700 font-medium">All detected JD keywords covered!</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* ─── EXECUTIVE OVERVIEW SECTION (Latest Scan, LinkedIn, Job Tracker) ─── */}
             <div className="pt-4 sm:pt-6">

@@ -37,7 +37,7 @@ function saveLocalReferrals(data: any[]) {
 }
 
 // Generate unique referral code from user ID
-export function generateReferralCode(userId: string): string {
+function generateReferralCode(userId: string): string {
   const cleanId = userId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
   const suffix = cleanId.slice(-6) || "X9K2P1";
   return `REF-${suffix}`;

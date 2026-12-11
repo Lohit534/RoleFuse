@@ -296,7 +296,12 @@ export default function LandingView() {
       }
     } catch {}
 
-    router.push("/dashboard?sample=true");
+    // Before login, stay on landing page and run the sample ATS scan live
+    const scannerEl = document.getElementById("ats-scanner");
+    if (scannerEl) {
+      scannerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    window.dispatchEvent(new CustomEvent("rolefuse-load-sample"));
   };
 
   return (
@@ -315,14 +320,14 @@ export default function LandingView() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-14 items-center">
 
             {/* LEFT COLUMN: Messaging */}
-            <div className="lg:col-span-6 space-y-4 sm:space-y-5 animate-fade-in-up">
+            <div className="lg:col-span-7 space-y-4 sm:space-y-5 animate-fade-in-up">
               {/* Main Headline */}
-              <h1 className="font-heading text-[32px] sm:text-[42px] lg:text-[48px] xl:text-[54px] font-extrabold tracking-[-0.035em] leading-[1.1] text-[#111827]">
+              <h1 className="font-heading text-[36px] sm:text-[46px] lg:text-[54px] xl:text-[62px] font-extrabold tracking-[-0.035em] leading-[1.08] text-[#111827]">
                 <span className="text-[#087F6E]">RoleFuse</span> — Optimize<br className="hidden sm:inline" /> Your Resume for<br className="hidden sm:inline" /> the Exact ATS.
               </h1>
 
               {/* Supporting Copy */}
-              <p className="text-[14px] sm:text-[15.5px] lg:text-[16.5px] text-[#526176] max-w-xl lg:max-w-2xl leading-[1.65] font-normal">
+              <p className="text-[15.5px] sm:text-[17px] lg:text-[18px] text-[#526176] max-w-xl lg:max-w-2xl leading-[1.65] font-normal">
                 <strong className="font-semibold text-slate-800">RoleFuse free ATS optimization</strong> and instant <strong className="font-semibold text-slate-800">ATS resume scanner</strong>. Test your resume against any job description, identify missing keywords, rewrite bullet points with impact, and generate an ATS-friendly resume guaranteed to pass recruiter screening.
               </p>
 
@@ -347,7 +352,7 @@ export default function LandingView() {
               </div>
 
               {/* Trust Indicators */}
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-[#526176] font-medium pt-0.5">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-[#526176] font-medium pt-0.5">
                 <span className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-[#087F6E]" />
                   <span>Free to start</span>
@@ -386,8 +391,8 @@ export default function LandingView() {
                     className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover shadow-xs"
                   />
                 </div>
-                <div className="text-xs text-[#526176]">
-                  <span className="font-semibold text-[#111827]">Trusted by 1,000+ active users</span>
+                <div className="text-sm text-[#526176]">
+                  <span className="font-semibold text-[#111827]">200+ active job hunters</span>
                   <span className="mx-1.5">•</span>
                   <span>4.9/5 satisfaction</span>
                 </div>
@@ -395,7 +400,7 @@ export default function LandingView() {
             </div>
 
             {/* RIGHT COLUMN: Professional Step-by-Step Interactive Process Showcase */}
-            <div className="lg:col-span-6 flex flex-col items-center justify-center animate-fade-in-up" style={{ animationDelay: "150ms" }}>
+            <div className="lg:col-span-5 flex flex-col items-center justify-center animate-fade-in-up" style={{ animationDelay: "150ms" }}>
               <HeroProcessShowcase />
             </div>
 
@@ -411,7 +416,7 @@ export default function LandingView() {
               Real Results
             </span>
             <h2 className="font-heading text-2xl sm:text-[30px] font-bold text-[#111827] tracking-tight">
-              Watch Your ATS Score Climb
+              Check Your ATS Score
             </h2>
             <p className="text-[#526176] text-sm sm:text-[15px] max-w-xl mx-auto font-normal leading-relaxed">
               Every optimization is scored before and after so you can see exactly how much better your resume performs.
@@ -802,7 +807,7 @@ export default function LandingView() {
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              { value: 1000, suffix: "+", label: "Users Optimized", color: "#087F6E", sub: "Active job hunters" },
+              { value: 200, suffix: "+", label: "Users Optimized", color: "#087F6E", sub: "Active job hunters" },
               { value: 50, suffix: "+", label: "Countries Represented", color: "#075E53", sub: "Global candidate reach" },
               { value: 94, suffix: "%", label: "Callback Rate", color: "#087F6E", sub: "Reported more interviews" },
               { value: 57, suffix: "+", label: "Avg. Score Lift", color: "#075E53", sub: "ATS points gained" },

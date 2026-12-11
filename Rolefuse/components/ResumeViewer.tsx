@@ -308,13 +308,13 @@ export default function ResumeViewer({
         return {
           fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif",
           headerBorder: "border-b border-black",
-          headerCase: "font-bold tracking-normal",
-          nameStyle: "font-bold tracking-normal",
+          headerCase: "font-bold uppercase tracking-[0.03em]",
+          nameStyle: "font-bold uppercase tracking-wide",
           sectionSpacing: "mt-3.5 mb-1",
           bodySize: "text-[10px] sm:text-[10.5px]",
-          nameSize: "text-2xl sm:text-[27px]",
+          nameSize: "text-2xl sm:text-[26px]",
           contactSize: "text-[9.5px] sm:text-[10px]",
-          sectionSize: "text-xs sm:text-[12.5px]",
+          sectionSize: "text-[11.5px] sm:text-[12px]",
         };
     }
   };
@@ -610,7 +610,11 @@ export default function ResumeViewer({
 
                       return (
                         <span key={sIdx} className="inline-flex items-center">
-                          {renderContactIcon(iconType)}
+                          {templateStyle === "academic" ? (
+                            sIdx > 0 && <span className="mx-1.5 text-black">|</span>
+                          ) : (
+                            renderContactIcon(iconType)
+                          )}
                           {el}
                         </span>
                       );
@@ -655,7 +659,7 @@ export default function ResumeViewer({
                       <div className="flex items-baseline gap-1.5 flex-wrap flex-1 min-w-0">
                         <span>{block.name}</span>
                         {block.tech && (
-                          <span className="font-semibold text-black">&nbsp;—&nbsp;{renderHighlightedText(block.tech)}</span>
+                          <span className="font-normal text-black">&nbsp;|&nbsp;{renderHighlightedText(block.tech)}</span>
                         )}
                         {block.projectUrl && (
                           <a
@@ -669,7 +673,7 @@ export default function ResumeViewer({
                         )}
                       </div>
                       {(block as any).dates ? (
-                        <span className="font-semibold text-black shrink-0 ml-auto">{(block as any).dates}</span>
+                        <span className="italic font-normal text-black shrink-0 ml-auto">{(block as any).dates}</span>
                       ) : null}
                     </div>
                     {block.bullets.map((bullet, bIdx) => {
@@ -696,7 +700,7 @@ export default function ResumeViewer({
                   <div key={idx} className="mb-2">
                     <div className={`flex flex-row flex-wrap justify-between items-baseline gap-x-2 ${styleConfig.bodySize} font-bold text-black mt-1.5 leading-snug select-text`}>
                       <span className="flex-1 min-w-0">{renderHighlightedText(block.title)}</span>
-                      <span className="font-semibold text-black shrink-0 ml-auto">{renderHighlightedText(block.dates)}</span>
+                      <span className="italic font-normal text-black shrink-0 ml-auto">{renderHighlightedText(block.dates)}</span>
                     </div>
                     {block.company || (block as any).tech ? (
                       <div className={`flex flex-row flex-wrap justify-between items-baseline gap-x-2 ${styleConfig.bodySize} italic text-black mb-0.5 leading-snug select-text`}>
@@ -756,7 +760,7 @@ export default function ResumeViewer({
                     <div className={`flex flex-row flex-wrap justify-between items-baseline gap-x-2 ${styleConfig.bodySize} font-bold text-black leading-snug select-text`}>
                       <span className="min-w-0">{renderHighlightedText(cleanDegree)}</span>
                       {displayDates ? (
-                        <span className="font-semibold text-black ml-auto shrink-0">{renderHighlightedText(displayDates)}</span>
+                        <span className="italic font-normal text-black ml-auto shrink-0">{renderHighlightedText(displayDates)}</span>
                       ) : null}
                     </div>
                     {cleanSchool || displayGpa ? (
