@@ -17,7 +17,6 @@ import { formatDate, generateUUID } from "@/lib/utils";
 import ScrollFadeIn from "@/components/ScrollFadeIn";
 import { 
   Loader2, 
-  ArrowLeft, 
   FileText, 
   Trash2, 
   Plus, 
@@ -223,38 +222,22 @@ function ResumesPageContent() {
 
         if (active) {
           setUserId(user.id);
-          setAuthLoading(false);
           const cachedPlan = localStorage.getItem(`fastHire_plan_${user.id}`) || "free";
           setActivePlan(cachedPlan);
-          fetch("/api/credits")
-            .then((r) => (r.ok ? r.json() : null))
-            .then((creds) => {
-              if (!active || !creds) return;
+          try {
+            const credsRes = await fetch("/api/credits");
+            if (credsRes.ok && active) {
+              const creds = await credsRes.json();
               const resolvedPlan = creds.isOwner ? "promax" : (creds.planId || "free");
               setActivePlan(resolvedPlan);
               try {
                 localStorage.setItem(`fastHire_plan_${user.id}`, resolvedPlan);
               } catch {}
-            })
-            .catch(() => {});
+            }
+          } catch {}
         }
 
-        // Optimistically load cached resumes if available (strictly standalone resumes only, no optimization scans)
-        if (typeof window !== "undefined") {
-          const cached = localStorage.getItem(`fastHire_resumes_cache_${user.id}`);
-          if (cached) {
-            try {
-              const parsed = JSON.parse(cached);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                const onlyResumes = parsed.filter(
-                  (r: any) => !r.jobDescription || r.jobDescription.trim() === ""
-                );
-                setResumes(onlyResumes);
-                setLoading(false);
-              }
-            } catch (e) {}
-          }
-        }
+        // Wait for API fetch below before clearing loading/authLoading so stale cache never flashes
 
         // Fetch resumes via API endpoint to bypass client RLS issues
         let dbData: any[] = [];
@@ -320,10 +303,12 @@ function ResumesPageContent() {
           }
         }
         setLoading(false);
+        setAuthLoading(false);
       } catch (err) {
         logger.error("Unexpected error loading resumes page:", err);
         if (active) {
           setLoading(false);
+          setAuthLoading(false);
         }
       }
     }
@@ -1631,19 +1616,7 @@ function ResumesPageContent() {
           {/* Header Row */}
           <header className="border-b border-slate-200 bg-white px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between z-10 shrink-0">
             <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-              <Button
-                onClick={() => {
-                  setEditingResume(null);
-                  setEditorData(null);
-                }}
-                variant="ghost"
-                className="text-slate-600 hover:text-slate-900 flex items-center gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors shrink-0 text-xs"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden xs:inline">Resumes</span>
-              </Button>
-
-              <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2 sm:pl-4 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 {isTitleEditing ? (
                   <div className="flex items-center gap-1.5">
                     <Input

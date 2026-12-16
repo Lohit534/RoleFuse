@@ -32,9 +32,9 @@ import ScrollFadeIn from "@/components/ScrollFadeIn";
 import GstInvoiceModal, { InvoiceData } from "@/components/GstInvoiceModal";
 import { PricingSkeleton } from "@/components/SkeletonShimmer";
 import { useOffer } from "@/components/useOffer";
-import { applyOfferDiscount, formatCompactCountdown } from "@/lib/offer";
+import { formatCompactCountdown, formatCountdownParts } from "@/lib/offer";
 import OfferCountdown from "@/components/OfferCountdown";
-import { GeminiIcon } from "@/components/icons/GeminiIcon";
+import WinterEffectsLayer from "@/components/WinterEffectsLayer";
 
 interface Plan {
   id: "free" | "premium" | "promax";
@@ -195,9 +195,7 @@ export default function PricingPage() {
 
   // FAQ open/close index state — first one open by default
   const [openFAQIndex, setOpenFAQIndex] = useState<number | null>(0);
-
-  // Early user offer loading state
-  const [earlyUserLoading, setEarlyUserLoading] = useState(false);
+  const [winterClaimedOpen, setWinterClaimedOpen] = useState(false);
 
   // Festive Offer state (client-only after mount, auto-updates every 1s)
   const { mounted: offerMounted, status: offerStatus, msLeft: offerMsLeft, offer } = useOffer();
@@ -362,36 +360,6 @@ export default function PricingPage() {
       showSiteMessage("error", "Failed to downgrade plan. Please try again.");
     } finally {
       setShowDowngradeModal(false);
-    }
-  };
-
-  // Claim early user free 1-year premium offer
-  const handleAccessEarlyUser = async () => {
-    if (!userId) {
-      router.push("/auth/login?redirect=/dashboard/pricing");
-      return;
-    }
-    setEarlyUserLoading(true);
-    try {
-      const res = await fetch("/api/credits", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: "premium", billingCycle: "yearly", isEarlyUser: true }),
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to activate early user offer");
-      }
-
-      localStorage.setItem(`fastHire_plan_${userId}`, "premium");
-      localStorage.setItem(`fastHire_claimed_early_user_${userId}`, "true");
-      setCurrentPlan("premium");
-      setIsFirst50(false);
-      showSiteMessage("success", "Welcome! You've claimed 1 Year Free Premium Pro as an early user!");
-    } catch (err: any) {
-      showSiteMessage("error", err.message || "Failed to activate early user offer");
-    } finally {
-      setEarlyUserLoading(false);
     }
   };
 
@@ -631,14 +599,77 @@ export default function PricingPage() {
             Get access to powerful AI tools and take control of your career journey.
           </p>
 
-          {isOfferActive && (
-            <div className="inline-flex flex-col sm:flex-row items-center gap-3 px-4 py-2.5 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900">
-              <span className="text-xs font-semibold">
-                {offer.title}: {offer.discountPercent}% OFF paid plans
-              </span>
-              <OfferCountdown variant="light" />
-            </div>
-          )}
+          {offerMounted && (offerStatus === "active" || offerStatus === "upcoming") && (() => {
+            const parts = formatCountdownParts(offerMsLeft);
+            return (
+              <div className="max-w-4xl mx-auto w-full text-left pt-2">
+                <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-[#060913] via-[#0b1f3a] to-[#134e6f] border border-sky-400/25 p-5 sm:p-7 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                  <WinterEffectsLayer variant="dark" />
+                  {/* Left Copy */}
+                  <div className="relative z-10 space-y-2">
+                    <div className="text-lg sm:text-2xl font-black uppercase tracking-tight text-[#d9f99d]">
+                      WINTER SALE — 1 MONTH PRO MAX FREE
+                    </div>
+                    <div className="text-sm sm:text-lg font-extrabold uppercase tracking-wide text-white">
+                      CHRISTMAS TO NEW YEAR • DEC 25 – JAN 1
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-300 font-normal">
+                      {offerStatus === "active"
+                        ? "Sign up between Dec 25 & Jan 1 to unlock 1 Month of Pro Max completely free."
+                        : "Winter sale starts on Dec 25. New signups from Dec 25 – Jan 1 get 1 Month Pro Max free."}
+                    </p>
+                    <div className="pt-1">
+                      {offerStatus === "active" ? (
+                        <button
+                          type="button"
+                          onClick={() => setWinterClaimedOpen(true)}
+                          className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm"
+                        >
+                          Claim
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Claim opens on December 25"
+                          className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs font-semibold cursor-not-allowed border border-white/15"
+                        >
+                          Claim (Starts Dec 25)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right Countdown Tiles */}
+                  <div className="relative z-10 rounded-xl bg-white/5 backdrop-blur-xs border border-white/15 p-3.5 sm:p-4 shrink-0 w-full md:w-auto">
+                    <div className="text-[11px] text-slate-300 text-center font-medium mb-2">
+                      {offerStatus === "active" ? "Winter sale ends in..." : "Winter sale starts in..."}
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { label: "Days", value: parts.days },
+                        { label: "Hours", value: parts.hours },
+                        { label: "Minutes", value: parts.minutes },
+                        { label: "Seconds", value: parts.seconds },
+                      ].map((t) => (
+                        <div
+                          key={t.label}
+                          className="bg-white/10 border border-white/10 rounded-lg px-2.5 py-2 text-center min-w-[54px]"
+                        >
+                          <div className="text-lg sm:text-xl font-extrabold tabular-nums text-white leading-none">
+                            {t.value}
+                          </div>
+                          <div className="text-[10px] text-slate-300 mt-1 font-medium">
+                            {t.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Current Plan & Billing Button Bar */}
           {userId && (
@@ -730,17 +761,7 @@ export default function PricingPage() {
                 : monthlyNum;
             const billedYearlyNum = yearlyNum > 0 ? yearlyNum : monthlyNum * 12;
 
-            const showOfferOnCard = isOfferActive && isPaidPlan;
-            const discountedPerMonth = applyOfferDiscount(
-              perMonthNum,
-              offerStatus,
-              offer.discountPercent
-            );
-            const discountedYearly = applyOfferDiscount(
-              billedYearlyNum,
-              offerStatus,
-              offer.discountPercent
-            );
+            const showOfferOnCard = isOfferActive && plan.id === "promax";
 
             return (
               <div
@@ -773,7 +794,7 @@ export default function PricingPage() {
                         </h3>
                         {showOfferOnCard && (
                           <span className="bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
-                            {offer.discountPercent}% OFF
+                            1 Month Free (Dec 25–Jan 1)
                           </span>
                         )}
                       </div>
@@ -805,7 +826,7 @@ export default function PricingPage() {
 
                       {showOfferOnCard && (
                         <p className="text-[11px] font-mono font-medium text-teal-700">
-                          Ends in {formatCompactCountdown(offerMsLeft)}
+                          Free 1 month on signups (Dec 25 – Jan 1) • Ends in {formatCompactCountdown(offerMsLeft)}
                         </p>
                       )}
                     </div>
@@ -822,27 +843,6 @@ export default function PricingPage() {
                         </li>
                       ))}
                     </ul>
-
-                    {/* First 50 Users Special Offer Box - shown inside Premium Pro, completely hidden once plan is taken */}
-                    {plan.id === "premium" && !isActive && currentPlan !== "premium" && currentPlan !== "promax" && (
-                      <div className="mt-4 p-3.5 rounded-2xl bg-teal-50 border border-teal-200 space-y-2 text-center select-none">
-                        <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-teal-700">
-                          <GeminiIcon className="h-3.5 w-3.5 shrink-0" />
-                          <span>First 50 Users Early Offer</span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 leading-snug">
-                          Get 1 Year Free Premium Pro unlocked on your account with full access.
-                        </p>
-                        <Button
-                          type="button"
-                          disabled={earlyUserLoading}
-                          onClick={handleAccessEarlyUser}
-                          className="w-full h-9 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-md cursor-pointer transition-colors"
-                        >
-                          {earlyUserLoading ? "Unlocking Access..." : "Access as Early User"}
-                        </Button>
-                      </div>
-                    )}
                   </div>
 
                   {/* Actions CTA Trigger */}
@@ -943,6 +943,40 @@ export default function PricingPage() {
         </div>
 
       </main>
+
+      {/* Winter Sale Claim Confirmation Modal */}
+      {winterClaimedOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-center animate-in fade-in zoom-in-95 duration-150">
+            <div className="h-12 w-12 rounded-2xl bg-teal-50 border border-teal-200 text-[#087F6E] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-slate-900">
+                Thank you for claiming benefits!
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                You will get your 1 Month Pro Max credits within 24 hrs.
+              </p>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <a
+                href="mailto:contact@rolefuse.in"
+                className="text-[#087F6E] hover:underline font-medium"
+              >
+                Contact us
+              </a>
+              <button
+                type="button"
+                onClick={() => setWinterClaimedOpen(false)}
+                className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer transition-colors"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SECURE MOCK BILLING CHECKOUT DIALOG */}
       {isCheckoutOpen && selectedPlan && (

@@ -6,26 +6,18 @@ import { checkIsAdmin } from "@/lib/auth-client";
 import { 
   Loader2, 
   ShieldCheck, 
-  Eye, 
-  EyeOff, 
   Mail, 
-  KeyRound, 
   Users, 
   MessageSquare, 
-  Lock, 
   CheckCircle2,
   Activity,
-  ArrowRight,
   Shield,
   RotateCcw
 } from "lucide-react";
 
 export default function LoginPage() {
-  const [authMode, setAuthMode] = useState<"otp" | "password">("otp");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -88,10 +80,18 @@ export default function LoginPage() {
       const { error: otpError } = await (supabase as any).auth.signInWithOtp({
         email: email.trim(),
         options: {
+          shouldCreateUser: false,
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
-      if (otpError) throw otpError;
+      if (otpError) {
+        if (otpError.message?.toLowerCase().includes("error sending magic link email")) {
+          throw new Error(
+            "Supabase could not send the OTP email (rate limit reached or SMTP not configured in Supabase Dashboard). Please use 'Continue with Google' below or configure Custom SMTP in Supabase Auth."
+          );
+        }
+        throw otpError;
+      }
       setOtpSent(true);
       setInfo(`A 6-digit OTP code has been sent to ${email.trim()}. Enter it below, or click the magic link in your email.`);
     } catch (err: any) {
@@ -130,36 +130,6 @@ export default function LoginPage() {
       window.location.href = "/dashboard";
     } catch (err: any) {
       setError(err.message || "Invalid or expired verification code.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handlePasswordLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({ 
-        email: email.trim(), 
-        password 
-      });
-      if (authError) {
-        if (authError.message?.toLowerCase().includes("invalid login credentials")) {
-          throw new Error("Invalid password. If you originally registered via Google or Email OTP, use those options.");
-        }
-        throw authError;
-      }
-
-      const isAllowed = await checkIsAdmin(data.user, data.session?.access_token);
-      if (!isAllowed) {
-        await supabase.auth.signOut();
-        throw new Error("Access restricted: This account does not possess administrator privileges in the database.");
-      }
-
-      window.location.href = "/dashboard";
-    } catch (err: any) {
-      setError(err.message || "Authentication failed.");
     } finally {
       setLoading(false);
     }
@@ -308,8 +278,126 @@ export default function LoginPage() {
 
           {/* Login Card */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5 shadow-lg relative">
-            
-            {/* Quick Google Sign In */}
+
+            {/* TOP: EMAIL WITH OTP SIGN IN */}
+            <div>
+              {!otpSent ? (
+                <form onSubmit={handleSendOtp} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-[#0d6e5a]" />
+                      Admin Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="admin@rolefuse.in"
+                      className="w-full bg-white text-slate-900 border border-slate-200 rounded-xl px-4 py-3 text-sm placeholder-slate-400 outline-none focus:border-[#0d6e5a] focus:ring-2 focus:ring-[#0d6e5a]/20 transition-all font-medium"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 font-medium leading-relaxed">
+                      {error}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 bg-[#0d6e5a] hover:bg-[#094d3f] shadow-sm"
+                  >
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <Mail className="h-4 w-4" />
+                        <span>Send 6-Digit OTP</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <div className="bg-teal-50/80 border border-teal-200/80 rounded-xl p-3 text-xs text-[#0d6e5a] font-medium leading-relaxed">
+                    {info || `Verification code dispatched to ${email}.`}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Shield className="h-3.5 w-3.5 text-[#0d6e5a]" />
+                      6-Digit Verification Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={8}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="123456"
+                      autoFocus
+                      className="w-full bg-white text-slate-900 text-center tracking-widest text-lg font-mono font-bold border border-slate-200 rounded-xl px-4 py-2.5 placeholder-slate-300 outline-none focus:border-[#0d6e5a] focus:ring-2 focus:ring-[#0d6e5a]/20 transition-all"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 font-medium leading-relaxed">
+                      {error}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 bg-[#0d6e5a] hover:bg-[#094d3f] shadow-sm"
+                  >
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Verify OTP &amp; Enter Console</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between pt-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleSendOtp()}
+                      disabled={loading}
+                      className="text-[#0d6e5a] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Resend Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtpCode("");
+                        setError("");
+                        setInfo("");
+                      }}
+                      className="text-slate-500 hover:text-slate-800 underline font-medium cursor-pointer"
+                    >
+                      Change Email
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            {/* Divider */}
+            <div className="flex items-center gap-2 select-none">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">or continue with</span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+
+            {/* DOWN: GOOGLE SIGN IN */}
             <button
               type="button"
               onClick={handleGoogleLogin}
@@ -324,229 +412,6 @@ export default function LoginPage() {
               </svg>
               <span>Continue with Google</span>
             </button>
-
-            {/* Divider */}
-            <div className="flex items-center gap-2 select-none">
-              <div className="h-px flex-1 bg-slate-200" />
-              <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">or sign in with</span>
-              <div className="h-px flex-1 bg-slate-200" />
-            </div>
-
-            {/* Auth Mode Toggle Tabs (Email OTP vs Password) */}
-            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl select-none">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode("otp");
-                  setError("");
-                  setInfo("");
-                }}
-                className={`py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  authMode === "otp"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                <Mail className="h-3.5 w-3.5 text-[#0d6e5a]" />
-                <span>Email OTP</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode("password");
-                  setError("");
-                  setInfo("");
-                }}
-                className={`py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  authMode === "password"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                <KeyRound className="h-3.5 w-3.5 text-[#0d6e5a]" />
-                <span>Password</span>
-              </button>
-            </div>
-
-            {/* MODE 1: EMAIL OTP SIGN IN */}
-            {authMode === "otp" && (
-              <div>
-                {!otpSent ? (
-                  <form onSubmit={handleSendOtp} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Mail className="h-3.5 w-3.5 text-[#0d6e5a]" />
-                        Admin Email
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="admin@rolefuse.in"
-                        className="w-full bg-white text-slate-900 border border-slate-200 rounded-xl px-4 py-3 text-sm placeholder-slate-400 outline-none focus:border-[#0d6e5a] focus:ring-2 focus:ring-[#0d6e5a]/20 transition-all font-medium"
-                      />
-                    </div>
-
-                    {error && (
-                      <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 font-medium leading-relaxed">
-                        {error}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 bg-[#0d6e5a] hover:bg-[#094d3f] shadow-sm"
-                    >
-                      {loading ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <>
-                          <Mail className="h-4 w-4" />
-                          <span>Send 6-Digit OTP</span>
-                        </>
-                      )}
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleVerifyOtp} className="space-y-4">
-                    <div className="bg-teal-50/80 border border-teal-200/80 rounded-xl p-3 text-xs text-[#0d6e5a] font-medium leading-relaxed">
-                      {info || `Verification code dispatched to ${email}.`}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Shield className="h-3.5 w-3.5 text-[#0d6e5a]" />
-                        6-Digit Verification Code
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={8}
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value)}
-                        placeholder="123456"
-                        autoFocus
-                        className="w-full bg-white text-slate-900 text-center tracking-widest text-lg font-mono font-bold border border-slate-200 rounded-xl px-4 py-2.5 placeholder-slate-300 outline-none focus:border-[#0d6e5a] focus:ring-2 focus:ring-[#0d6e5a]/20 transition-all"
-                      />
-                    </div>
-
-                    {error && (
-                      <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 font-medium leading-relaxed">
-                        {error}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 bg-[#0d6e5a] hover:bg-[#094d3f] shadow-sm"
-                    >
-                      {loading ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          <span>Verify OTP & Enter Console</span>
-                        </>
-                      )}
-                    </button>
-
-                    <div className="flex items-center justify-between pt-1 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => handleSendOtp()}
-                        disabled={loading}
-                        className="text-[#0d6e5a] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>Resend Code</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOtpSent(false);
-                          setOtpCode("");
-                          setError("");
-                          setInfo("");
-                        }}
-                        className="text-slate-500 hover:text-slate-800 underline font-medium cursor-pointer"
-                      >
-                        Change Email
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            )}
-
-            {/* MODE 2: PASSWORD SIGN IN */}
-            {authMode === "password" && (
-              <form onSubmit={handlePasswordLogin} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5 text-[#0d6e5a]" />
-                    Admin Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@rolefuse.in"
-                    className="w-full bg-white text-slate-900 border border-slate-200 rounded-xl px-4 py-3 text-sm placeholder-slate-400 outline-none focus:border-[#0d6e5a] focus:ring-2 focus:ring-[#0d6e5a]/20 transition-all font-medium"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <KeyRound className="h-3.5 w-3.5 text-[#0d6e5a]" />
-                      Password
-                    </label>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter administrator password"
-                      className="w-full bg-white text-slate-900 border border-slate-200 rounded-xl pl-4 pr-11 py-3 text-sm placeholder-slate-400 outline-none focus:border-[#0d6e5a] focus:ring-2 focus:ring-[#0d6e5a]/20 transition-all font-medium"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {error && (
-                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 font-medium leading-relaxed">
-                    {error}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 bg-[#0d6e5a] hover:bg-[#094d3f] shadow-sm"
-                >
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Lock className="h-4 w-4" />
-                      <span>Authenticate with Password</span>
-                    </>
-                  )}
-                </button>
-              </form>
-            )}
 
           </div>
 

@@ -448,29 +448,7 @@ export function NotificationBell({ credits, userEmail, compact = false }: Notifi
                         <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
 
-                      <div className="flex items-start gap-2.5 sm:gap-3 pr-5">
-                        <div
-                          className={`h-6 w-6 sm:h-8 sm:w-8 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                            isOffer
-                              ? "bg-amber-100 text-amber-800 shadow-2xs"
-                              : isUpdate
-                              ? "bg-[#087F6E] text-white shadow-2xs"
-                              : isAlert
-                              ? "bg-rose-100 text-rose-700"
-                              : "bg-slate-200 text-slate-700"
-                          }`}
-                        >
-                          {isOffer ? (
-                            <Tag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                          ) : isUpdate ? (
-                            <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                          ) : isAlert ? (
-                            <AlertTriangle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                          ) : (
-                            <Info className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                          )}
-                        </div>
-
+                      <div className="flex items-start pr-5">
                         <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
                           {/* Header Tags & Highlight */}
                           <div className="flex flex-wrap items-center gap-1.5">

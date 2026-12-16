@@ -504,3 +504,42 @@ input:focus, textarea:focus {
 .fill-bar-paused {
   animation-play-state: paused;
 }
+
+/* Winter Sale Snowfall & Sparkle Animations */
+@keyframes winterDrift {
+  0% {
+    transform: translateY(-10px) translateX(0px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(140px) translateX(14px);
+    opacity: 0;
+  }
+}
+
+@keyframes winterTwinkle {
+  0%, 100% {
+    transform: scale(0.7);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.95;
+  }
+}
+
+.winter-flake {
+  animation: winterDrift var(--dur, 7s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.winter-sparkle {
+  animation: winterTwinkle var(--dur, 2.8s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}

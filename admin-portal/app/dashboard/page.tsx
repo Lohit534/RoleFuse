@@ -23,6 +23,8 @@ interface UserRecord {
   name: string | null;
   createdAt: string;
   plan: "free" | "premium" | "promax" | "owner";
+  isEarlyAccess?: boolean;
+  planSource?: string;
   freeUsed: number;
   paidCredits: number;
 }
@@ -98,6 +100,7 @@ export default function AdminDashboard() {
   const [deleteTargetFeedbackId, setDeleteTargetFeedbackId] = useState<string | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
+  const [growthChartMode, setGrowthChartMode] = useState<"daily" | "cumulative">("daily");
 
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -768,12 +771,12 @@ export default function AdminDashboard() {
                   ))
                 ) : (
                   [
-                    { label: "Gross Revenue",  value: `₹${totalRevenue.toLocaleString()}`,           sub: `${payingUsers.length} paying users`,       accent: "metric-card-green", icon: TrendingUp,   iconColor: "text-[#0d6e5a]", iconBg: "bg-[#0d6e5a]/10" },
-                    { label: "Net Received",   value: `₹${totalRevenue.toLocaleString()}`,           sub: "Collected from paid users",                 accent: "metric-card-teal",  icon: Wallet,       iconColor: "text-teal-700",  iconBg: "bg-teal-50" },
-                    { label: "Early Adopters", value: `₹${earlyAdopterExpenses.toLocaleString()}`,   sub: `${earlyAdopterProCount} free early users`,  accent: "metric-card-rose",  icon: TrendingDown, iconColor: "text-rose-600",  iconBg: "bg-rose-50" },
-                    { label: "Net Balance",    value: `₹${totalRevenue.toLocaleString()}`,           sub: "After expenses",                            accent: "metric-card-blue",  icon: BarChart3,    iconColor: "text-blue-700",  iconBg: "bg-blue-50" },
+                    { label: "Gross Revenue",  value: `₹${totalRevenue.toLocaleString()}`,           sub: `${payingUsers.length} paying users`,       cardCls: "bg-emerald-50/45 border-emerald-200/70", iconBg: "bg-emerald-100/80", iconColor: "text-emerald-700", icon: TrendingUp },
+                    { label: "Net Received",   value: `₹${totalRevenue.toLocaleString()}`,           sub: "Collected from paid users",                 cardCls: "bg-teal-50/45 border-teal-200/70",       iconBg: "bg-teal-100/80",    iconColor: "text-teal-700",    icon: Wallet },
+                    { label: "Early Adopters", value: `₹${earlyAdopterExpenses.toLocaleString()}`,   sub: `${earlyAdopterProCount} free early users`,  cardCls: "bg-rose-50/50 border-rose-200/70",       iconBg: "bg-rose-100/80",    iconColor: "text-rose-600",    icon: TrendingDown },
+                    { label: "Net Balance",    value: `₹${totalRevenue.toLocaleString()}`,           sub: "After expenses",                            cardCls: "bg-sky-50/45 border-sky-200/70",         iconBg: "bg-sky-100/80",     iconColor: "text-sky-700",     icon: BarChart3 },
                   ].map((card, i) => (
-                    <div key={i} className={`admin-card ${card.accent} p-5 space-y-4`}>
+                    <div key={i} className={`rounded-2xl border p-5 space-y-4 shadow-2xs transition-colors ${card.cardCls}`}>
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{card.label}</span>
                         <div className={`h-8 w-8 rounded-lg ${card.iconBg} flex items-center justify-center`}>
@@ -803,12 +806,12 @@ export default function AdminDashboard() {
                   ))
                 ) : (
                   [
-                    { label: "Total Users",  value: totalUsers,   icon: Users,        iconBg: "bg-slate-100",  iconColor: "text-slate-600",   valColor: "text-slate-900" },
-                    { label: "Pro Max",      value: promaxUsers,  icon: ShieldCheck,  iconBg: "bg-emerald-50", iconColor: "text-emerald-700", valColor: "text-emerald-700" },
-                    { label: "Premium Pro",  value: premiumUsers, icon: CheckCircle2, iconBg: "bg-teal-50",    iconColor: "text-teal-700",    valColor: "text-teal-700" },
-                    { label: "Free Tier",    value: freeUsers,    icon: UserIcon,     iconBg: "bg-slate-100",  iconColor: "text-slate-500",   valColor: "text-slate-600" },
+                    { label: "Total Users",  value: totalUsers,   cardCls: "bg-indigo-50/40 border-indigo-200/70",   iconBg: "bg-indigo-100/80",  iconColor: "text-indigo-700",  valColor: "text-slate-900",   icon: Users },
+                    { label: "Pro Max",      value: promaxUsers,  cardCls: "bg-emerald-50/45 border-emerald-200/70", iconBg: "bg-emerald-100/80", iconColor: "text-emerald-700", valColor: "text-emerald-700", icon: ShieldCheck },
+                    { label: "Premium Pro",  value: premiumUsers, cardCls: "bg-teal-50/45 border-teal-200/70",       iconBg: "bg-teal-100/80",    iconColor: "text-teal-700",    valColor: "text-teal-700",    icon: CheckCircle2 },
+                    { label: "Free Tier",    value: freeUsers,    cardCls: "bg-slate-50/80 border-slate-200/80",     iconBg: "bg-slate-100",      iconColor: "text-slate-600",   valColor: "text-slate-700",   icon: UserIcon },
                   ].map((kpi, i) => (
-                    <div key={i} className="admin-card p-5 flex items-center justify-between">
+                    <div key={i} className={`rounded-2xl border p-5 flex items-center justify-between shadow-2xs transition-colors ${kpi.cardCls}`}>
                       <div>
                         <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block mb-1">{kpi.label}</span>
                         <span className={`text-2xl font-black ${kpi.valColor}`}>{kpi.value}</span>
@@ -820,6 +823,347 @@ export default function AdminDashboard() {
                   ))
                 )}
               </div>
+
+              {/* Visual Analytics Suite: Donut Chart + 7-Day Signups Trend + Conversion Funnel */}
+              {!usersLoading && (() => {
+                // 1. Donut chart geometry (radius 52, circumference ~326.73)
+                const donutR = 52;
+                const donutC = 2 * Math.PI * donutR;
+                const safeTotal = Math.max(1, totalUsers);
+                const promaxPct = (promaxUsers / safeTotal) * 100;
+                const premiumPct = (premiumUsers / safeTotal) * 100;
+                const freePct = Math.max(0, 100 - promaxPct - premiumPct);
+
+                const promaxLen = (promaxPct / 100) * donutC;
+                const premiumLen = (premiumPct / 100) * donutC;
+                const freeLen = (freePct / 100) * donutC;
+
+                // 2. Last 14 days signup trend (using local calendar dates for accuracy)
+                const toLocalDateKey = (dateInput: Date | string) => {
+                  const dt = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+                  if (Number.isNaN(dt.getTime())) return "";
+                  const y = dt.getFullYear();
+                  const m = String(dt.getMonth() + 1).padStart(2, "0");
+                  const day = String(dt.getDate()).padStart(2, "0");
+                  return `${y}-${m}-${day}`;
+                };
+
+                const countsByDay = new Map<string, number>();
+                for (const u of users) {
+                  const k = toLocalDateKey(u.createdAt);
+                  if (k) countsByDay.set(k, (countsByDay.get(k) || 0) + 1);
+                }
+
+                const days14Raw = Array.from({ length: 14 }, (_, idx) => {
+                  const d = new Date();
+                  d.setHours(0, 0, 0, 0);
+                  d.setDate(d.getDate() - (13 - idx));
+                  const key = toLocalDateKey(d);
+                  const label = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                  const daily = countsByDay.get(key) || 0;
+                  return { key, label, daily };
+                });
+
+                const windowStartKey = days14Raw[0]?.key || "";
+                let runningTotal = users.filter((u) => {
+                  const k = toLocalDateKey(u.createdAt);
+                  return k && k < windowStartKey;
+                }).length;
+
+                const days14 = days14Raw.map((d) => {
+                  runningTotal += d.daily;
+                  return { ...d, cumulative: runningTotal };
+                });
+
+                const chartSeries = days14.map((d) =>
+                  growthChartMode === "daily" ? d.daily : d.cumulative
+                );
+                const rawMax = Math.max(...chartSeries, 0);
+                const yMax = rawMax === 0 ? 4 : Math.ceil(rawMax / 4) * 4 || rawMax;
+                const yMin = growthChartMode === "cumulative" ? Math.max(0, Math.floor(Math.min(...chartSeries) * 0.9)) : 0;
+                const ySpan = Math.max(1, yMax - yMin);
+
+                // Matplotlib-style SVG coordinate space (520 x 190)
+                const svgW = 520;
+                const svgH = 190;
+                const padL = 36;
+                const padR = 14;
+                const padT = 14;
+                const padB = 28;
+                const plotW = svgW - padL - padR;
+                const plotH = svgH - padT - padB;
+
+                const points = days14.map((d, idx) => {
+                  const val = growthChartMode === "daily" ? d.daily : d.cumulative;
+                  const x = padL + (idx / 13) * plotW;
+                  const y = padT + plotH - ((val - yMin) / ySpan) * plotH;
+                  return { x, y, val, label: d.label };
+                });
+
+                const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+                const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+                const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
+                  y: padT + plotH - t * plotH,
+                  val: Math.round(yMin + t * ySpan),
+                }));
+                const total14DaySignups = days14.reduce((s, d) => s + d.daily, 0);
+
+                // 3. Funnel & Support SLA metrics
+                const activeScanners = users.filter((u) => u.freeUsed > 0 || u.plan !== "free").length;
+                const paidTotal = promaxUsers + premiumUsers;
+                const conversionRate = totalUsers > 0 ? ((paidTotal / totalUsers) * 100).toFixed(1) : "0.0";
+                const repliedTickets = tickets.filter((t) => t.status === "replied").length;
+                const pendingTickets = tickets.filter((t) => t.status === "pending").length;
+                const slaPct = tickets.length > 0 ? Math.round((repliedTickets / tickets.length) * 100) : 100;
+
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    {/* Card 1: Subscription Donut Chart */}
+                    <div className="lg:col-span-4 admin-card p-6 flex flex-col justify-between space-y-5">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <Activity className="h-4 w-4 text-[#0d6e5a]" />
+                            Plan Mix
+                          </h3>
+                          <p className="text-[11px] text-slate-500 mt-0.5">Live tier distribution</p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-700">
+                          {conversionRate}% Paid
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-center py-2">
+                        <div className="relative flex items-center justify-center">
+                          <svg width={140} height={140} className="-rotate-90">
+                            <circle cx={70} cy={70} r={donutR} fill="none" stroke="#f1f5f9" strokeWidth={16} />
+                            <circle
+                              cx={70}
+                              cy={70}
+                              r={donutR}
+                              fill="none"
+                              stroke="#6366f1"
+                              strokeWidth={16}
+                              strokeDasharray={`${freeLen} ${donutC}`}
+                              strokeDashoffset={0}
+                            />
+                            <circle
+                              cx={70}
+                              cy={70}
+                              r={donutR}
+                              fill="none"
+                              stroke="#0ea5e9"
+                              strokeWidth={16}
+                              strokeDasharray={`${premiumLen} ${donutC}`}
+                              strokeDashoffset={-freeLen}
+                            />
+                            <circle
+                              cx={70}
+                              cy={70}
+                              r={donutR}
+                              fill="none"
+                              stroke="#10b981"
+                              strokeWidth={16}
+                              strokeDasharray={`${promaxLen} ${donutC}`}
+                              strokeDashoffset={-(freeLen + premiumLen)}
+                            />
+                          </svg>
+                          <div className="absolute text-center">
+                            <div className="text-2xl font-black text-slate-900 leading-none">{totalUsers}</div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-1">Users</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 text-xs">
+                        {[
+                          { label: "Pro Max", count: promaxUsers, pct: Math.round(promaxPct), dot: "bg-emerald-500" },
+                          { label: "Premium Pro", count: premiumUsers, pct: Math.round(premiumPct), dot: "bg-sky-500" },
+                          { label: "Free Tier", count: freeUsers, pct: Math.round(freePct), dot: "bg-indigo-500" },
+                        ].map((row) => (
+                          <div key={row.label} className="flex items-center justify-between">
+                            <span className="flex items-center gap-2 font-semibold text-slate-700">
+                              <span className={`h-2.5 w-2.5 rounded-full ${row.dot}`} />
+                              {row.label}
+                            </span>
+                            <span className="font-bold text-slate-900 tabular-nums">
+                              {row.count} <span className="text-slate-400 font-normal">({row.pct}%)</span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Card 2: User Registration Growth (Last 14 Days) — Matplotlib Style */}
+                    <div className="lg:col-span-5 admin-card p-6 flex flex-col justify-between space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <BarChart3 className="h-4 w-4 text-indigo-600" />
+                            User Registration Growth (Last 14 Days)
+                          </h3>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            +{total14DaySignups} new signups in last 14 days
+                          </p>
+                        </div>
+
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setGrowthChartMode("daily")}
+                            className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                              growthChartMode === "daily" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                            }`}
+                          >
+                            Daily
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGrowthChartMode("cumulative")}
+                            className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                              growthChartMode === "cumulative" ? "bg-white text-emerald-600 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                            }`}
+                          >
+                            Cumulative
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="w-full overflow-hidden">
+                        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto select-none">
+                          <defs>
+                            <linearGradient id="mplAreaFill" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor={growthChartMode === "daily" ? "#4f46e5" : "#059669"} stopOpacity="0.24" />
+                              <stop offset="100%" stopColor={growthChartMode === "daily" ? "#4f46e5" : "#059669"} stopOpacity="0.02" />
+                            </linearGradient>
+                          </defs>
+
+                          {/* Horizontal dashed gridlines & Y-axis ticks */}
+                          {yTicks.map((tick, idx) => (
+                            <g key={idx}>
+                              <line
+                                x1={padL}
+                                y1={tick.y}
+                                x2={svgW - padR}
+                                y2={tick.y}
+                                stroke="#cbd5e1"
+                                strokeWidth={1}
+                                strokeDasharray="3 3"
+                                opacity={0.75}
+                              />
+                              <text
+                                x={padL - 6}
+                                y={tick.y + 3}
+                                textAnchor="end"
+                                fontSize={9.5}
+                                fill="#64748b"
+                                fontFamily="ui-monospace, monospace"
+                              >
+                                {tick.val}
+                              </text>
+                            </g>
+                          ))}
+
+                          {/* Left & bottom matplotlib spines */}
+                          <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#64748b" strokeWidth={1.2} />
+                          <line x1={padL} y1={padT + plotH} x2={svgW - padR} y2={padT + plotH} stroke="#64748b" strokeWidth={1.2} />
+
+                          {/* Shaded area under curve */}
+                          <path d={areaPath} fill="url(#mplAreaFill)" />
+
+                          {/* Plotted line */}
+                          <path
+                            d={linePath}
+                            fill="none"
+                            stroke={growthChartMode === "daily" ? "#4f46e5" : "#059669"}
+                            strokeWidth={2.2}
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                          />
+
+                          {/* Data markers + X-axis ticks */}
+                          {points.map((p, idx) => (
+                            <g key={idx}>
+                              <circle
+                                cx={p.x}
+                                cy={p.y}
+                                r={3.5}
+                                fill="#ffffff"
+                                stroke={growthChartMode === "daily" ? "#4f46e5" : "#059669"}
+                                strokeWidth={2}
+                              >
+                                <title>{`${p.label}: ${p.val} users`}</title>
+                              </circle>
+                              {(idx === 0 || idx === 3 || idx === 6 || idx === 9 || idx === 13) && (
+                                <text
+                                  x={p.x}
+                                  y={padT + plotH + 15}
+                                  textAnchor="middle"
+                                  fontSize={9}
+                                  fill="#64748b"
+                                  fontFamily="ui-monospace, monospace"
+                                >
+                                  {p.label}
+                                </text>
+                              )}
+                            </g>
+                          ))}
+                        </svg>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Total Optimizations: <strong className="text-slate-900">{analytics.totalOptimizations}</strong></span>
+                        <span>Feedback Items: <strong className="text-slate-900">{feedbackMessages.length}</strong></span>
+                      </div>
+                    </div>
+
+                    {/* Card 3: Conversion Funnel & Support SLA */}
+                    <div className="lg:col-span-3 admin-card p-6 flex flex-col justify-between space-y-5">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                          <TrendingUp className="h-4 w-4 text-[#0d6e5a]" />
+                          Funnel &amp; Support SLA
+                        </h3>
+                        <p className="text-[11px] text-slate-500 mt-0.5">Activation &amp; resolution rate</p>
+                      </div>
+
+                      <div className="space-y-3">
+                        {[
+                          { label: "Registered", value: totalUsers, pct: 100, color: "bg-indigo-500" },
+                          { label: "Active Users", value: activeScanners, pct: Math.round((activeScanners / safeTotal) * 100), color: "bg-sky-500" },
+                          { label: "Paid Plans", value: paidTotal, pct: Math.round((paidTotal / safeTotal) * 100), color: "bg-emerald-500" },
+                        ].map((step) => (
+                          <div key={step.label} className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-slate-700">{step.label}</span>
+                              <span className="font-bold text-slate-900 tabular-nums">
+                                {step.value} <span className="text-slate-400 font-normal">({step.pct}%)</span>
+                              </span>
+                            </div>
+                            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full ${step.color}`} style={{ width: `${step.pct}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-700">Ticket Resolution</span>
+                          <span className="font-black text-[#0d6e5a]">{slaPct}%</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
+                          <div className="h-full bg-[#0d6e5a] rounded-full" style={{ width: `${slaPct}%` }} />
+                        </div>
+                        <div className="flex justify-between text-[10px] text-slate-500 pt-0.5">
+                          <span>{repliedTickets} resolved</span>
+                          <span className={pendingTickets > 0 ? "text-amber-600 font-bold" : ""}>{pendingTickets} pending</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Analytics Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -914,87 +1258,8 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              {/* Dynamic Visual Analytics Charts Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Chart 1: Daily User Registration Growth */}
-                <div className="admin-card p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <Users className="h-4 w-4 text-[#0d6e5a]" />
-                        User Registration Growth (Last 14 Days)
-                      </h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Daily candidate signups and cumulative growth curve</p>
-                    </div>
-                    <span className="text-xs font-black text-[#0d6e5a] bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-100">
-                      +{userGrowthData.reduce((a, b) => a + b.daily, 0)} new
-                    </span>
-                  </div>
-
-                  <div className="h-48 w-full pt-4">
-                    {(() => {
-                      const maxVal = Math.max(...userGrowthData.map(d => d.cumulative), 5);
-                      const points = userGrowthData.map((d, i) => {
-                        const x = (i / (userGrowthData.length - 1 || 1)) * 100;
-                        const y = 100 - (d.cumulative / maxVal) * 85;
-                        return `${x},${y}`;
-                      }).join(" ");
-
-                      return (
-                        <div className="relative h-full w-full">
-                          <svg className="h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-                            <defs>
-                              <linearGradient id="growthGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#0d6e5a" stopOpacity="0.25" />
-                                <stop offset="100%" stopColor="#0d6e5a" stopOpacity="0.0" />
-                              </linearGradient>
-                            </defs>
-                            <line x1="0" y1="20" x2="100" y2="20" stroke="#f1f5f9" strokeDasharray="2,2" vectorEffect="non-scaling-stroke" />
-                            <line x1="0" y1="60" x2="100" y2="60" stroke="#f1f5f9" strokeDasharray="2,2" vectorEffect="non-scaling-stroke" />
-                            <line x1="0" y1="100" x2="100" y2="100" stroke="#e2e8f0" vectorEffect="non-scaling-stroke" />
-
-                            <polygon
-                              points={`0,100 ${points} 100,100`}
-                              fill="url(#growthGrad)"
-                            />
-
-                            <polyline
-                              fill="none"
-                              stroke="#0d6e5a"
-                              strokeWidth="2.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              points={points}
-                              vectorEffect="non-scaling-stroke"
-                            />
-
-                            {userGrowthData.map((d, i) => {
-                              const cx = (i / (userGrowthData.length - 1 || 1)) * 100;
-                              const cy = 100 - (d.cumulative / maxVal) * 85;
-                              return (
-                                <circle
-                                  key={i}
-                                  cx={cx}
-                                  cy={cy}
-                                  r="2"
-                                  className="fill-[#0d6e5a] stroke-white stroke-[1.5]"
-                                  vectorEffect="non-scaling-stroke"
-                                />
-                              );
-                            })}
-                          </svg>
-
-                          <div className="flex justify-between text-[10px] text-slate-400 mt-2 select-none">
-                            {userGrowthData.filter((_, i) => i % 3 === 0 || i === userGrowthData.length - 1).map((d, i) => (
-                              <span key={i}>{d.date}</span>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-
+              {/* Monthly Revenue Trends */}
+              <div className="grid grid-cols-1 gap-6">
                 {/* Chart 2: Monthly Revenue Trends */}
                 <div className="admin-card p-6 space-y-4">
                   <div className="flex items-center justify-between">
@@ -1201,6 +1466,7 @@ export default function AdminDashboard() {
                             </div>
                             <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border shrink-0 ${cfg.bg} ${cfg.border} ${cfg.text}`}>
                               {cfg.label}
+                              {u.planSource && u.plan !== "free" && u.plan !== "owner" ? ` • ${u.planSource}` : ""}
                             </span>
                           </div>
                           <div className="border-t border-slate-100 pt-3 space-y-1.5 text-[11px] font-medium text-slate-500">

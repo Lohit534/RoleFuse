@@ -747,9 +747,6 @@ export async function POST(request: NextRequest) {
             }
             // Final sanitization pass after any enrichment/answer injection so skills & format stay 100% deduplicated
             aiResult.resume = sanitizeOptimizedResume(aiResult.resume, enrichedResumeText, userAnswers);
-            scoreAfter = await scoreResume(aiResult.resume, jobDescription, scoreBefore.overall);
-            scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
-            scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
             const resumeTech = extractTechTerms(resumeText || "");
             const resumeKeywords = Array.from(extractKeywords(resumeText || ""));
             const jdLower = (jobDescription || "").toLowerCase();
@@ -1080,8 +1077,8 @@ export async function POST(request: NextRequest) {
                 jobDescription: jobDescription,
                 scoreBefore: {
                   overall: scoreBefore.overall,
-                  keywordMatch: scoreBefore.keywordMatch,
                   semanticMatch: scoreBefore.semanticMatch,
+                  keywordMatch: scoreBefore.keywordMatch,
                   impactBullets: scoreBefore.impactBullets,
                   formatting: scoreBefore.formatting,
                   foundKeywords: alreadyInResume,
@@ -1093,8 +1090,8 @@ export async function POST(request: NextRequest) {
                 },
                 scoreAfter: {
                   overall: scoreAfter.overall,
-                  keywordMatch: scoreAfter.keywordMatch,
                   semanticMatch: scoreAfter.semanticMatch,
+                  keywordMatch: scoreAfter.keywordMatch,
                   impactBullets: scoreAfter.impactBullets,
                   formatting: scoreAfter.formatting,
                   foundKeywords: scoreAfter.foundKeywords || [],

@@ -684,133 +684,73 @@ export default function OptimizingProgress({
     );
   }
 
-  // ── RENDER REALISTIC PROGRESS CARD (ROLEFUSE TEAL BRAND THEME) ──
+  // ── RENDER REALISTIC PROGRESS CARD (GOLDEN ECLIPSE ORB + SINGLE-STEP STREAM) ──
+  const activeStepLabel =
+    STEPS.find((s) => s.id === currentStepId)?.label ?? "Parsing the job description";
+
   return (
-    <div className="w-full max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 shadow-sm select-none">
-      <div className="flex flex-col items-center justify-center">
-        {/* Circular progress ring connected directly to step progress */}
-        <div className="relative w-28 h-28 sm:w-36 sm:h-36 mb-4 flex-shrink-0">
-          <div className="absolute inset-2 rounded-full bg-teal-500/5 blur-lg pointer-events-none" />
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
-            <defs>
-              <linearGradient id="rolefuseProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#0F766E" />
-                <stop offset="100%" stopColor="#14B8A6" />
-              </linearGradient>
-            </defs>
-            <circle
-              cx="60"
-              cy="60"
-              r="52"
-              fill="none"
-              stroke="#E2E8F0"
-              strokeWidth="7"
+    <div className="w-full max-w-lg mx-auto bg-[#0e0d0b] border border-amber-400/20 rounded-2xl p-7 sm:p-10 shadow-2xl select-none">
+      <div className="flex flex-col items-center justify-center text-center">
+        {/* Animated Golden Orb with Moving Dark Eclipse Core (matching reference image) */}
+        <div className="relative w-24 h-24 sm:w-28 sm:h-28 mb-7 flex items-center justify-center shrink-0">
+          {/* Warm golden outer aura */}
+          <div className="absolute -inset-3 rounded-full bg-amber-400/20 blur-xl animate-pulse pointer-events-none" />
+          {/* Orb shell with bright golden lower rim & dark core */}
+          <div
+            className="relative w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-center shadow-[0_6px_30px_rgba(242,196,100,0.45)]"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 95%, #fef3c7 0%, #f2c464 24%, #5c4012 58%, #0e0d0b 100%)",
+            }}
+          >
+            {/* Rotating dark eclipse core inside */}
+            <div
+              className="absolute inset-0 rounded-full animate-spin pointer-events-none"
+              style={{
+                animationDuration: "3.5s",
+                background:
+                  "radial-gradient(circle at 42% 38%, rgba(14,13,11,0.96) 0%, rgba(14,13,11,0.82) 48%, rgba(242,196,100,0.15) 78%, rgba(254,243,199,0.55) 100%)",
+              }}
             />
-            <circle
-              cx="60"
-              cy="60"
-              r="52"
-              fill="none"
-              stroke="url(#rolefuseProgressGrad)"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={`${2 * Math.PI * 52}`}
-              strokeDashoffset={`${2 * Math.PI * 52 * (1 - progress / 100)}`}
-              className="transition-all duration-500 ease-out"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight tabular-nums">
-              {Math.round(progress)}%
-            </span>
-            <span className="text-[10px] sm:text-[11px] text-teal-700 font-semibold mt-0.5 tabular-nums">
-              {progress >= 100
-                ? "Complete"
-                : `Step ${currentStepId} of ${STEPS.length}`}
-            </span>
+            <div className="relative z-10 flex flex-col items-center justify-center">
+              <span className="text-xl sm:text-2xl font-bold text-white tracking-tight tabular-nums leading-none">
+                {Math.round(progress)}%
+              </span>
+              <span className="text-[9px] sm:text-[10px] text-amber-200/80 font-medium mt-1 tabular-nums uppercase tracking-wider">
+                {progress >= 100 ? "Complete" : `Step ${currentStepId}/${STEPS.length}`}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Header slot */}
-        <div className="min-h-[48px] sm:min-h-[56px] flex flex-col items-center justify-center text-center w-full max-w-md px-2 select-none mb-4">
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight line-clamp-1">
-            {STEPS.find((s) => s.id === currentStepId)?.label ?? "Parsing the job description"}
+        {/* Sleek Golden Horizontal Progress Bar */}
+        <div className="w-full max-w-sm mb-5">
+          <div className="w-full h-1.5 rounded-full bg-[#24221d] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#f2c464] transition-all duration-500 ease-out shadow-[0_0_10px_rgba(242,196,100,0.6)]"
+              style={{ width: `${Math.min(100, Math.max(4, progress))}%` }}
+            />
+          </div>
+        </div>
+
+        {/* One-after-one active step label + subtitle */}
+        <div
+          key={currentStepId}
+          className="min-h-[52px] flex flex-col items-center justify-center w-full max-w-md px-2 animate-in fade-in slide-in-from-bottom-1 duration-300"
+        >
+          <h2 className="text-base sm:text-lg font-medium text-neutral-100 tracking-tight">
+            {activeStepLabel}...
           </h2>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1 font-normal line-clamp-2">
+          <p className="text-neutral-400 text-xs sm:text-sm mt-1.5 font-normal tabular-nums">
             {progress >= 100
               ? "Finalizing your optimized resume and ATS score."
               : `Estimated ~${Math.max(1, Math.round((100 - progress) * 0.35))}s remaining — aligning keywords and formatting.`}
           </p>
         </div>
 
-        {/* Steps checklist */}
-        <div className="w-full space-y-2 flex-shrink-0">
-          {STEPS.map((step) => {
-            const s = steps.find((x) => x.id === step.id);
-            const status = s?.status ?? "pending";
-
-            return (
-              <div
-                key={step.id}
-                className={`
-                  h-[44px] sm:h-[48px] flex items-center justify-between
-                  px-3.5 sm:px-4 rounded-xl border
-                  transition-all duration-300
-                  ${
-                    status === "done"
-                      ? "bg-emerald-50/70 border-emerald-200/80"
-                      : status === "running"
-                      ? "bg-teal-50/90 border-teal-200"
-                      : "bg-slate-50/50 border-slate-100 opacity-65"
-                  }
-                `}
-              >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-                  {status === "done" ? (
-                    <div className="w-5 h-5 rounded-full bg-teal-600 flex items-center justify-center flex-shrink-0 text-white">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                  ) : status === "running" ? (
-                    <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
-                      <div className="w-4 h-4 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
-                    </div>
-                  ) : (
-                    <div className="w-4 h-4 rounded-full border border-slate-300 flex-shrink-0 mx-0.5" />
-                  )}
-
-                  <span
-                    className={`text-xs sm:text-sm truncate ${
-                      status === "done"
-                        ? "text-slate-800 font-medium"
-                        : status === "running"
-                        ? "text-teal-800 font-semibold"
-                        : "text-slate-400 font-medium"
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                </div>
-
-                {status === "done" ? (
-                  <span className="text-[11px] text-teal-700 font-medium shrink-0 ml-2 tabular-nums">
-                    {s?.duration || "Done"}
-                  </span>
-                ) : status === "running" ? (
-                  <span className="text-[11px] text-teal-700 font-semibold shrink-0 ml-2 tabular-nums flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-pulse" />
-                    <span>{s?.duration || "0.1s"}</span>
-                  </span>
-                ) : (
-                  <span className="w-6 shrink-0" />
-                )}
-              </div>
-            );
-          })}
-        </div>
-
         {/* Rotating trivia */}
-        <div className="min-h-[32px] flex items-center justify-center text-center mt-4 w-full max-w-md px-2 select-none">
-          <p className="text-[11px] sm:text-xs text-slate-400 font-normal leading-relaxed line-clamp-2">
+        <div className="min-h-[36px] flex items-center justify-center text-center mt-5 w-full max-w-md px-2 select-none">
+          <p className="text-[11px] sm:text-xs text-neutral-400/90 font-normal leading-relaxed line-clamp-2">
             {funFact}
           </p>
         </div>

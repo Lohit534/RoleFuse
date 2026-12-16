@@ -122,9 +122,6 @@ export default function JobTrackerPage() {
         }
 
         setJobs(loadedJobs);
-        if (loadedJobs.length > 0) {
-          setAuthLoading(false);
-        }
 
         // Fetch user's saved resumes via history API
         let dbData: any[] = [];

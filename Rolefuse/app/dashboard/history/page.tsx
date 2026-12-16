@@ -1832,7 +1832,7 @@ export default function HistoryPage() {
           return;
         }
 
-        if (active) setAuthLoading(false);
+        // Keep HistorySkeleton visible until real history and plan tier resolve below
 
         // Note: we do NOT load from localStorage cache here to avoid stale/duplicate entries.
         // We always fetch fresh from API and then update the cache.
@@ -1944,9 +1944,13 @@ export default function HistoryPage() {
           }
         }
         setLoading(false);
+        setAuthLoading(false);
       } catch (err) {
         logger.error("Unexpected error loading history:", err);
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setAuthLoading(false);
+        }
       }
     }
 

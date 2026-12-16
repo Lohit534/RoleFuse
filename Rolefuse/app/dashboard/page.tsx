@@ -676,14 +676,13 @@ export default function DashboardPage() {
           setBeforeScore(null);
           setAfterScore(null);
         }
-        // Pre-load cached plan to prevent UI flash
+        // Fallback cached plan (real plan & credits load below before clearing authLoading)
         const cachedPlan = localStorage.getItem(
           `fastHire_plan_${data.user.id}`,
         );
         if (cachedPlan) {
           setUserPlan(cachedPlan);
         }
-        setAuthLoading(false);
 
         // Load Job Tracker counts for overview card
         try {
@@ -796,8 +795,9 @@ export default function DashboardPage() {
           }
         } catch (e) {}
 
-        // Fetch plan/credits details safely in separate block
+        // Fetch plan/credits details safely before revealing dashboard UI
         await fetchUserCredits(data.user.id);
+        setAuthLoading(false);
       } catch (err) {
         // silent — auth check failed, redirecting
         router.push("/auth/login");
@@ -1794,17 +1794,17 @@ export default function DashboardPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-around gap-2 sm:gap-4 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3.5 sm:p-5">
+                    <div className="flex items-center justify-around gap-2 sm:gap-4 bg-gradient-to-br from-slate-50 via-white to-teal-50/40 border border-teal-200/60 rounded-xl p-4 sm:p-5 shadow-2xs">
                       <CircleGauge
                         value={beforeScore?.overall || 0}
                         label="Original"
                         size={76}
                       />
-                      <div className="flex flex-col items-center gap-1 shrink-0 select-none">
-                        <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white border border-slate-200 flex items-center justify-center">
-                          <ArrowRight className="h-3.5 w-3.5 text-teal-600" />
+                      <div className="flex flex-col items-center gap-1.5 shrink-0 select-none">
+                        <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-white border border-teal-200 shadow-xs flex items-center justify-center">
+                          <ArrowRight className="h-3.5 w-3.5 text-[#087F6E]" />
                         </div>
-                        <span className="text-[10px] font-bold text-[#0d6e5a] tabular-nums">
+                        <span className="text-[10px] font-extrabold text-[#087F6E] bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full tabular-nums">
                           {delta >= 0 ? `+${delta} pts` : `${delta} pts`}
                         </span>
                       </div>
@@ -1816,28 +1816,55 @@ export default function DashboardPage() {
                     </div>
 
                     {afterScore && (
-                      <div className="space-y-3 pt-1">
+                      <div className="space-y-2.5 pt-1">
                         {[
-                          { label: "Keyword Match", value: afterScore.keywordMatch, barColor: "bg-teal-600", textColor: "text-teal-700" },
-                          { label: "Role & Semantic Fit", value: afterScore.semanticMatch, barColor: "bg-sky-600", textColor: "text-sky-700" },
-                          { label: "Impact Bullets", value: afterScore.impactBullets, barColor: "bg-emerald-600", textColor: "text-emerald-700" },
-                          { label: "ATS Formatting", value: afterScore.formatting, barColor: "bg-indigo-600", textColor: "text-indigo-700" },
-                        ].map((metric) => (
-                          <div key={metric.label} className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-slate-700">{metric.label}</span>
-                              <span className={`font-bold tabular-nums ${metric.textColor}`}>
-                                {Math.round(metric.value ?? 0)}%
-                              </span>
+                          {
+                            label: "Keyword Match",
+                            value: afterScore.keywordMatch,
+                            cardCls: "bg-gradient-to-r from-teal-50/70 to-white border-teal-200/70",
+                            barCls: "bg-gradient-to-r from-teal-500 to-teal-600 shadow-[0_0_8px_rgba(13,148,136,0.35)]",
+                            pillCls: "text-teal-700 bg-teal-50 border-teal-200",
+                          },
+                          {
+                            label: "Role & Semantic Fit",
+                            value: afterScore.semanticMatch,
+                            cardCls: "bg-gradient-to-r from-sky-50/70 to-white border-sky-200/70",
+                            barCls: "bg-gradient-to-r from-sky-500 to-sky-600 shadow-[0_0_8px_rgba(2,132,199,0.35)]",
+                            pillCls: "text-sky-700 bg-sky-50 border-sky-200",
+                          },
+                          {
+                            label: "Impact Bullets",
+                            value: afterScore.impactBullets,
+                            cardCls: "bg-gradient-to-r from-emerald-50/70 to-white border-emerald-200/70",
+                            barCls: "bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-[0_0_8px_rgba(5,150,105,0.35)]",
+                            pillCls: "text-emerald-700 bg-emerald-50 border-emerald-200",
+                          },
+                          {
+                            label: "ATS Formatting",
+                            value: afterScore.formatting,
+                            cardCls: "bg-gradient-to-r from-indigo-50/70 to-white border-indigo-200/70",
+                            barCls: "bg-gradient-to-r from-indigo-500 to-indigo-600 shadow-[0_0_8px_rgba(79,70,229,0.35)]",
+                            pillCls: "text-indigo-700 bg-indigo-50 border-indigo-200",
+                          },
+                        ].map((metric) => {
+                          const pct = Math.min(100, Math.max(0, Math.round(metric.value ?? 0)));
+                          return (
+                            <div key={metric.label} className={`rounded-xl border p-2.5 sm:p-3 space-y-2 ${metric.cardCls}`}>
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold text-slate-800">{metric.label}</span>
+                                <span className={`font-extrabold tabular-nums text-[11px] px-2 py-0.5 rounded-md border ${metric.pillCls}`}>
+                                  {pct}%
+                                </span>
+                              </div>
+                              <div className="h-2.5 w-full rounded-full bg-white/90 border border-slate-200/70 overflow-hidden p-[1px]">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-700 ease-out ${metric.barCls}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
                             </div>
-                            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${metric.barColor}`}
-                                style={{ width: `${Math.min(100, Math.max(0, Math.round(metric.value ?? 0)))}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
 

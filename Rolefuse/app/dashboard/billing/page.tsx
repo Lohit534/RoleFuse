@@ -70,7 +70,6 @@ export default function BillingPage() {
         const user = data.user;
         setUserId(user.id);
         if (user.email) setUserEmail(user.email);
-        setAuthLoading(false);
 
         // 1. Plan Tier & Credits Loading directly from DB
         let currentPlan = "free";
@@ -163,6 +162,7 @@ export default function BillingPage() {
         }
 
         setInvoices(invoiceHistory);
+        setAuthLoading(false);
       } catch (err) {
         toast.error("Billing page load error.");
         router.push("/auth/login");

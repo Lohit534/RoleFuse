@@ -83,6 +83,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     } catch {}
   }, []);
   const [credits, setCredits] = useState<CreditInfo | null>(null);
+  const [creditsLoaded, setCreditsLoaded] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
@@ -169,7 +170,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
         if (data?.user) {
           setUser(data.user);
         }
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        setCreditsLoaded(true);
+      }
     }
     getSessionUser();
 
@@ -225,7 +229,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
             }
           }
         }
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        setCreditsLoaded(true);
+      }
     }
     fetchCredits();
 
@@ -374,7 +381,11 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     ? "Premium Pro"
     : "Free Career Tier";
 
-  const creditsDisplay = isOwner ? "Unlimited" : `${freeRemaining} left`;
+  const creditsDisplay = !creditsLoaded
+    ? "..."
+    : isOwner
+    ? "Unlimited"
+    : `${freeRemaining} left`;
 
   // Filter out features not accessible for Free and Pro users (e.g. LinkedIn Optimizer, Cover Letter Studio, AI Coach)
   // Only Pro Max and Owner can access and view these tools in the dashboard navigation bar.

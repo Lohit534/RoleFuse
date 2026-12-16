@@ -78,11 +78,18 @@ export async function GET(request: NextRequest) {
       const authMatch = authUsersMap.get(u.id) || (u.email ? authUsersMap.get(u.email.toLowerCase().trim()) : null);
       return {
         id: u.id,
+        authId: authMatch?.id || null,
         email: u.email || authMatch?.email || "",
         name: u.name || authMatch?.user_metadata?.full_name || authMatch?.email?.split("@")[0] || null,
         createdAt: u.createdAt || authMatch?.created_at || now.toISOString(),
       };
     });
+
+    // Determine exact First 50 Early Access users (sorted by createdAt ascending, matching /api/credits)
+    const sortedBySignup = [...mergedUsers].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+    const first50IdSet = new Set(sortedBySignup.slice(0, 50).map((u) => u.id));
 
     // Ensure logged-in owner is always present in users list
     const hasOwner = mergedUsers.some((u: any) => isAdminEmail(u.email));
@@ -135,27 +142,40 @@ export async function GET(request: NextRequest) {
     // 5. Merge user profiles with exact database credits and official pricing plans
     const enriched = mergedUsers.map((u: any) => {
       const emailLower = (u.email || "").toLowerCase().trim();
-      const cred = creditMap[u.id] || creditMap[emailLower] || {};
+      const cred = creditMap[u.id] || (u.authId ? creditMap[u.authId] : null) || creditMap[emailLower] || {};
       const rawPaidCredits = cred.paidCredits ?? 0;
       const freeUsed = cred.freeUsed ?? 0;
       const planId = (cred.planId || "").toLowerCase();
       const billingCycle = cred.billingCycle || "monthly";
 
-      const userPayment = paymentMap[u.id] || (u.email ? paymentMap[emailLower] : null);
+      const userPayment =
+        paymentMap[u.id] ||
+        (u.authId ? paymentMap[u.authId] : null) ||
+        (u.email ? paymentMap[emailLower] : null);
       let paymentValidUntil: Date | null = null;
+      let isActivePaidPayment = false;
       if (userPayment) {
         const payDate = new Date(userPayment.createdAt);
         const isYearly = userPayment.billingCycle === "yearly" && userPayment.amount > 300;
         const days = isYearly ? 365 : 30;
         paymentValidUntil = new Date(payDate.getTime() + days * 24 * 60 * 60 * 1000);
+        if (paymentValidUntil > now) {
+          isActivePaidPayment = true;
+        }
       }
 
+      const isAdminPromax = billingCycle === "admin_promax";
+      const isAdminPremium = billingCycle === "admin_premium";
+      const isAdminFree = billingCycle === "admin_free" || billingCycle === "free";
+
       let isExpired = false;
-      if (cred.expiresAt) {
-        const exp = new Date(cred.expiresAt);
-        if (now >= exp) isExpired = true;
-      } else if (paymentValidUntil) {
-        if (now >= paymentValidUntil) isExpired = true;
+      if (!isAdminPromax && !isAdminPremium) {
+        if (cred.expiresAt) {
+          const exp = new Date(cred.expiresAt);
+          if (now >= exp) isExpired = true;
+        } else if (paymentValidUntil && now >= paymentValidUntil) {
+          isExpired = true;
+        }
       }
 
       const isRollover = typeof billingCycle === "string" && billingCycle.startsWith("rollover:");
@@ -169,29 +189,62 @@ export async function GET(request: NextRequest) {
         adminClient.from("Credit").update({ paidCredits: 0, expiresAt: null, billingCycle: rolloverStr }).eq("userId", u.id).catch(() => { });
       }
 
+      const isFirst50 =
+        !isAdminEmail(u.email) &&
+        !isAdminFree &&
+        !isActivePaidPayment &&
+        !isAdminPromax &&
+        !isExpired &&
+        first50IdSet.has(u.id);
+
       let plan: "owner" | "promax" | "premium" | "free" = "free";
       let displayPaidCredits = 0;
+      let planSource = "Free";
 
       if (isAdminEmail(u.email)) {
         plan = "owner";
         displayPaidCredits = 999999;
-      } else if (isExpired || billingCycle === "admin_free" || billingCycle === "free") {
+        planSource = "Owner";
+      } else if (isExpired || isAdminFree) {
         plan = "free";
         displayPaidCredits = 0;
-      } else if (billingCycle === "admin_promax" || (!isExpired && (rawPaidCredits >= 90 || planId === "promax" || userPayment?.planId === "promax"))) {
+        planSource = "Free";
+      } else if (
+        isAdminPromax ||
+        (isActivePaidPayment && userPayment?.planId === "promax") ||
+        (rawPaidCredits >= 90 && rawPaidCredits < 900000) ||
+        planId === "promax"
+      ) {
         plan = "promax";
         displayPaidCredits = rawPaidCredits >= 90 ? rawPaidCredits : 90;
-      } else if (billingCycle === "admin_premium" || (!isExpired && (rawPaidCredits > 0 || planId === "premium" || billingCycle === "yearly" || userPayment?.planId === "premium"))) {
+        planSource = isAdminPromax ? "Admin" : isActivePaidPayment ? "Paid" : "Active";
+      } else if (
+        isAdminPremium ||
+        (isActivePaidPayment && userPayment?.planId === "premium") ||
+        rawPaidCredits > 0 ||
+        planId === "premium" ||
+        isFirst50
+      ) {
         plan = "premium";
         displayPaidCredits = rawPaidCredits > 0 ? rawPaidCredits : 20;
+        planSource = isAdminPremium
+          ? "Admin"
+          : isActivePaidPayment
+          ? "Paid"
+          : isFirst50
+          ? "Early Access"
+          : "Active";
       } else {
         plan = "free";
         displayPaidCredits = 0;
+        planSource = "Free";
       }
 
       return {
         ...u,
         plan,
+        isEarlyAccess: isFirst50,
+        planSource,
         paidCredits: displayPaidCredits,
         rolloverCredits: isExpired ? rolloverCredits : 0,
         freeUsed,
