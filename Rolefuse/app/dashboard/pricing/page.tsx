@@ -602,8 +602,16 @@ export default function PricingPage() {
           {offerMounted && (offerStatus === "active" || offerStatus === "upcoming") && (() => {
             const parts = formatCountdownParts(offerMsLeft);
             return (
-              <div className="max-w-4xl mx-auto w-full text-left pt-2">
-                <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-[#060913] via-[#0b1f3a] to-[#134e6f] border border-sky-400/25 p-5 sm:p-7 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="relative max-w-4xl mx-auto w-full text-left pt-2">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-3xl blur-3xl opacity-80"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse at 50% 45%, rgba(56, 189, 248, 0.42) 0%, rgba(59, 130, 246, 0.24) 45%, transparent 75%)",
+                  }}
+                />
+                <div className="relative z-10 rounded-2xl overflow-hidden bg-gradient-to-r from-[#060913] via-[#0b1f3a] to-[#134e6f] border border-sky-400/25 p-5 sm:p-7 text-white shadow-[0_12px_45px_-8px_rgba(56,189,248,0.45)] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                   <WinterEffectsLayer variant="dark" />
                   {/* Left Copy */}
                   <div className="relative z-10 space-y-2">

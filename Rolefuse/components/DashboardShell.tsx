@@ -208,10 +208,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         sessionStorage.clear();
         useResumeStore.getState().setResumeText("");
         useResumeStore.getState().setJobDescription("");
+        document.cookie.split(";").forEach((cookie) => {
+          const eqPos = cookie.indexOf("=");
+          const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+          if (name.startsWith("sb-")) {
+            document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;`;
+          }
+        });
       } catch { }
+      window.location.href = "/";
     }
-    router.push("/");
-    router.refresh();
   };
 
   const handleUpgradeClick = () => {

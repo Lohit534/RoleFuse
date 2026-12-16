@@ -7,7 +7,7 @@ import {
   Printer, 
   X, 
   ShieldCheck, 
-  Receipt
+  ReceiptIndianRupee
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -61,7 +61,7 @@ export default function GstInvoiceModal({
         {/* Modal Top Bar (Hidden on Print) */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#DCE7E9] bg-[#F5FAFA] print:hidden">
           <div className="flex items-center gap-2">
-            <Receipt className="h-4.5 w-4.5 text-[#087F6E]" />
+            <ReceiptIndianRupee className="h-4.5 w-4.5 text-[#087F6E]" />
             <span className="font-extrabold text-[#111827] text-xs sm:text-sm">Official GST Tax Invoice</span>
           </div>
           <div className="flex items-center gap-2">
@@ -104,7 +104,7 @@ export default function GstInvoiceModal({
 
             <div className="sm:text-right space-y-1 w-full sm:w-auto">
               <span className="inline-block px-2.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-emerald-50 print:bg-emerald-100 text-emerald-700 print:text-emerald-800 border border-emerald-200 print:border-emerald-300">
-                Tax Invoice &bull; PAID ✓
+                Tax Invoice - PAID
               </span>
               <p className="text-xs font-bold text-slate-900 print:text-black mt-1">Invoice #: {invoice.invoiceNumber}</p>
               <p className="text-[10px] sm:text-[11px] text-slate-600 print:text-slate-600">Date: {invoice.date}</p>
@@ -142,23 +142,23 @@ export default function GstInvoiceModal({
                 <span className="text-[9px] sm:text-[10px] text-slate-500 print:text-slate-500 hidden sm:block">AI Resume Optimization &amp; ATS Scoring</span>
               </div>
               <div className="col-span-2 text-center font-mono text-[10px] sm:text-[11px]">998313</div>
-              <div className="col-span-2 text-right">₹{invoice.basePrice.toFixed(2)}</div>
-              <div className="col-span-2 text-right font-bold text-slate-900 print:text-black">₹{invoice.basePrice.toFixed(2)}</div>
+              <div className="col-span-2 text-right">INR ₹{invoice.basePrice.toFixed(2)}</div>
+              <div className="col-span-2 text-right font-bold text-slate-900 print:text-black">INR ₹{invoice.basePrice.toFixed(2)}</div>
             </div>
 
             {/* Tax Breakdown */}
             <div className="bg-slate-50 print:bg-slate-50/50 p-2.5 sm:p-3 space-y-1.5 text-[10px] sm:text-[11px]">
               <div className="flex justify-between text-slate-600 print:text-slate-600">
                 <span>Subtotal (Base)</span>
-                <span>₹{invoice.basePrice.toFixed(2)}</span>
+                <span>INR ₹{invoice.basePrice.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-600 print:text-slate-600">
                 <span>CGST (2.50%)</span>
-                <span>+₹{cgst}</span>
+                <span>+INR ₹{cgst}</span>
               </div>
               <div className="flex justify-between text-slate-600 print:text-slate-600">
                 <span>SGST (2.50%)</span>
-                <span>+₹{sgst}</span>
+                <span>+INR ₹{sgst}</span>
               </div>
               <div className="flex justify-between text-slate-600 print:text-slate-600">
                 <span>Payment Gateway Fee (2%)</span>
@@ -166,7 +166,7 @@ export default function GstInvoiceModal({
               </div>
               <div className="flex justify-between items-center pt-2 border-t border-slate-200 print:border-slate-300 text-xs sm:text-sm font-black text-slate-900 print:text-black">
                 <span>Total Amount Paid (INR)</span>
-                <span className="text-sm sm:text-base text-[#0d6e5a] print:text-black font-mono">₹{invoice.totalAmount.toFixed(2)}</span>
+                <span className="text-sm sm:text-base text-[#0d6e5a] print:text-black font-mono">INR ₹{invoice.totalAmount.toFixed(2)}</span>
               </div>
             </div>
           </div>

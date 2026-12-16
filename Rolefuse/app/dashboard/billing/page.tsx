@@ -18,13 +18,13 @@ import {
   Lock, 
   ChevronRight, 
   TrendingUp, 
-  Zap,
   ShieldCheck,
   Download,
   HelpCircle,
   Clock,
-  Receipt
+  ReceiptIndianRupee
 } from "lucide-react";
+import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import { CreditInfo } from "@/types";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
@@ -146,7 +146,7 @@ export default function BillingPage() {
               id: paymentRecord?.razorpayPaymentId || `INV-${isProMax ? "PROMAX" : "PRO"}-YEARLY`,
               date: payDate,
               description: `RoleFuse ${isProMax ? "Pro Max" : "Premium Pro"} Annual Subscription (1 Year Access)`,
-              amount: isProMax ? "₹2,507.00" : "₹1,247.00",
+              amount: isProMax ? "INR ₹2,507.00" : "INR ₹1,247.00",
               status: "paid"
             });
           } else {
@@ -155,7 +155,7 @@ export default function BillingPage() {
               id: paymentRecord?.razorpayPaymentId || `INV-${isProMax ? "PROMAX" : "PRO"}-MONTHLY`,
               date: payDate,
               description: `RoleFuse ${isProMax ? "Pro Max" : "Premium Pro"} Monthly Subscription`,
-              amount: isProMax ? "₹209.00" : "₹104.00",
+              amount: isProMax ? "INR ₹209.00" : "INR ₹104.00",
               status: "paid"
             });
           }
@@ -241,10 +241,10 @@ export default function BillingPage() {
     : "Free Career Tier";
 
   const planPriceDisplay = activePlan === "free" 
-    ? "₹0 / month" 
+    ? "INR ₹0 / month" 
     : activePlan === "premium" 
-    ? (billingCycle === "yearly" ? "₹99 / mo (₹1,188/yr)" : "₹99 / month") 
-    : (billingCycle === "yearly" ? "₹199 / mo (₹2,388/yr)" : "₹199 / month");
+    ? (billingCycle === "yearly" ? "INR ₹99 / mo (INR ₹1,188/yr)" : "INR ₹99 / month") 
+    : (billingCycle === "yearly" ? "INR ₹199 / mo (INR ₹2,388/yr)" : "INR ₹199 / month");
 
   const pdfDownloadLimit = activePlan === "free" ? "1 PDF (Sample)" : "Unlimited PDFs / month";
 
@@ -302,13 +302,13 @@ export default function BillingPage() {
           <div className="bg-white border border-[#DCE7E9] rounded-2xl p-4.5 space-y-2 relative overflow-hidden shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-[#526176] uppercase tracking-wider">Optimizations Left</span>
-              <Zap className="h-3.5 w-3.5 text-[#087F6E]" />
+              <GeminiIcon className="h-3.5 w-3.5 text-[#087F6E]" />
             </div>
             <p className="text-base font-extrabold text-[#111827]">
               {remaining} {typeof remaining === "number" ? "resumes" : ""}
             </p>
             <p className="text-[11px] text-[#526176] font-medium">
-              Used {used} of {isUnlimited ? "∞" : totalLimit} this month
+              {isUnlimited ? "Unlimited optimizations this month" : `Used ${used} of ${totalLimit} this month`}
             </p>
           </div>
 
@@ -368,7 +368,7 @@ export default function BillingPage() {
                     </p>
                   </div>
                   <div className="sm:text-right">
-                    <span className="text-xl font-black text-[#111827]">{planPriceDisplay.split(" ")[0]}</span>
+                    <span className="text-xl font-black text-[#111827]">{planPriceDisplay.split(" /")[0]}</span>
                     <span className="text-xs text-[#526176] font-medium block">/{billingCycle === "yearly" ? "year" : "month"}</span>
                   </div>
                 </div>
@@ -377,11 +377,11 @@ export default function BillingPage() {
                 <div className="space-y-3 bg-[#F5FAFA] border border-[#DCE7E9] p-4 sm:p-5 rounded-xl">
                   <div className="flex justify-between items-center text-xs font-bold">
                     <span className="text-[#111827] flex items-center gap-1.5">
-                      <Zap className="h-3.5 w-3.5 text-[#087F6E]" />
+                      <GeminiIcon className="h-3.5 w-3.5 text-[#087F6E]" />
                       Monthly Optimization Quota
                     </span>
                     <span className="text-[#111827] font-mono text-[11px] sm:text-xs">
-                      {used} / {isUnlimited ? "∞ (Unlimited)" : `${totalLimit} Resumes`}
+                      {isUnlimited ? "Unlimited" : `${used} / ${totalLimit} Resumes`}
                     </span>
                   </div>
 
@@ -459,7 +459,7 @@ export default function BillingPage() {
                   <h3 className="text-base sm:text-lg font-black text-[#111827]">Invoice &amp; Receipts</h3>
                   <p className="text-xs text-[#526176]">Download official GST-compliant tax invoices.</p>
                 </div>
-                <Receipt className="h-5 w-5 text-[#087F6E] shrink-0" />
+                <ReceiptIndianRupee className="h-5 w-5 text-[#087F6E] shrink-0" />
               </div>
 
               <div className="p-3.5 sm:p-6 space-y-2.5 sm:space-y-3 min-h-[220px] sm:min-h-[260px] flex flex-col justify-start">

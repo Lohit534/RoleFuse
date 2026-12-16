@@ -14,6 +14,7 @@ import { generateUUID } from "@/lib/utils";
 import { isOwnerEmail, FREE_CREDITS_PER_MONTH, PRO_CREDITS_PER_MONTH, PRO_MAX_CREDITS_PER_MONTH } from "@/types";
 import { buildTrainingSample } from "@/lib/anonymizer";
 import { gatherAllMissingQuestions } from "@/lib/pre-check";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 
 export const runtime = "nodejs";
 export const maxDuration = 120; // 120s timeout for AI optimization (Vercel Pro supports up to 300s)
@@ -163,6 +164,14 @@ export async function POST(request: NextRequest) {
 
       if (!jobDescription || jobDescription.length < MIN_JD_CHARS) {
         throw new Error(`Job description is too short. Please provide at least ${MIN_JD_CHARS} characters.`);
+      }
+
+      const inputCheck = validateResumeAndJdInputs(resumeText, jobDescription, {
+        requireResume: true,
+        requireJd: true,
+      });
+      if (!inputCheck.valid) {
+        throw new Error(inputCheck.error || "Invalid Resume or Job Description input.");
       }
 
       let isOwner =

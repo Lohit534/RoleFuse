@@ -14,6 +14,7 @@ import ResumeInput from "@/components/ResumeInput";
 import JobDescriptionInput from "@/components/JobDescriptionInput";
 import { SAMPLE_RESUME_TEXT, SAMPLE_JD_TEXT } from "@/lib/sample-data";
 import { ATSScore, MIN_RESUME_CHARS, MIN_JD_CHARS } from "@/types";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 
 export default function ScoreClimbShowcase() {
   const [resumeText, setResumeText] = useState("");
@@ -33,6 +34,16 @@ export default function ScoreClimbShowcase() {
     }
     if (!jdText.trim() || jdText.trim().length < MIN_JD_CHARS) {
       setJdError(`Please paste a job description or fetch from URL (minimum ${MIN_JD_CHARS} characters).`);
+      return;
+    }
+
+    const inputCheck = validateResumeAndJdInputs(resText, jdText, {
+      requireResume: true,
+      requireJd: true,
+    });
+    if (!inputCheck.valid) {
+      if (inputCheck.resumeError) setResumeError(inputCheck.resumeError);
+      if (inputCheck.jdError) setJdError(inputCheck.jdError);
       return;
     }
 

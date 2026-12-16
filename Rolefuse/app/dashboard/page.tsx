@@ -66,6 +66,7 @@ import {
 import { showSiteMessage } from "@/store/useSiteMessageStore";
 import Link from "next/link";
 import CircleGauge from "@/components/CircleGauge";
+import ScoreOrb from "@/components/ScoreOrb";
 import ScrollFadeIn from "@/components/ScrollFadeIn";
 import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
 import PlaceholderFiller, {
@@ -74,6 +75,7 @@ import PlaceholderFiller, {
 import OptimizingProgress from "@/components/OptimizingProgress";
 import FeedbackToast from "@/components/FeedbackToast";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 
 // Session storage & local storage persistence helpers for active optimization results
 const ACTIVE_KEYS = {
@@ -1050,6 +1052,16 @@ export default function DashboardPage() {
       return;
     }
 
+    const inputCheck = validateResumeAndJdInputs(resumeText, jobDescription, {
+      requireResume: true,
+      requireJd: true,
+    });
+    if (!inputCheck.valid) {
+      if (inputCheck.resumeError) setResumeError(inputCheck.resumeError);
+      if (inputCheck.jdError) setJdError(inputCheck.jdError);
+      return;
+    }
+
     setCheckingScore(true);
     try {
       const res = await fetch("/api/score", {
@@ -1091,6 +1103,16 @@ export default function DashboardPage() {
     }
     if (jobDescription.trim().length < 50) {
       setJdError("Job description is too short (minimum 50 characters required).");
+      return;
+    }
+
+    const inputCheck = validateResumeAndJdInputs(resumeText, jobDescription, {
+      requireResume: true,
+      requireJd: true,
+    });
+    if (!inputCheck.valid) {
+      if (inputCheck.resumeError) setResumeError(inputCheck.resumeError);
+      if (inputCheck.jdError) setJdError(inputCheck.jdError);
       return;
     }
 
@@ -2662,17 +2684,7 @@ export default function DashboardPage() {
               <div className="rounded-xl border border-teal-200 bg-white p-5 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`h-12 w-12 rounded-xl flex items-center justify-center font-extrabold text-lg border ${
-                        quickAtsScore.overall >= 75
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : quickAtsScore.overall >= 50
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-rose-50 text-rose-700 border-rose-200"
-                      }`}
-                    >
-                      {quickAtsScore.overall}%
-                    </div>
+                    <ScoreOrb score={quickAtsScore.overall} showPercent size="md" />
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">
                         Instant ATS Score Breakdown (Zero-LLM Scan)
@@ -2780,21 +2792,7 @@ export default function DashboardPage() {
 
                     {/* Dial & Title */}
                     <div className="flex items-center gap-3 pt-0.5">
-                      {/* Circular score dial with dynamic colors based on ATS score */}
-                      {(() => {
-                        const style = getScoreRingStyle(latestScanInfo.score);
-                        return (
-                          <div
-                            className={`relative h-11 w-11 rounded-full p-[2px] bg-gradient-to-tr ${style.gradient} flex items-center justify-center shadow-xs shrink-0`}
-                          >
-                            <div className="w-full h-full bg-white rounded-full flex items-center justify-center">
-                              <span className={`text-xs sm:text-sm font-black ${style.textColor}`}>
-                                {latestScanInfo.score}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                      <ScoreOrb score={latestScanInfo.score} size="sm" />
                       <div className="min-w-0">
                         <p className="text-[11px] text-slate-500 font-medium truncate">
                           {latestScanInfo.jobTitle}

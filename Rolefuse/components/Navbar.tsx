@@ -40,6 +40,7 @@ import {
 import { LinkedInIcon } from "@/components/icons/LinkedInIcon";
 import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import Logo from "@/components/Logo";
+import { useOffer } from "@/components/useOffer";
 import { CreditInfo } from "@/types";
 import { toast } from "react-hot-toast";
 import SupportChatbot from "@/components/SupportChatbot";
@@ -84,6 +85,8 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
   }, []);
   const [credits, setCredits] = useState<CreditInfo | null>(null);
   const [creditsLoaded, setCreditsLoaded] = useState(false);
+  const { mounted: offerMounted, status: offerStatus } = useOffer();
+  const isDec25OfferLive = offerMounted && offerStatus === "active";
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
@@ -894,13 +897,18 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                   {/* 3. Pricing */}
                   <Link
                     href={user ? "/dashboard/pricing" : "/pricing"}
-                    className={`px-3 py-2 text-[14px] font-medium rounded-lg transition-colors ${
+                    className={`relative px-3 py-2 text-[14px] font-medium rounded-lg transition-colors inline-flex items-center gap-1.5 ${
                       pathname === "/dashboard/pricing" || pathname === "/pricing"
                         ? "text-[#087F6E] bg-teal-50 font-semibold"
                         : "text-[#526176] hover:text-[#111827] hover:bg-slate-50"
                     }`}
                   >
-                    Pricing
+                    <span>Pricing</span>
+                    {isDec25OfferLive && (
+                      <span className="inline-flex items-center px-1.5 py-[1px] rounded-[4px] bg-[#FF1E6E] text-white text-[9px] font-black uppercase tracking-tight -skew-x-6 shadow-2xs leading-tight">
+                        99% OFF
+                      </span>
+                    )}
                   </Link>
 
                   {/* 4. Resources (Hover Middle Box + Direct Link to /resources - Displays all 9 resources from image) */}
@@ -1558,6 +1566,11 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
           >
             <IndianRupee className="h-4 w-4 text-[#087F6E]" />
             <span>Pricing</span>
+            {isDec25OfferLive && (
+              <span className="inline-flex items-center px-1.5 py-[1px] rounded-[4px] bg-[#FF1E6E] text-white text-[9px] font-black uppercase tracking-tight -skew-x-6 leading-tight">
+                99% OFF
+              </span>
+            )}
           </Link>
           <Link
             href="/resources"

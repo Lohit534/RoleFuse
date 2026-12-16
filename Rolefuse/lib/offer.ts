@@ -11,7 +11,7 @@ export const OFFER: OfferConfig = {
   title: "Christmas & New Year Offer",
   discountPercent: 0,
   start: "2026-12-25T00:00:00+05:30",
-  end: "2027-01-01T23:59:59+05:30",
+  end: "2027-01-01T12:00:00+05:30",
 };
 
 export type OfferStatus = "upcoming" | "active" | "ended";

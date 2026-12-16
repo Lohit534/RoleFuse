@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildLinkedInOptimizerPrompt } from "@/lib/ai/prompts";
 import { callAIText } from "@/lib/ai/router";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 import { logger } from "@/lib/logger";
 
 function extractJSON(text: string) {
@@ -58,6 +59,18 @@ export async function POST(request: NextRequest) {
     if (!jobDescription || typeof jobDescription !== "string" || jobDescription.trim().length < 50) {
       return NextResponse.json(
         { error: "Target job description is required and must contain at least 50 characters." },
+        { status: 400 }
+      );
+    }
+
+    const inputCheck = validateResumeAndJdInputs(
+      typeof resumeText === "string" ? resumeText : "",
+      jobDescription,
+      { requireResume: false, requireJd: true }
+    );
+    if (!inputCheck.valid) {
+      return NextResponse.json(
+        { error: inputCheck.error, resumeError: inputCheck.resumeError, jdError: inputCheck.jdError },
         { status: 400 }
       );
     }

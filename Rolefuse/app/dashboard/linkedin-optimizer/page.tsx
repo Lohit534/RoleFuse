@@ -9,6 +9,7 @@ import ResumeInput from "@/components/ResumeInput";
 import JobDescriptionInput from "@/components/JobDescriptionInput";
 import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
 import { TimedOptimizationProgress } from "@/components/OptimizingProgress";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 
 const LINKEDIN_PROGRESS_STEPS = [
   { id: 1, label: "Reading your LinkedIn profile & resume" },
@@ -691,6 +692,21 @@ export default function LinkedInOptimizerPage() {
     if (jobDescription.trim().length < MIN_JD_CHARS) {
       toast.error(`Please paste a complete job description (minimum ${MIN_JD_CHARS} characters required).`);
       setCurrentStep(2);
+      return;
+    }
+
+    const activeResumeInput =
+      inputMethod === "paste"
+        ? resumeText
+        : savedResumes[0]?.content || savedResumes[0]?.optimizedText || savedResumes[0]?.originalText || "";
+    const inputCheck = validateResumeAndJdInputs(activeResumeInput, jobDescription, {
+      requireResume: false,
+      requireJd: true,
+    });
+    if (!inputCheck.valid) {
+      toast.error(inputCheck.error || "Please check your background and Job Description inputs.");
+      if (inputCheck.resumeError) setCurrentStep(1);
+      else if (inputCheck.jdError) setCurrentStep(2);
       return;
     }
 

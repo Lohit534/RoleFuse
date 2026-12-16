@@ -1,11 +1,17 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useSiteMessageStore } from "@/store/useSiteMessageStore";
 
 export default function SiteMessageBanner({ className = "" }: { className?: string }) {
+  const pathname = usePathname();
   const { message, clearMessage } = useSiteMessageStore();
+
+  useEffect(() => {
+    clearMessage();
+  }, [pathname, clearMessage]);
 
   if (!message) return null;
 

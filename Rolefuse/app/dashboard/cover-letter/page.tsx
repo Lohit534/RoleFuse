@@ -52,6 +52,7 @@ const COVER_LETTER_FUN_FACTS = [
 ];
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 import { isOwnerEmail } from "@/types";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 
 interface SavedResume {
   id: string;
@@ -259,6 +260,17 @@ function CoverLetterContent() {
     }
     if (jobDescription.trim().length < 50) {
       setJdError("Please paste the target job description (minimum 50 characters required).");
+      return;
+    }
+
+    const inputCheck = validateResumeAndJdInputs(resumeText, jobDescription, {
+      requireResume: true,
+      requireJd: true,
+    });
+    if (!inputCheck.valid) {
+      if (inputCheck.resumeError) setResumeError(inputCheck.resumeError);
+      if (inputCheck.jdError) setJdError(inputCheck.jdError);
+      toast.error(inputCheck.error || "Please check your Resume and Job Description inputs.");
       return;
     }
 

@@ -6,6 +6,7 @@ import ResumeInput from "@/components/ResumeInput";
 import JobDescriptionInput from "@/components/JobDescriptionInput";
 import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
 import { ATSScore, MIN_RESUME_CHARS, MIN_JD_CHARS } from "@/types";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 import { AlertTriangle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 
 export default function DashboardAtsCheckerPage() {
@@ -28,6 +29,16 @@ export default function DashboardAtsCheckerPage() {
 
     if (!jobDescription.trim() || jobDescription.trim().length < MIN_JD_CHARS) {
       setJdError(`Please paste a target job description or fetch from URL (minimum ${MIN_JD_CHARS} characters).`);
+      return;
+    }
+
+    const inputCheck = validateResumeAndJdInputs(resumeText, jobDescription, {
+      requireResume: true,
+      requireJd: true,
+    });
+    if (!inputCheck.valid) {
+      if (inputCheck.resumeError) setResumeError(inputCheck.resumeError);
+      if (inputCheck.jdError) setJdError(inputCheck.jdError);
       return;
     }
 

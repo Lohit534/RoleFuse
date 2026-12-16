@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { scoreResume } from "@/lib/ats/scorer";
 import { MIN_RESUME_CHARS, MIN_JD_CHARS } from "@/types";
+import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
@@ -27,6 +28,21 @@ export async function POST(request: NextRequest) {
     const effectiveJD = typeof jobDescription === "string" && jobDescription.trim().length >= MIN_JD_CHARS
       ? jobDescription
       : "";
+
+    const inputCheck = validateResumeAndJdInputs(resumeText, effectiveJD, {
+      requireResume: true,
+      requireJd: false,
+    });
+    if (!inputCheck.valid) {
+      return NextResponse.json(
+        {
+          error: inputCheck.error,
+          resumeError: inputCheck.resumeError,
+          jdError: inputCheck.jdError,
+        },
+        { status: 400 }
+      );
+    }
 
     logger.info(`Scoring resume for user ${user?.email || "guest"}...`);
 
