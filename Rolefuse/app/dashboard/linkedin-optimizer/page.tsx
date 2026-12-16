@@ -695,6 +695,7 @@ export default function LinkedInOptimizerPage() {
     }
 
     setGenerating(true);
+    const startedAt = Date.now();
     try {
       const activeResume =
         resumeText ||
@@ -718,6 +719,11 @@ export default function LinkedInOptimizerPage() {
       const resData = await res.json();
       if (!res.ok) {
         throw new Error(resData.error || "Failed to generate LinkedIn optimization pack");
+      }
+
+      const remainingWait = Math.max(0, 27500 - (Date.now() - startedAt));
+      if (remainingWait > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remainingWait));
       }
 
       setPack(resData.data);

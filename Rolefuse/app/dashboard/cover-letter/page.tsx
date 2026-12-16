@@ -263,6 +263,7 @@ function CoverLetterContent() {
     }
 
     setGenerating(true);
+    const startedAt = Date.now();
     try {
       const res = await fetch("/api/cover-letter", {
         method: "POST",
@@ -287,6 +288,11 @@ function CoverLetterContent() {
           });
         }
         throw new Error(data.error || "Failed to generate cover letter");
+      }
+
+      const remainingWait = Math.max(0, 27500 - (Date.now() - startedAt));
+      if (remainingWait > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remainingWait));
       }
 
       setCoverLetter(data.coverLetter);
@@ -496,6 +502,15 @@ function CoverLetterContent() {
               </Button>
             </div>
           </Card>
+        ) : generating ? (
+          <div className="py-6 sm:py-10 animate-in fade-in duration-300">
+            <TimedOptimizationProgress
+              steps={COVER_LETTER_PROGRESS_STEPS}
+              facts={COVER_LETTER_FUN_FACTS}
+              activeSubtitle={`connecting your achievements with ${company || "the company"}.`}
+              completionSubtitle="Finalizing your tailored cover letter."
+            />
+          </div>
         ) : (
         <div className="space-y-6">
           {/* Top Full-Width Form: Side-by-Side Inputs & Configuration */}
@@ -823,16 +838,7 @@ function CoverLetterContent() {
 
             {/* Letter Content Workspace */}
             <div className="p-6 sm:p-8 flex-1 flex flex-col justify-start bg-white">
-              {generating ? (
-                <div className="flex-1 flex items-center justify-center py-6 animate-in fade-in duration-300">
-                  <TimedOptimizationProgress
-                    steps={COVER_LETTER_PROGRESS_STEPS}
-                    facts={COVER_LETTER_FUN_FACTS}
-                    activeSubtitle={`connecting your achievements with ${company || "the company"}.`}
-                    completionSubtitle="Finalizing your tailored cover letter."
-                  />
-                </div>
-              ) : coverLetter ? (
+              {coverLetter ? (
                 <div className="space-y-4 font-sans text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
                   <Textarea
                     value={coverLetter}
