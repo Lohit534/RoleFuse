@@ -722,18 +722,18 @@ export function OptimizationProgressCard({
   funFact,
 }: OptimizationProgressCardProps) {
   return (
-    <div className="w-full max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-9 shadow-sm select-none">
+    <div className="w-full max-w-lg mx-auto bg-[#0e0d0b] border border-amber-400/20 rounded-2xl p-7 sm:p-10 shadow-2xl select-none">
       <div className="flex flex-col items-center justify-center text-center">
         {/* Animated Golden Orb with Moving Dark Eclipse Core */}
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 mb-7 flex items-center justify-center shrink-0">
           {/* Warm golden outer aura */}
-          <div className="absolute -inset-2.5 rounded-full bg-amber-400/20 blur-xl animate-pulse pointer-events-none" />
+          <div className="absolute -inset-3 rounded-full bg-amber-400/20 blur-xl animate-pulse pointer-events-none" />
           {/* Orb shell with bright golden lower rim & dark core */}
           <div
-            className="relative w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-center shadow-[0_6px_24px_rgba(217,155,38,0.32)]"
+            className="relative w-full h-full rounded-full overflow-hidden flex flex-col items-center justify-center shadow-[0_6px_30px_rgba(242,196,100,0.45)]"
             style={{
               background:
-                "radial-gradient(circle at 50% 95%, #fef3c7 0%, #f2c464 24%, #5c4012 58%, #181410 100%)",
+                "radial-gradient(circle at 50% 95%, #fef3c7 0%, #f2c464 24%, #5c4012 58%, #0e0d0b 100%)",
             }}
           >
             {/* Rotating dark eclipse core inside */}
@@ -749,7 +749,7 @@ export function OptimizationProgressCard({
               <span className="text-xl sm:text-2xl font-bold text-white tracking-tight tabular-nums leading-none">
                 {Math.round(progress)}%
               </span>
-              <span className="text-[9px] sm:text-[10px] text-amber-200/90 font-medium mt-1 tabular-nums uppercase tracking-wider">
+              <span className="text-[9px] sm:text-[10px] text-amber-200/80 font-medium mt-1 tabular-nums uppercase tracking-wider">
                 {progress >= 100 ? "Complete" : `Step ${currentStep}/${totalSteps}`}
               </span>
             </div>
@@ -758,9 +758,9 @@ export function OptimizationProgressCard({
 
         {/* Sleek Golden Horizontal Progress Bar */}
         <div className="w-full max-w-sm mb-5">
-          <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-[#24221d] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-500 ease-out shadow-[0_0_8px_rgba(245,158,11,0.45)]"
+              className="h-full rounded-full bg-[#f2c464] transition-all duration-500 ease-out shadow-[0_0_10px_rgba(242,196,100,0.6)]"
               style={{ width: `${Math.min(100, Math.max(4, progress))}%` }}
             />
           </div>
@@ -771,11 +771,11 @@ export function OptimizationProgressCard({
           key={currentStep}
           className="min-h-[52px] flex flex-col items-center justify-center w-full max-w-md px-2 animate-in fade-in slide-in-from-bottom-1 duration-300"
         >
-          <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+          <h2 className="text-base sm:text-lg font-medium text-neutral-100 tracking-tight">
             {stepLabel}...
           </h2>
           {subtitle && (
-            <p className="text-slate-600 text-xs sm:text-sm mt-1.5 font-normal tabular-nums">
+            <p className="text-neutral-400 text-xs sm:text-sm mt-1.5 font-normal tabular-nums">
               {subtitle}
             </p>
           )}
@@ -784,7 +784,7 @@ export function OptimizationProgressCard({
         {/* Rotating trivia */}
         {funFact && (
           <div className="min-h-[36px] flex items-center justify-center text-center mt-5 w-full max-w-md px-2 select-none">
-            <p className="text-[11px] sm:text-xs text-slate-500 font-normal leading-relaxed line-clamp-2">
+            <p className="text-[11px] sm:text-xs text-neutral-400/90 font-normal leading-relaxed line-clamp-2">
               {funFact}
             </p>
           </div>
