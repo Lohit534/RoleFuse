@@ -689,6 +689,39 @@ export default function OptimizingProgress({
     STEPS.find((s) => s.id === currentStepId)?.label ?? "Parsing the job description";
 
   return (
+    <OptimizationProgressCard
+      progress={progress}
+      currentStep={currentStepId}
+      totalSteps={STEPS.length}
+      stepLabel={activeStepLabel}
+      subtitle={
+        progress >= 100
+          ? "Finalizing your optimized resume and ATS score."
+          : `Estimated ~${Math.max(1, Math.round((100 - progress) * 0.35))}s remaining — aligning keywords and formatting.`
+      }
+      funFact={funFact}
+    />
+  );
+}
+
+export interface OptimizationProgressCardProps {
+  progress: number;
+  currentStep: number;
+  totalSteps: number;
+  stepLabel: string;
+  subtitle?: string;
+  funFact?: string;
+}
+
+export function OptimizationProgressCard({
+  progress,
+  currentStep,
+  totalSteps,
+  stepLabel,
+  subtitle,
+  funFact,
+}: OptimizationProgressCardProps) {
+  return (
     <div className="w-full max-w-lg mx-auto bg-[#0e0d0b] border border-amber-400/20 rounded-2xl p-7 sm:p-10 shadow-2xl select-none">
       <div className="flex flex-col items-center justify-center text-center">
         {/* Animated Golden Orb with Moving Dark Eclipse Core (matching reference image) */}
@@ -717,7 +750,7 @@ export default function OptimizingProgress({
                 {Math.round(progress)}%
               </span>
               <span className="text-[9px] sm:text-[10px] text-amber-200/80 font-medium mt-1 tabular-nums uppercase tracking-wider">
-                {progress >= 100 ? "Complete" : `Step ${currentStepId}/${STEPS.length}`}
+                {progress >= 100 ? "Complete" : `Step ${currentStep}/${totalSteps}`}
               </span>
             </div>
           </div>
@@ -735,26 +768,88 @@ export default function OptimizingProgress({
 
         {/* One-after-one active step label + subtitle */}
         <div
-          key={currentStepId}
+          key={currentStep}
           className="min-h-[52px] flex flex-col items-center justify-center w-full max-w-md px-2 animate-in fade-in slide-in-from-bottom-1 duration-300"
         >
           <h2 className="text-base sm:text-lg font-medium text-neutral-100 tracking-tight">
-            {activeStepLabel}...
+            {stepLabel}...
           </h2>
-          <p className="text-neutral-400 text-xs sm:text-sm mt-1.5 font-normal tabular-nums">
-            {progress >= 100
-              ? "Finalizing your optimized resume and ATS score."
-              : `Estimated ~${Math.max(1, Math.round((100 - progress) * 0.35))}s remaining — aligning keywords and formatting.`}
-          </p>
+          {subtitle && (
+            <p className="text-neutral-400 text-xs sm:text-sm mt-1.5 font-normal tabular-nums">
+              {subtitle}
+            </p>
+          )}
         </div>
 
         {/* Rotating trivia */}
-        <div className="min-h-[36px] flex items-center justify-center text-center mt-5 w-full max-w-md px-2 select-none">
-          <p className="text-[11px] sm:text-xs text-neutral-400/90 font-normal leading-relaxed line-clamp-2">
-            {funFact}
-          </p>
-        </div>
+        {funFact && (
+          <div className="min-h-[36px] flex items-center justify-center text-center mt-5 w-full max-w-md px-2 select-none">
+            <p className="text-[11px] sm:text-xs text-neutral-400/90 font-normal leading-relaxed line-clamp-2">
+              {funFact}
+            </p>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+export interface TimedOptimizationProgressProps {
+  steps: { id: number; label: string }[];
+  facts?: string[];
+  activeSubtitle?: string;
+  completionSubtitle?: string;
+}
+
+export function TimedOptimizationProgress({
+  steps,
+  facts = FUN_FACTS,
+  activeSubtitle = "aligning keywords and formatting.",
+  completionSubtitle = "Finalizing your results.",
+}: TimedOptimizationProgressProps) {
+  const [stepIdx, setStepIdx] = useState(0);
+  const [progress, setProgress] = useState(8);
+  const [factIdx, setFactIdx] = useState(0);
+
+  useEffect(() => {
+    const progressTimer = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 95) return 95;
+        const increment = prev < 45 ? 2.4 : prev < 75 ? 1.5 : 0.7;
+        return Math.min(95, prev + increment);
+      });
+    }, 350);
+
+    const stepTimer = setInterval(() => {
+      setStepIdx((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
+    }, 2400);
+
+    const factTimer = setInterval(() => {
+      setFactIdx((prev) => (prev + 1) % facts.length);
+    }, 4500);
+
+    return () => {
+      clearInterval(progressTimer);
+      clearInterval(stepTimer);
+      clearInterval(factTimer);
+    };
+  }, [steps.length, facts.length]);
+
+  const activeStep = steps[stepIdx] ?? steps[0];
+  const estSeconds = Math.max(1, Math.round((100 - progress) * 0.3));
+
+  return (
+    <OptimizationProgressCard
+      progress={progress}
+      currentStep={activeStep?.id ?? stepIdx + 1}
+      totalSteps={steps.length}
+      stepLabel={activeStep?.label ?? "Processing"}
+      subtitle={
+        progress >= 100
+          ? completionSubtitle
+          : `Estimated ~${estSeconds}s remaining — ${activeSubtitle}`
+      }
+      funFact={facts[factIdx]}
+    />
   );
 }

@@ -33,6 +33,23 @@ import { downloadTextAsPdf } from "@/lib/export/simple-pdf";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
 import { CoverLetterSkeleton } from "@/components/SkeletonShimmer";
+import { TimedOptimizationProgress } from "@/components/OptimizingProgress";
+
+const COVER_LETTER_PROGRESS_STEPS = [
+  { id: 1, label: "Reading your resume highlights" },
+  { id: 2, label: "Parsing the job description" },
+  { id: 3, label: "Matching your strongest achievements" },
+  { id: 4, label: "Drafting tailored opening & body paragraphs" },
+  { id: 5, label: "Aligning tone and role-specific keywords" },
+  { id: 6, label: "Polishing your cover letter" },
+];
+
+const COVER_LETTER_FUN_FACTS = [
+  "Did you know: tailored cover letters increase interview callbacks by up to 40% for competitive roles",
+  "Did you know: mentioning 2–3 quantified achievements in your cover letter boosts recruiter engagement",
+  "Did you know: matching the company's tone and core priorities sets your application apart immediately",
+  "Did you know: concise 250–350 word cover letters have the highest full-read completion rate",
+];
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 import { isOwnerEmail } from "@/types";
 
@@ -807,14 +824,13 @@ function CoverLetterContent() {
             {/* Letter Content Workspace */}
             <div className="p-6 sm:p-8 flex-1 flex flex-col justify-start bg-white">
               {generating ? (
-                <div className="flex-1 flex flex-col items-center justify-center py-20 space-y-3">
-                  <div className="h-12 w-12 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-[#087F6E] animate-bounce">
-                    <Sparkles className="h-6 w-6" />
-                  </div>
-                  <h3 className="font-extrabold text-sm text-slate-800">Drafting Your Cover Letter...</h3>
-                  <p className="text-xs text-slate-500 max-w-sm text-center">
-                    Connecting your quantifiable achievements with {company || "the company"}&apos;s key requirements.
-                  </p>
+                <div className="flex-1 flex items-center justify-center py-6 animate-in fade-in duration-300">
+                  <TimedOptimizationProgress
+                    steps={COVER_LETTER_PROGRESS_STEPS}
+                    facts={COVER_LETTER_FUN_FACTS}
+                    activeSubtitle={`connecting your achievements with ${company || "the company"}.`}
+                    completionSubtitle="Finalizing your tailored cover letter."
+                  />
                 </div>
               ) : coverLetter ? (
                 <div className="space-y-4 font-sans text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">

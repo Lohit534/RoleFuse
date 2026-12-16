@@ -8,6 +8,23 @@ import HeroOfferBanner from "@/components/HeroOfferBanner";
 import ResumeInput from "@/components/ResumeInput";
 import JobDescriptionInput from "@/components/JobDescriptionInput";
 import { UseSavedResumeModal } from "@/components/UseSavedResumeModal";
+import { TimedOptimizationProgress } from "@/components/OptimizingProgress";
+
+const LINKEDIN_PROGRESS_STEPS = [
+  { id: 1, label: "Reading your LinkedIn profile & resume" },
+  { id: 2, label: "Parsing target job requirements" },
+  { id: 3, label: "Benchmarking recruiter search visibility" },
+  { id: 4, label: "Mapping ATS & LinkedIn skill keywords" },
+  { id: 5, label: "Crafting All-Star headlines & About copy" },
+  { id: 6, label: "Polishing your optimization pack" },
+];
+
+const LINKEDIN_FUN_FACTS = [
+  "Did you know: recruiters spend 80% of their LinkedIn scan on your headline and current role",
+  "Did you know: profiles with 5+ relevant skills listed get up to 17x more recruiter views",
+  "Did you know: quantified XYZ bullets in LinkedIn Experience boost InMail reply rates by 45%",
+  "Did you know: aligning your About section to target JD keywords improves search ranking",
+];
 import { COMPANY_OPTIONS, IT_ROLE_OPTIONS } from "@/lib/constants/career-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -979,45 +996,14 @@ export default function LinkedInOptimizerPage() {
             </div>
           </Card>
         ) : generating ? (
-          /* RUNNING PROCESS CARD AT THE TOP */
-          <div className="bg-white border border-slate-200 shadow-sm rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-6 animate-in fade-in duration-300">
-            <div className="relative flex items-center justify-center">
-              <div className="h-16 w-16 rounded-full border-4 border-slate-100 border-t-[#0A66C2] animate-spin" />
-              <LinkedInIcon className="absolute h-7 w-7 text-[#0A66C2]" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-xl sm:text-2xl font-black text-[#111827] tracking-tight">
-                Scanning &amp; Optimizing Your Profile...
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                Analyzing recruiter search visibility against <span className="font-semibold text-slate-900">{targetRole || "target position"}</span> {targetCompany ? `at ${targetCompany}` : ""} and calculating ATS keyword match.
-              </p>
-            </div>
-
-            {/* Live Progress Checklist */}
-            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 sm:p-5 text-left max-w-md mx-auto space-y-3">
-              <div className="flex items-center gap-2.5 text-xs text-emerald-700 font-semibold">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>Reading public profile URL &amp; candidate background</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-[#0A66C2] font-semibold">
-                <Loader2 className="h-4 w-4 animate-spin text-[#0A66C2] shrink-0" />
-                <span>Matching skills &amp; keywords against target job description</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-500 font-medium">
-                <div className="h-4 w-4 rounded-full border border-slate-300 flex items-center justify-center text-[10px] text-slate-400 shrink-0 font-bold">
-                  3
-                </div>
-                <span>Benchmarking ATS ranking score &amp; recruiter dropoff points</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-500 font-medium">
-                <div className="h-4 w-4 rounded-full border border-slate-300 flex items-center justify-center text-[10px] text-slate-400 shrink-0 font-bold">
-                  4
-                </div>
-                <span>Crafting tailored All-Star headlines &amp; XYZ achievements</span>
-              </div>
-            </div>
+          /* RUNNING PROCESS CARD — GOLDEN ECLIPSE ORB + SINGLE-STEP STREAM */
+          <div className="py-4 sm:py-6 animate-in fade-in duration-300">
+            <TimedOptimizationProgress
+              steps={LINKEDIN_PROGRESS_STEPS}
+              facts={LINKEDIN_FUN_FACTS}
+              activeSubtitle={`analyzing recruiter visibility for ${targetRole || "your target role"}.`}
+              completionSubtitle="Finalizing your LinkedIn optimization pack."
+            />
           </div>
         ) : !pack ? (
         <Card className="bg-white border-slate-200 shadow-sm rounded-2xl sm:rounded-3xl overflow-hidden">
