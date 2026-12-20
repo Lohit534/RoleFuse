@@ -172,6 +172,7 @@ export function sanitizeOptimizedResume(
     : "";
   const allowedSource = `${original || ""} ${userAnswersText}`.trim();
   const originalLower = allowedSource.toLowerCase();
+  const rawOriginalLower = (original || "").toLowerCase();
   const lines = preCleaned.split(/\r?\n/);
   const out: string[] = [];
   // FIX: Track section header object directly — not just name string — so isEducation / isCert
@@ -545,7 +546,7 @@ export function sanitizeOptimizedResume(
         }
         const bucket = mergedCategories.get(label)!;
         for (const item of rawItems) {
-          if (!isTechnicalKeyword(item) && !originalLower.includes(item.toLowerCase())) {
+          if (!isTechnicalKeyword(item) && !rawOriginalLower.includes(item.toLowerCase())) {
             continue;
           }
           const canon = canonicalizeSkill(item);
@@ -565,7 +566,7 @@ export function sanitizeOptimizedResume(
         }
         const bucket = mergedCategories.get(label)!;
         for (const item of rawItems) {
-          if (!isTechnicalKeyword(item) && !originalLower.includes(item.toLowerCase())) continue;
+          if (!isTechnicalKeyword(item) && !rawOriginalLower.includes(item.toLowerCase())) continue;
           const canon = canonicalizeSkill(item);
           const key = normSkillKey(canon);
           if (key && !globalSeenSkills.has(key)) {
@@ -852,7 +853,7 @@ export function ensureUserAnswersInResume(
     const terms = cleanTech
       .split(/[,;\n\r|]+/)
       .map((t) => t.replace(/^[•\-\*–—\s]+/, "").replace(/[.,;]+$/, "").trim())
-      .filter((t) => t.length > 1 && !/^[\d.,%+\-\/\s]+$/.test(t) && !/^(and|with|the)$/i.test(t));
+      .filter((t) => t.length > 1 && !/^[\d.,%+\-\/\s]+$/.test(t) && !/^(and|with|the)$/i.test(t) && isTechnicalKeyword(t));
 
     if (skillsMatch) {
       const skillsBlock = skillsMatch[2];

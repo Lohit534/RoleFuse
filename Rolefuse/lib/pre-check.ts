@@ -4,19 +4,36 @@ import { sanitizeJobDescription } from "@/lib/ai/router";
 
 function findWeakBulletsLocally(
   resumeText: string,
-): Array<{ id: string; originalBullet: string; question: string; hint: string }> {
+): Array<{ id: string; originalBullet: string; contextTitle: string; question: string; hint: string }> {
   const results: Array<{
     id: string;
     originalBullet: string;
+    contextTitle: string;
     question: string;
     hint: string;
   }> = [];
+
+  const lines = (resumeText || "").split(/\r?\n/);
 
   for (const item of extractScorableBullets(resumeText)) {
     const clean = item.cleanText;
     if (clean.length < 15 || clean.length > 280) continue;
 
     if (!hasQuantifiedMetric(clean)) {
+      let contextTitle = "Resume Bullet";
+      const bulletIdx = lines.findIndex((l) => l.includes(clean.slice(0, Math.min(30, clean.length))));
+      if (bulletIdx > 0) {
+        for (let j = bulletIdx - 1; j >= Math.max(0, bulletIdx - 8); j--) {
+          const prev = lines[j].trim();
+          if (!prev || /^[•\-\*▸►→]/.test(prev)) continue;
+          if (/^(?:EXPERIENCE|WORK EXPERIENCE|INTERNSHIP EXPERIENCE|PROJECTS?|ACADEMIC PROJECTS?|KEY PROJECTS?)$/i.test(prev)) {
+            continue;
+          }
+          contextTitle = prev.split(/\s+(?:—|–|-|\|)\s+/)[0].replace(/[*#]/g, "").trim().slice(0, 60);
+          break;
+        }
+      }
+
       let q = "What was the measurable outcome, scale, or percentage improvement achieved from this task?";
       let h = "e.g., Improved efficiency by 35%, handled 10,000+ daily users, reduced latency by 40ms";
 
@@ -55,6 +72,7 @@ function findWeakBulletsLocally(
       results.push({
         id: `bullet_q${results.length + 1}`,
         originalBullet: clean,
+        contextTitle,
         question: q,
         hint: h,
       });
@@ -156,32 +174,55 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
   const internCtx = extractInternshipContext(text);
   const projCtx = extractProjectContext(text);
 
+  const extractJdRole = (jd: string): string => {
+    const m = jd.match(/(?:job\s*title|role|position|title)\s*[:\-]\s*([^\n\r,;]+)/i);
+    if (m?.[1]) return m[1].trim().slice(0, 50);
+    const first = jd
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find((l) => l.length >= 4 && l.length <= 60 && !/^(about|we are|overview|summary|requirements|responsibilities)/i.test(l));
+    return first || "Target Role";
+  };
+
+  const jdRole = sanitizedJd ? extractJdRole(sanitizedJd) : "Target Role";
+  let topMissing: string[] = [];
+
   if (sanitizedJd && sanitizedJd.length > 50) {
     const score = localScore(resumeText, sanitizedJd);
-    const topMissing = score.missingKeywords.slice(0, 3);
+    topMissing = score.missingKeywords.slice(0, 4);
     if (topMissing.length > 0) {
       questions.push({
         id: "target_skills",
         category: "tech_stack",
-        title: "Target Job Skills Alignment",
-        question: `Do you have hands-on experience with ${topMissing.join(", ")}? Enter any you have worked with:`,
-        hint: `e.g., ${topMissing.join(", ")}`,
-        contextTitle: "Target Job Alignment",
-        contextSubtitle: `Key technical skills from job requirements: ${topMissing.join(", ")}`,
+        title: `Missing JD Skills (${jdRole})`,
+        question: `The "${jdRole}" JD requires ${topMissing.join(", ")}. Which of these have you actually worked with?`,
+        hint: `e.g., ${topMissing.slice(0, 3).join(", ")} (leave blank if none)`,
+        contextTitle: `JD Requirement Gap — ${jdRole}`,
+        contextSubtitle: `Missing from your resume: ${topMissing.join(", ")}`,
       });
     }
   }
 
+  // Only ask about a resume bullet if it directly relates to the target JD requirements
+  // (general weak bullets are handled later by the Bullet Improver)
   const weakBullets = findWeakBulletsLocally(resumeText);
-  for (const b of weakBullets.slice(0, 2)) {
+  const jdLower = sanitizedJd.toLowerCase();
+  const jdRelevantBullets = sanitizedJd
+    ? weakBullets.filter((b) => {
+        const words = b.originalBullet.toLowerCase().split(/[^a-z0-9+#.]+/).filter((w) => w.length >= 3);
+        return words.some((w) => jdLower.includes(w));
+      })
+    : [];
+
+  for (const b of jdRelevantBullets.slice(0, 1)) {
     questions.push({
       id: b.id,
       category: "metrics",
-      title: "Quantified Metric",
+      title: `JD-Relevant Detail — ${b.contextTitle}`,
       originalBullet: b.originalBullet,
-      question: b.question,
+      question: `For "${jdRole}", what real metric or outcome from your work belongs in this bullet?`,
       hint: b.hint,
-      contextTitle: "Target Resume Bullet",
+      contextTitle: b.contextTitle,
       contextSubtitle: b.originalBullet,
     });
   }
@@ -215,10 +256,10 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
 
   if ((hasProjects && !hasExplicitTechInProjs) && (hasInternship && !/(?:React|Node|Python|Java|SQL|Spring|Django|Express|AWS|MongoDB|TypeScript|C\+\+)\b/i.test(expSectionText))) {
     questions.push({
-      id: "tech_stack",
+      id: "project_tech_stack",
       category: "tech_stack",
-      title: "Project & Work Tech Stack",
-      question: `Which core technologies and tools did you use for: ${projCtx.title}?`,
+      title: `Project Tech Stack — ${projCtx.title}`,
+      question: `Which technologies and frameworks did you use specifically for "${projCtx.title}"?`,
       hint: "e.g., React.js, Node.js, Express, PostgreSQL, Tailwind CSS, Git",
       contextTitle: projCtx.title,
       contextSubtitle: projCtx.subtitle,

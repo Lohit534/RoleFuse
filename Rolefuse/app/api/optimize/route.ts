@@ -384,7 +384,7 @@ export async function POST(request: NextRequest) {
           for (const sq of structuralQuestions) {
             if (sq.category === "education") continue;
             const fieldKey = sq.category === "metrics"
-              ? `Quantified Metric ${++metricCount}`
+              ? `Quantified Metric (${sq.contextTitle || ++metricCount})`
               : sq.title;
             missingList.push({
               field: fieldKey,
@@ -525,11 +525,11 @@ export async function POST(request: NextRequest) {
               );
               if (answerEntries.length > 0) {
                 combinedInstructions +=
-                  "\n\nUSER-VERIFIED ANSWERS & DETAILS (MANDATORY TO INTEGRATE):\n" +
+                  "\n\nUSER-VERIFIED ANSWERS & DETAILS (STRICT TARGETED PLACEMENT):\n" +
                   answerEntries
                     .map(([k, val]) => `• ${k}: ${val}`)
                     .join("\n") +
-                  "\nSeamlessly integrate these verified user details into the corresponding sections and bullets. Do NOT output raw placeholder strings or placeholders like [ADD: ...], X.XX, or Company Name.";
+                  "\nSTRICT PLACEMENT RULE: Apply each answer ONLY to the exact project, experience entry, or bullet it refers to. NEVER copy one project's technologies into other projects or Experience, and NEVER place metric/accuracy/prose answers (like 'analyzed the text') into SKILLS. Do NOT output raw placeholders like [ADD: ...], X.XX, or Company Name.";
 
                 const findAnswer = (keywords: string[]): string | undefined => {
                   for (const [k, v] of Object.entries(userAnswers)) {
