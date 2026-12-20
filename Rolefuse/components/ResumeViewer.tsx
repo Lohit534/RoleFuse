@@ -205,10 +205,13 @@ export default function ResumeViewer({
       const response = await fetch("/api/export/pdf/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, jobTitle }),
       });
 
-      if (!response.ok) throw new Error("PDF download failed");
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        throw new Error(errData?.error || "PDF download failed");
+      }
 
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
@@ -251,10 +254,13 @@ export default function ResumeViewer({
       const response = await fetch("/api/export/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resumeId, text }),
+        body: JSON.stringify({ resumeId, text, jobTitle }),
       });
 
-      if (!response.ok) throw new Error("DOCX download failed");
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        throw new Error(errData?.error || "DOCX download failed");
+      }
 
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);

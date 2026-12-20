@@ -659,7 +659,7 @@ export async function POST(request: NextRequest) {
 
             // Strip any residual [ADD: ...] placeholders cleanly without fabricating numbers
             if (aiResult.resume && typeof aiResult.resume === "string") {
-              aiResult.resume = aiResult.resume.replace(/\s*\[ADD:\s*[^\]]+\]/gi, "");
+              aiResult.resume = aiResult.resume.replace(/\s*\[ADD:\s*[^\]]+\]\s*[%+]?/gi, "");
 
               // Remove hallucinated university names, literal placeholders and leaked internal text
               // Pass userAnswers so verified dates, years, and details are NEVER stripped

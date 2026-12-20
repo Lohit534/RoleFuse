@@ -255,6 +255,7 @@ export function isTechnicalKeyword(term: string): boolean {
   if (!term || typeof term !== "string") return false;
   const clean = term.trim().toLowerCase().replace(/^[•\-\*\s]+/, "").replace(/[,\.]*$/, "");
   if (!clean || clean.length < 2) return false;
+  if (/^[\d.,%+\-\/\s]+$/.test(clean)) return false;
   if (STOP_WORDS.has(clean) || HR_FILLER_WORDS.has(clean) || SOFT_SKILLS_AND_NORMAL_WORDS.has(clean)) return false;
 
   const singular = clean.replace(/s$/, "");
@@ -329,7 +330,7 @@ export function extractKeywords(text: string): Set<string> {
   for (const tech of textTechTerms) keywords.add(tech);
 
   // 1b. Extract recognized technical acronyms and short identifiers (e.g. BGP, OSPF, TCP/IP, VPN, VLAN, CLI, SDK, SLA)
-  const acronymMatches = text.match(/\b[A-Za-z0-9\-\/]{2,10}\b/g) || [];
+  const acronymMatches = text.match(/\b[A-Za-z][A-Za-z0-9\-\/]{1,9}\b/g) || [];
   for (const acr of acronymMatches) {
     if (isTechnicalKeyword(acr)) {
       const canonical = TECH_MAP.get(acr.toLowerCase()) || acr.toUpperCase();

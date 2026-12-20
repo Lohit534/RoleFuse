@@ -142,7 +142,10 @@ export function sanitizeOptimizedResume(
   let preCleaned = optimized
     .replace(/---+\s*USER[\s\S]*?---+/gi, "")
     .replace(/\[Verified[\s\S]*?\]/gi, "")
-    .replace(/\[ADD:\s*[^\]]+\]/gi, "")
+    .replace(/\s*\[ADD:\s*[^\]]+\]\s*[%+]?/gi, "")
+    .replace(/\b(\w+)\+\s+(?=[a-z])/gi, "$1 ")
+    .replace(/\b(by|to|of)\s*%\s*([.,]|$)/gi, "$2")
+    .replace(/\s+%(?=\s|[.,]|$)/g, "")
     .replace(/\[(?:Company Name|Employer Name|Insert [^\]]+|Select [^\]]+)\]/gi, "")
     .replace(/\b(?:XYZ\s*Corp|ABC\s*Corp|Company\s*Name|Employer\s*Name)\b/gi, "")
     .replace(/YEARS\s*&\s*DETAILS/gi, "")
@@ -535,7 +538,7 @@ export function sanitizeOptimizedResume(
         const colon = line.indexOf(":");
         const rawLabel = line.slice(0, colon).trim();
         const label = canonicalizeSkillCategory(rawLabel);
-        const rawItems = line.slice(colon + 1).split(/,\s*/).map(s => s.trim()).filter(s => s.length > 1 && !JUNK_OR_SOFT_SKILL_RE.test(s));
+        const rawItems = line.slice(colon + 1).split(/,\s*/).map(s => s.replace(/[.,;]+$/, "").trim()).filter(s => s.length > 1 && !/^[\d.,%+\-\/\s]+$/.test(s) && !/^(?:and|or|with|to|by|for|in|of|the|a|an)$/i.test(s) && !JUNK_OR_SOFT_SKILL_RE.test(s));
         if (!mergedCategories.has(label)) {
           mergedCategories.set(label, []);
           categoryOrder.push(label);
@@ -554,7 +557,7 @@ export function sanitizeOptimizedResume(
         }
       } else {
         // Standalone skill line without colon
-        const rawItems = line.split(/,\s*/).map(s => s.trim()).filter(s => s.length > 1 && !JUNK_OR_SOFT_SKILL_RE.test(s));
+        const rawItems = line.split(/,\s*/).map(s => s.replace(/[.,;]+$/, "").trim()).filter(s => s.length > 1 && !/^[\d.,%+\-\/\s]+$/.test(s) && !/^(?:and|or|with|to|by|for|in|of|the|a|an)$/i.test(s) && !JUNK_OR_SOFT_SKILL_RE.test(s));
         const label = "Developer Tools";
         if (!mergedCategories.has(label)) {
           mergedCategories.set(label, []);
@@ -848,8 +851,8 @@ export function ensureUserAnswersInResume(
     const skillsMatch = out.match(skillsRegex);
     const terms = cleanTech
       .split(/[,;\n\r|]+/)
-      .map((t) => t.replace(/^[•\-\*–—\s]+/, "").trim())
-      .filter((t) => t.length > 1 && !/^(and|with|the)$/i.test(t));
+      .map((t) => t.replace(/^[•\-\*–—\s]+/, "").replace(/[.,;]+$/, "").trim())
+      .filter((t) => t.length > 1 && !/^[\d.,%+\-\/\s]+$/.test(t) && !/^(and|with|the)$/i.test(t));
 
     if (skillsMatch) {
       const skillsBlock = skillsMatch[2];

@@ -429,7 +429,7 @@ export function enrichResumeATSQuality(
 
   // 2. Technical Keywords Polish: Ensure missing JD technical skills are present in TECHNICAL SKILLS
   const techMissing = (missingKeywords || [])
-    .filter((k) => k && k.trim().length > 1 && !new RegExp(`(^|[^a-z])${k.replace(/[.+#]/g, "\\$&")}([^a-z]|$)`, "i").test(text))
+    .filter((k) => k && k.trim().length > 1 && !/^[\d.,%+\-\/\s]+$/.test(k.trim()) && !new RegExp(`(^|[^a-z])${k.replace(/[.+#]/g, "\\$&")}([^a-z]|$)`, "i").test(text))
     .slice(0, 10);
 
   if (techMissing.length > 0) {
@@ -467,8 +467,8 @@ export function enrichResumeATSQuality(
         }
       }
 
-      // Check if an existing skill line can absorb missing keywords without creating redundant categories
-      const targetCategoryMatch = text.slice(afterHeaderPos).match(/^(?:Frameworks\s*&\s*Libraries|Developer Tools|Support & Operations|Tools & Technologies|Technical Skills|[A-Z][a-zA-Z\s&]+):\s*([^\r\n]+)/im);
+      // Check if an existing skill line can absorb missing keywords without polluting Programming Languages
+      const targetCategoryMatch = text.slice(afterHeaderPos).match(/^(?:Frameworks\s*&\s*Libraries|Developer Tools|Support & Operations|Tools & Technologies|Technical Skills|Core Technologies):\s*([^\r\n]+)/im);
       
       if (targetCategoryMatch && targetCategoryMatch.index !== undefined) {
         const fullMatch = targetCategoryMatch[0];

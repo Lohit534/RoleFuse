@@ -473,6 +473,8 @@ export default function DashboardPage() {
 
   // Executive Overview Cards State (Latest Resume Scan & Job Tracker)
   const [latestScanInfo, setLatestScanInfo] = useState<{
+    resumeId?: string;
+    optimizedText?: string;
     score: number;
     jobTitle: string;
     company: string;
@@ -491,6 +493,47 @@ export default function DashboardPage() {
     coverLetterStatus: "not_used",
     recruiterTipsMatch: true,
   });
+  const [homeDownloading, setHomeDownloading] = useState<"pdf" | "docx" | null>(null);
+
+  const handleHomeLatestDownload = async (
+    e: React.MouseEvent,
+    format: "pdf" | "docx"
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!latestScanInfo.resumeId && !latestScanInfo.optimizedText) return;
+    setHomeDownloading(format);
+    try {
+      const endpoint =
+        format === "docx" ? "/api/export/docx" : "/api/export/pdf";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeId: latestScanInfo.resumeId,
+          text: latestScanInfo.optimizedText,
+          jobTitle: latestScanInfo.jobTitle,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.error || `Failed to export ${format.toUpperCase()}`);
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(latestScanInfo.jobTitle || "resume").replace(/\s+/g, "-")}-optimized.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      showSiteMessage("error", err?.message || `Failed to download ${format.toUpperCase()}.`);
+    } finally {
+      setHomeDownloading(null);
+    }
+  };
 
   // Listen for newly generated cover letters to dynamically update checklist
   useEffect(() => {
@@ -784,6 +827,8 @@ export default function DashboardPage() {
               const recruiterTipsPass = scoreVal >= 65;
 
               setLatestScanInfo({
+                resumeId: latest.id,
+                optimizedText: latest.optimizedText || latest.originalText || "",
                 score: scoreVal,
                 jobTitle: latest.jobTitle || "Software Engineer",
                 company: latest.company || "Target Company",
@@ -2848,6 +2893,37 @@ export default function DashboardPage() {
                         <span className="truncate">Recruiter Tips</span>
                       </div>
                     </div>
+
+                    {(latestScanInfo.resumeId || latestScanInfo.optimizedText) && (
+                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={(e) => handleHomeLatestDownload(e, "pdf")}
+                          disabled={homeDownloading !== null}
+                          className="flex-1 h-7 rounded-md bg-[#087F6E] hover:bg-[#065F53] text-white text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+                        >
+                          {homeDownloading === "pdf" ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <FileText className="h-3 w-3" />
+                          )}
+                          <span>PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleHomeLatestDownload(e, "docx")}
+                          disabled={homeDownloading !== null}
+                          className="flex-1 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+                        >
+                          {homeDownloading === "docx" ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <FileText className="h-3 w-3" />
+                          )}
+                          <span>DOCX</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </Link>
 

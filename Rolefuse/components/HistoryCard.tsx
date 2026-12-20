@@ -31,8 +31,9 @@ interface HistoryCardProps {
 
 export default function HistoryCard({ resume, userPlan = "free", onSelect }: HistoryCardProps) {
   const [downloading, setDownloading] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
 
-  const handleDownload = async (e: React.MouseEvent) => {
+  const handleDownload = async (e: React.MouseEvent, format: "pdf" | "docx" = "pdf") => {
     e.stopPropagation(); // Prevent card select click
 
     if (userPlan === "free") {
@@ -44,27 +45,41 @@ export default function HistoryCard({ resume, userPlan = "free", onSelect }: His
       return;
     }
 
-    setDownloading(true);
+    if (format === "docx") {
+      setDownloadingDocx(true);
+    } else {
+      setDownloading(true);
+    }
 
     try {
-      const response = await fetch("/api/export/pdf", {
+      const endpoint = format === "docx" ? "/api/export/docx" : "/api/export/pdf";
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ resumeId: resume.id })
+        body: JSON.stringify({
+          resumeId: resume.id,
+          text: resume.optimizedText || resume.originalText,
+          jobTitle: resume.jobTitle,
+        })
       });
 
       if (!response.ok) {
-        throw new Error("Failed to export PDF file.");
+        const errData = await response.json().catch(() => null);
+        throw new Error(errData?.error || `Failed to export ${format.toUpperCase()} file.`);
       }
 
       const blob = await response.blob();
-      saveAs(blob, `${resume.jobTitle?.replace(/\s+/g, "-") || "resume"}-optimized.pdf`);
+      saveAs(blob, `${resume.jobTitle?.replace(/\s+/g, "-") || "resume"}-optimized.${format}`);
     } catch (error: any) {
-      toast.error(error.message || "Failed to download PDF.");
+      toast.error(error.message || `Failed to download ${format.toUpperCase()}.`);
     } finally {
-      setDownloading(false);
+      if (format === "docx") {
+        setDownloadingDocx(false);
+      } else {
+        setDownloading(false);
+      }
     }
   };
 
@@ -162,21 +177,41 @@ export default function HistoryCard({ resume, userPlan = "free", onSelect }: His
             </div>
           </div>
 
-          <Button
-            onClick={handleDownload}
-            disabled={downloading}
-            variant="ghost"
-            size="sm"
-            className="h-8 w-8 p-0 rounded-lg hover:bg-[#E5F8F5] text-[#526176] hover:text-[#087F6E]"
-            title="Download PDF"
-            type="button"
-          >
-            {downloading ? (
-              <Loader2 className="h-4 w-4 animate-spin text-[#087F6E]" />
-            ) : (
-              <FileDown className="h-4.5 w-4.5" />
-            )}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              onClick={(e) => handleDownload(e, "pdf")}
+              disabled={downloading || downloadingDocx}
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 rounded-md hover:bg-[#E5F8F5] text-[#526176] hover:text-[#087F6E] text-[11px] font-bold gap-1"
+              title="Download PDF"
+              type="button"
+            >
+              {downloading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#087F6E]" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5" />
+              )}
+              <span>PDF</span>
+            </Button>
+
+            <Button
+              onClick={(e) => handleDownload(e, "docx")}
+              disabled={downloading || downloadingDocx}
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 rounded-md hover:bg-slate-100 text-[#526176] hover:text-slate-900 text-[11px] font-bold gap-1"
+              title="Download DOCX"
+              type="button"
+            >
+              {downloadingDocx ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5" />
+              )}
+              <span>DOCX</span>
+            </Button>
+          </div>
         </div>
 
         {/* Hover Details Overlay */}

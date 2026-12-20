@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   // These packages use Node.js native features / CJS require() and must NOT be
   // bundled by Turbopack/webpack. They are loaded at runtime via require() inside
   // serverless functions where Node.js is available.
-  serverExternalPackages: ["pdf-parse", "mammoth"],
+  serverExternalPackages: ["pdf-parse", "mammoth", "@react-pdf/renderer"],
   async redirects() {
     return [
       // 1. Force 301 Permanent Redirect from any *.vercel.app domain to canonical https://rolefuse.in

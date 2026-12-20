@@ -991,7 +991,7 @@ export function parseResume(rawText: string | ResumeData, originalText?: string)
     if ((date && (hasDelimiter || /^[A-Z]/.test(rawLine))) || hasDelimiter || /^\*\*[^*]+\*\*/.test(rawLine) || (currentProj === null && left.length > 0)) {
       let name = left;
       let techStack = "";
-      const splitMatch = left.match(/^(.+?)\s*[—–\-]\s*(.+)$/);
+      const splitMatch = left.match(/^(.+?)\s+(?:—|–|-|\|)\s+(.+)$/);
       if (splitMatch) {
         name = splitMatch[1].trim();
         techStack = splitMatch[2].trim();
