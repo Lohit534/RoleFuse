@@ -1283,31 +1283,16 @@ export default function DashboardPage() {
         console.error("Score refresh error:", scoreErr);
       }
 
-      // Guard: bullet improvement must never lower the score, and must dynamically reward verified bullet improvements
-      if (newScoreData) {
+      // Use the exact strict ATS score returned by /api/score (100% consistent with ATS Checker)
+      if (newScoreData && wasBulletImproved) {
         const prevOverall = afterScore?.overall || optimizeResult?.scoreAfter?.overall || 0;
-        const prevImpact = afterScore?.impactBullets || optimizeResult?.scoreAfter?.impactBullets || 0;
-        const prevKeyword = afterScore?.keywordMatch || optimizeResult?.scoreAfter?.keywordMatch || 0;
-
-        if (wasBulletImproved) {
-          // Candidate explicitly applied a verified bullet improvement (with metric + action verb)
-          // Compute dynamic increment based on total bullet count (e.g. 18 / total bullets = +2 to +4 pts)
-          const bulletCount = Math.max(1, newScoreData.totalBulletsCount || 6);
-          const dynamicBoost = Math.max(2, Math.min(4, Math.round(18 / bulletCount)));
-
-          newScoreData.overall = Math.min(MAX_ATS_SCORE, Math.max(newScoreData.overall, prevOverall + dynamicBoost));
-          newScoreData.keywordMatch = Math.max(prevKeyword, newScoreData.keywordMatch);
-          newScoreData.impactBullets = Math.min(100, Math.max(
-            prevImpact + dynamicBoost * 3,
-            newScoreData.impactBullets
-          ));
-
-          showSiteMessage("success", `Bullet updated! ATS Score increased to ${newScoreData.overall}% (+${dynamicBoost} pts)`);
-        } else if (prevOverall > 0 && newScoreData.overall < prevOverall) {
-          newScoreData.overall = prevOverall;
-          newScoreData.keywordMatch = Math.max(prevKeyword, newScoreData.keywordMatch);
-          newScoreData.impactBullets = Math.max(prevImpact, newScoreData.impactBullets);
-        }
+        const deltaPts = newScoreData.overall - prevOverall;
+        showSiteMessage(
+          "success",
+          deltaPts > 0
+            ? `Bullet updated! ATS Score increased to ${newScoreData.overall}% (+${deltaPts} pts)`
+            : `Bullet updated! Current strict ATS Score: ${newScoreData.overall}%`
+        );
       }
 
       const dynamicScore = newScoreData || afterScore;

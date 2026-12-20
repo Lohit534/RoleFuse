@@ -72,6 +72,17 @@ export async function POST(request: NextRequest) {
     }
 
     if (!resume) {
+      if (bodyText && typeof bodyText === "string") {
+        const pdfBuffer = await generatePDF(bodyText, watermarked);
+        const filename = getCleanExportFilename(bodyText, ".pdf");
+        return new NextResponse(new Uint8Array(pdfBuffer), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+          },
+        });
+      }
       return NextResponse.json({ error: "Resume not found" }, { status: 404 });
     }
 

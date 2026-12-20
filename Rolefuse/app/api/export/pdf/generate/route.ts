@@ -23,17 +23,17 @@ export async function POST(request: NextRequest) {
 
     // 2. Parse Request Body
     const body = await request.json();
-    const { text } = body;
+    const { text, originalText, jobTitle } = body;
     if (!text) {
       return NextResponse.json({ error: "Missing text content" }, { status: 400 });
     }
 
     // 3. Generate PDF Document
     logger.info(`Generating direct PDF for user ${user.email} (watermarked=${watermarked})`);
-    const pdfBuffer = await generatePDF(text, watermarked);
+    const pdfBuffer = await generatePDF(text, watermarked, originalText);
 
     // 4. Return PDF download
-    const filename = getCleanExportFilename(text, ".pdf");
+    const filename = getCleanExportFilename(text, ".pdf", jobTitle);
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,
       headers: {

@@ -545,7 +545,9 @@ export async function POST(request: NextRequest) {
 
                 const datesVal = findAnswer(["internship_duration", "experience_dates", "duration", "period", "work / internship", "internship dates"]);
                 const eduVal = findAnswer(["education_details", "graduation year", "college", "cgpa", "gpa"]);
-                const techVal = findAnswer(["tech_stack", "project_tech_stack", "technologies", "tools", "stack", "framework"]);
+                const projectTechVal = findAnswer(["project_tech_stack", "project_tech"]);
+                const frameworkSkillVal = findAnswer(["framework", "libraries", "skills"]);
+                const expTechVal = findAnswer(["experience_tech", "internship_tech", "tech_stack", "technologies", "tools", "stack"]);
                 const sscVal = findAnswer(["ssc_education", "ssc", "10th", "secondary school", "matriculation"]);
                 const projYearVal = findAnswer(["project_year", "project_dates", "project year", "projects year"]);
                 const certYearVal = findAnswer(["certification_year", "cert_year", "certification year", "cert year", "awards year"]);
@@ -555,13 +557,23 @@ export async function POST(request: NextRequest) {
                   extraItems.push(`[Verified Internship Duration & Period: ${datesVal}]`);
                   combinedInstructions += `\n\n• VERIFIED INTERNSHIP DURATION & PERIOD: "${datesVal}"\n  MANDATORY: You MUST include this verified internship time period/duration on Line 1 next to the internship/experience title. Format: Role Title | Month YYYY – Month YYYY (or duration). NEVER drop or omit this date line!`;
                 }
-                if (techVal) {
-                  const cleanTechVal = techVal
-                    .replace(/^[•\-\*–—+•\u2022\u25cf\u2043▸►→\s]+/, "")
-                    .replace(/\s*[•\u2022\u25cf\u2043▸►→]\s*/g, ", ")
-                    .trim();
-                  extraItems.push(`[Verified Internship & Project Technologies: ${cleanTechVal}]`);
-                  combinedInstructions += `\n\n• VERIFIED INTERNSHIP & PROJECT TECH STACK: "${cleanTechVal}"\n  MANDATORY:\n  1. Place these technologies directly in the INTERNSHIP / EXPERIENCE section on Line 2 alongside the Company Name:\n     Line 1: Role / Internship Title | Month YYYY – Month YYYY (or Duration / Present)\n     Line 2: Company Name | ${cleanTechVal}\n     (e.g., 'Company Name | Java, Spring Boot, MySQL')\n  2. For projects, append them to the project title line: 'Project Name — ${cleanTechVal}'.\n  3. DO NOT add them exclusively into the general 'Technical Skills' section. They MUST appear on Line 2 of the internship/experience entry!\n  4. ABSOLUTE RULE FOR TECHNICAL SKILLS: ZERO BULLET POINTS! Technical skills must strictly be clean "Category: val1, val2" lines.`;
+                const cleanStack = (v: string) =>
+                  v.replace(/^[•\-\*–—+•\u2022\u25cf\u2043▸►→\s]+/, "").replace(/\s*[•\u2022\u25cf\u2043▸►→]\s*/g, ", ").trim();
+
+                if (frameworkSkillVal) {
+                  const cleanFw = cleanStack(frameworkSkillVal);
+                  extraItems.push(`[Verified Frameworks & Libraries: ${cleanFw}]`);
+                  combinedInstructions += `\n\n• VERIFIED FRAMEWORKS & LIBRARIES (SKILLS SECTION ONLY): "${cleanFw}"\n  STRICT TARGET RULE: Add these ONLY in TECHNICAL SKILLS under "Frameworks & Libraries:" (and do NOT inject them into Experience or unrelated Projects unless already present there).`;
+                }
+                if (projectTechVal) {
+                  const cleanProjTech = cleanStack(projectTechVal);
+                  extraItems.push(`[Verified Project Tech Stack: ${cleanProjTech}]`);
+                  combinedInstructions += `\n\n• VERIFIED PROJECT TECH STACK (PROJECTS SECTION ONLY): "${cleanProjTech}"\n  STRICT TARGET RULE: Append these ONLY to the specific Project title/entry they belong to (e.g. "Project Name — ${cleanProjTech}") and TECHNICAL SKILLS if appropriate. Do NOT add them to Experience.`;
+                }
+                if (expTechVal && expTechVal !== frameworkSkillVal && expTechVal !== projectTechVal) {
+                  const cleanExpTech = cleanStack(expTechVal);
+                  extraItems.push(`[Verified Experience Tech Stack: ${cleanExpTech}]`);
+                  combinedInstructions += `\n\n• VERIFIED EXPERIENCE TECH STACK (EXPERIENCE SECTION ONLY): "${cleanExpTech}"\n  STRICT TARGET RULE: Place these ONLY on Line 2 of the corresponding Experience/Internship entry ("Company Name | ${cleanExpTech}") and TECHNICAL SKILLS. Do NOT inject them into unrelated Projects.`;
                 }
                 if (projYearVal) {
                   extraItems.push(`[Verified Project Completion Year(s): ${projYearVal}]`);
@@ -756,6 +768,11 @@ export async function POST(request: NextRequest) {
             }
             // Final sanitization pass after any enrichment/answer injection so skills & format stay 100% deduplicated
             aiResult.resume = sanitizeOptimizedResume(aiResult.resume, enrichedResumeText, userAnswers);
+
+            // Recompute scoreAfter on the EXACT final sanitized resume so Optimize and ATS Checker match 100%
+            scoreAfter = await scoreResume(aiResult.resume, jobDescription);
+            scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
+            scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
             const resumeTech = extractTechTerms(resumeText || "");
             const resumeKeywords = Array.from(extractKeywords(resumeText || ""));
             const jdLower = (jobDescription || "").toLowerCase();

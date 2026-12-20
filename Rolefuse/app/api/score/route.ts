@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { scoreResume } from "@/lib/ats/scorer";
+import { sanitizeJobDescription } from "@/lib/ai/router";
 import { MIN_RESUME_CHARS, MIN_JD_CHARS } from "@/types";
 import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 import { logger } from "@/lib/logger";
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     // jobDescription is optional — scoring still works for formatting/impact metrics without it.
     // When JD is missing/empty, keyword match will be 0 but other sub-scores are still computed.
     const effectiveJD = typeof jobDescription === "string" && jobDescription.trim().length >= MIN_JD_CHARS
-      ? jobDescription
+      ? sanitizeJobDescription(jobDescription)
       : "";
 
     const inputCheck = validateResumeAndJdInputs(resumeText, effectiveJD, {

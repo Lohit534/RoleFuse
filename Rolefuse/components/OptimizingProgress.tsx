@@ -60,39 +60,48 @@ const STEP_FLOORS: Record<number, number> = {
   7: 98,
 };
 
-/** Persist user's answered questions to localStorage so they are never asked again */
-const SAVED_ANSWERS_KEY = "rolefuse_saved_resume_answers";
+/** Persist user's answered questions per-resume in localStorage so answers never leak across different resumes */
+function getResumeFingerprint(resumeText: string): string {
+  const norm = (resumeText || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 1200);
+  let hash = 5381;
+  for (let i = 0; i < norm.length; i++) {
+    hash = ((hash << 5) + hash + norm.charCodeAt(i)) >>> 0;
+  }
+  return `rolefuse_saved_resume_answers_${hash.toString(36)}`;
+}
 
-function getSavedAnswers(): Record<string, string> {
+function getSavedAnswers(resumeText: string): Record<string, string> {
   try {
-    const raw = typeof window !== "undefined" && localStorage.getItem(SAVED_ANSWERS_KEY);
+    const key = getResumeFingerprint(resumeText);
+    const raw = typeof window !== "undefined" && localStorage.getItem(key);
     if (raw) return JSON.parse(raw) as Record<string, string>;
   } catch {}
   return {};
 }
 
-function mergeAndSaveAnswers(newAnswers: Record<string, string>) {
+function mergeAndSaveAnswers(resumeText: string, newAnswers: Record<string, string>) {
   try {
-    const existing = getSavedAnswers();
+    const key = getResumeFingerprint(resumeText);
+    const existing = getSavedAnswers(resumeText);
     const merged = { ...existing, ...newAnswers };
-    localStorage.setItem(SAVED_ANSWERS_KEY, JSON.stringify(merged));
+    localStorage.setItem(key, JSON.stringify(merged));
     return merged;
   } catch {}
   return newAnswers;
 }
 
-/** Filter questions: skip those already answered and saved from a previous run */
-function filterUnansweredQuestions(questions: MissingQuestion[]): MissingQuestion[] {
-  const saved = getSavedAnswers();
+/** Filter questions: skip those already answered and saved for THIS resume */
+function filterUnansweredQuestions(questions: MissingQuestion[], resumeText: string): MissingQuestion[] {
+  const saved = getSavedAnswers(resumeText);
   return questions.filter((q) => {
     const key = q.field;
     return !saved[key] || saved[key].trim() === "";
   });
 }
 
-/** Build a combined answers object: saved answers merged with new answers for this run */
-function buildFinalAnswers(collectedAnswers: Record<string, string>): Record<string, string> {
-  const saved = getSavedAnswers();
+/** Build a combined answers object for THIS resume */
+function buildFinalAnswers(collectedAnswers: Record<string, string>, resumeText: string): Record<string, string> {
+  const saved = getSavedAnswers(resumeText);
   return { ...saved, ...collectedAnswers };
 }
 
@@ -373,11 +382,11 @@ export default function OptimizingProgress({
                 clearTimeout(hardTimeout);
 
                 // FIX: Filter out questions whose answers were already saved in a previous run
-                const unanswered = filterUnansweredQuestions(data.questions);
+                const unanswered = filterUnansweredQuestions(data.questions, resumeText);
 
                 if (unanswered.length === 0) {
-                  // All questions already answered — skip Q&A and proceed immediately with saved answers
-                  const savedAnswers = getSavedAnswers();
+                  // All questions already answered for THIS resume — skip Q&A and proceed immediately
+                  const savedAnswers = getSavedAnswers(resumeText);
                   proceedToOptimization(savedAnswers);
                   return;
                 }
@@ -429,16 +438,14 @@ export default function OptimizingProgress({
     awaitingInputRef.current = false;
     setAwaitingInput(false);
 
-    // FIX: Merge new answers with all previously saved answers so the AI never needs to ask again
-    // Also persist the newly given answers so they carry over to future optimization runs
-    const finalAnswers = buildFinalAnswers(collectedAnswers);
-    // Save newly provided (non-empty) answers to localStorage for future runs
+    // FIX: Merge new answers with saved answers for THIS specific resume only
+    const finalAnswers = buildFinalAnswers(collectedAnswers, resumeText);
     const toSave: Record<string, string> = {};
     for (const [k, v] of Object.entries(collectedAnswers)) {
       if (typeof v === "string" && v.trim()) toSave[k] = v.trim();
     }
     if (Object.keys(toSave).length > 0) {
-      mergeAndSaveAnswers(toSave);
+      mergeAndSaveAnswers(resumeText, toSave);
     }
 
     // Smoothly resume step progression at Step 4
@@ -537,7 +544,7 @@ export default function OptimizingProgress({
   };
 
   const handleApplyAnswers = (skipMode = false) => {
-    const answersToSend = skipMode ? getSavedAnswers() : { ...getSavedAnswers(), ...userAnswers };
+    const answersToSend = skipMode ? getSavedAnswers(resumeText) : { ...getSavedAnswers(resumeText), ...userAnswers };
     proceedToOptimization(answersToSend);
   };
 

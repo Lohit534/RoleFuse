@@ -418,16 +418,8 @@ export async function scoreResume(
   resumeText: string,
   jobDescription: string,
   _scoreBefore?: number,
-  bulletImprovementsCount?: number
+  _bulletImprovementsCount?: number
 ): Promise<ATSScore> {
-  // Purely dynamic score calculation based on real content
-  const score = localScore(resumeText, jobDescription);
-
-  // Dynamically reward verified bullet improvements made by the candidate
-  if (bulletImprovementsCount && bulletImprovementsCount > 0) {
-    score.overall = Math.min(MAX_ATS_SCORE, score.overall + Math.min(15, bulletImprovementsCount * 2));
-    score.impactBullets = Math.min(100, score.impactBullets + bulletImprovementsCount * 4);
-  }
-
-  return score;
+  // Purely strict, deterministic score calculation based solely on real resume + JD content
+  return localScore(resumeText, jobDescription);
 }

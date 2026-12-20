@@ -205,7 +205,7 @@ export default function ResumeViewer({
       const response = await fetch("/api/export/pdf/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, jobTitle }),
+        body: JSON.stringify({ text, originalText, jobTitle }),
       });
 
       if (!response.ok) {

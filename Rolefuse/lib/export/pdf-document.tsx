@@ -270,9 +270,28 @@ interface ResumePDFProps {
   originalText?: string;
 }
 
+function safePdfText(str: unknown): string {
+  if (typeof str !== "string") return "";
+  return str
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/[\uD800-\uDFFF]/g, "")
+    .replace(/[▸►→▪◦\u2023\u25e6\u2219\u25aa\u25ab\u25a0\u25cb\u25a1\u2713\u2714\u2794\u27a4\u25ba\u25c4]/g, "•")
+    .replace(/₹/g, "INR ");
+}
+
+function safePdfLink(url: string | null | undefined): string | null {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim().replace(/\s+/g, "");
+  if (!trimmed) return null;
+  if (/^(https?:\/\/|mailto:|tel:)[^\s]+$/i.test(trimmed)) return trimmed;
+  return null;
+}
+
 export const ResumePDFDocument: React.FC<ResumePDFProps> = ({ text, watermarked = false, originalText }) => {
-  const parsed = parseResume(text, originalText);
-  const docTitle = typeof text === "string" ? getCleanExportFilename(text, ".pdf") : `${parsed.name || "Resume"}_Optimized.pdf`;
+  const safeInput = typeof text === "string" ? safePdfText(text) : text;
+  const safeOrig = typeof originalText === "string" ? safePdfText(originalText) : originalText;
+  const parsed = parseResume(safeInput, safeOrig);
+  const docTitle = typeof safeInput === "string" ? getCleanExportFilename(safeInput, ".pdf") : `${parsed.name || "Resume"}_Optimized.pdf`;
 
   return (
     <Document title={docTitle} author={parsed.name}>
@@ -329,15 +348,16 @@ export const ResumePDFDocument: React.FC<ResumePDFProps> = ({ text, watermarked 
                   linkUrl = `https://${linkUrl}`;
                 }
 
+                const validLink = safePdfLink(linkUrl);
                 return (
                   <View key={i} style={styles.contactItem}>
                     <ContactIcon type={c.type} />
-                    {linkUrl ? (
-                      <Link src={linkUrl} style={{ ...styles.contactText, textDecoration: 'none' }}>
-                        {displayText}
+                    {validLink ? (
+                      <Link src={validLink} style={{ ...styles.contactText, textDecoration: 'none' }}>
+                        {safePdfText(displayText)}
                       </Link>
                     ) : (
-                      <Text style={styles.contactText}>{displayText}</Text>
+                      <Text style={styles.contactText}>{safePdfText(displayText)}</Text>
                     )}
                   </View>
                 );
