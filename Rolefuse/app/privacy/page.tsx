@@ -44,6 +44,15 @@ export default function PrivacyPage() {
             <p>
               For text analytics and semantic similarity checkups, your content is securely sent to our FastAPI service hosted on Hugging Face. AI-powered rewrites are routed using secure Gemini models.
             </p>
+
+            <h2 className="text-base font-bold text-slate-900 pt-2">5. Contact Us</h2>
+            <p>
+              For privacy inquiries, data deletion requests, or support, please contact us at{" "}
+              <a href="mailto:support@rolefuse.in" className="text-teal-600 font-semibold hover:underline">
+                support@rolefuse.in
+              </a>
+              .
+            </p>
           </div>
         </div>
       </main>

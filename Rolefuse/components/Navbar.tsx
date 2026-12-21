@@ -1339,7 +1339,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                                     <Zap className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-[#087F6E]" />
                                   </div>
                                   <span className="text-[10px] sm:text-[11px] font-bold text-slate-700 truncate">
-                                    Pro Max (90/mo)
+                                    Pro Max (60/mo)
                                   </span>
                                 </div>
                                 <button
@@ -1362,7 +1362,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                           ) : (
                             <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/80 text-[10px] sm:text-[11px] font-bold text-[#087F6E]">
                               <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#087F6E]" />
-                              <span>Pro Max Plan Active &bull; 90 / mo</span>
+                              <span>Pro Max Plan Active &bull; 60 / mo</span>
                             </div>
                           )}
                         </div>

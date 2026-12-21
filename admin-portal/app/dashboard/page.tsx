@@ -464,6 +464,22 @@ export default function AdminDashboard() {
   const totalRevenue = (analytics?.totalRevenue && analytics.totalRevenue > 0)
     ? analytics.totalRevenue
     : (paidPremium * 104 + paidProMax * 209);
+  const totalGatewayDeduction =
+    typeof analytics?.totalGatewayDeduction === "number"
+      ? analytics.totalGatewayDeduction
+      : Math.round(totalRevenue * 0.0236 * 100) / 100;
+  const netReceived =
+    typeof analytics?.netReceived === "number"
+      ? analytics.netReceived
+      : Math.max(0, Math.round((totalRevenue - totalGatewayDeduction) * 100) / 100);
+  const customerPlanGst =
+    typeof analytics?.customerPlanGst === "number"
+      ? analytics.customerPlanGst
+      : Math.round((totalRevenue - totalRevenue / 1.05) * 100) / 100;
+  const netBalance =
+    typeof analytics?.netBalance === "number"
+      ? analytics.netBalance
+      : Math.max(0, Math.round((netReceived - customerPlanGst) * 100) / 100);
 
   const realPaidCount = analytics?.paidCount || payingUsers.length;
   const conversionRate = totalUsers > 0 ? (((realPaidCount) / totalUsers) * 100).toFixed(1) : "0.0";
@@ -771,10 +787,10 @@ export default function AdminDashboard() {
                   ))
                 ) : (
                   [
-                    { label: "Gross Revenue",  value: `₹${totalRevenue.toLocaleString()}`,           sub: `${payingUsers.length} paying users`,       cardCls: "bg-emerald-50/45 border-emerald-200/70", iconBg: "bg-emerald-100/80", iconColor: "text-emerald-700", icon: TrendingUp },
-                    { label: "Net Received",   value: `₹${totalRevenue.toLocaleString()}`,           sub: "Collected from paid users",                 cardCls: "bg-teal-50/45 border-teal-200/70",       iconBg: "bg-teal-100/80",    iconColor: "text-teal-700",    icon: Wallet },
-                    { label: "Early Adopters", value: `₹${earlyAdopterExpenses.toLocaleString()}`,   sub: `${earlyAdopterProCount} free early users`,  cardCls: "bg-rose-50/50 border-rose-200/70",       iconBg: "bg-rose-100/80",    iconColor: "text-rose-600",    icon: TrendingDown },
-                    { label: "Net Balance",    value: `₹${totalRevenue.toLocaleString()}`,           sub: "After expenses",                            cardCls: "bg-sky-50/45 border-sky-200/70",         iconBg: "bg-sky-100/80",     iconColor: "text-sky-700",     icon: BarChart3 },
+                    { label: "Gross Revenue",  value: `₹${totalRevenue.toLocaleString("en-IN")}`,                                           sub: `${realPaidCount} paying users`,                                                       cardCls: "bg-emerald-50/45 border-emerald-200/70", iconBg: "bg-emerald-100/80", iconColor: "text-emerald-700", icon: TrendingUp },
+                    { label: "Net Received",   value: `₹${netReceived.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`,             sub: `After 2% Razorpay fee + 18% GST (-₹${totalGatewayDeduction.toFixed(2)})`,            cardCls: "bg-teal-50/45 border-teal-200/70",       iconBg: "bg-teal-100/80",    iconColor: "text-teal-700",    icon: Wallet },
+                    { label: "Early Adopters", value: `₹${earlyAdopterExpenses.toLocaleString("en-IN")}`,                                  sub: `${earlyAdopterProCount} free early users`,                                            cardCls: "bg-rose-50/50 border-rose-200/70",       iconBg: "bg-rose-100/80",    iconColor: "text-rose-600",    icon: TrendingDown },
+                    { label: "Net Balance",    value: `₹${netBalance.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`,              sub: `After 5% plan GST (-₹${customerPlanGst.toFixed(0)}) & gateway fees`,                   cardCls: "bg-sky-50/45 border-sky-200/70",         iconBg: "bg-sky-100/80",     iconColor: "text-sky-700",     icon: BarChart3 },
                   ].map((card, i) => (
                     <div key={i} className={`rounded-2xl border p-5 space-y-4 shadow-2xs transition-colors ${card.cardCls}`}>
                       <div className="flex items-center justify-between">

@@ -273,8 +273,20 @@ export async function GET(request: NextRequest) {
       totalTickets = tickCount || 0;
     } catch { }
 
-    // Revenue & Paid Users Analytics
+    // Revenue & Paid Users Analytics (with Razorpay 2% fee + 18% GST on fee = 2.36% deduction, plus 5% plan GST)
     const totalRevenue = dbPaymentLogs.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+    const razorpayFee = Math.round(totalRevenue * 0.02 * 100) / 100;
+    const razorpayFeeGst = Math.round(razorpayFee * 0.18 * 100) / 100;
+    const totalGatewayDeduction = Math.round((razorpayFee + razorpayFeeGst) * 100) / 100;
+    const netReceived = Math.max(0, Math.round((totalRevenue - totalGatewayDeduction) * 100) / 100);
+    const customerPlanGst = dbPaymentLogs.reduce((sum: number, p: any) => {
+      const amt = Number(p.amount) || 0;
+      if (amt <= 10 || p.planId === "daypass") return sum;
+      // Plan prices include 5% GST on base (e.g. 99 + 5 = 104, 199 + 10 = 209)
+      return sum + (amt - Math.round(amt / 1.05));
+    }, 0);
+    const netBalance = Math.max(0, Math.round((netReceived - customerPlanGst) * 100) / 100);
+
     const uniquePayers = new Set(dbPaymentLogs.map((p: any) => p.userId || p.email).filter(Boolean));
     const paidCount = uniquePayers.size;
     const recentPayments = dbPaymentLogs.slice(0, 20).map((p: any) => ({
@@ -290,6 +302,12 @@ export async function GET(request: NextRequest) {
       totalOptimizations,
       totalTickets,
       totalRevenue,
+      razorpayFee,
+      razorpayFeeGst,
+      totalGatewayDeduction,
+      netReceived,
+      customerPlanGst,
+      netBalance,
       paidCount,
       recentPayments,
     };

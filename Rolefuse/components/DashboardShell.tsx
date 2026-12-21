@@ -764,7 +764,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                               <Zap className="h-3 w-3 text-teal-600" />
                             </div>
                             <span className="text-[11px] font-semibold text-teal-900 truncate">
-                              Pro Max (90/mo)
+                              Pro Max (60/mo)
                             </span>
                           </div>
                           <button
@@ -787,7 +787,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                     ) : (
                       <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200 text-[11px] font-semibold text-teal-700">
                         <Zap className="h-3.5 w-3.5 text-teal-600" />
-                        <span>Pro Max Plan Active &bull; 90 / mo</span>
+                        <span>Pro Max Plan Active &bull; 60 / mo</span>
                       </div>
                     )}
                   </div>

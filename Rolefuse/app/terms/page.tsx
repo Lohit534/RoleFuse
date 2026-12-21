@@ -44,6 +44,15 @@ export default function TermsPage() {
             <p>
               RoleFuse calculates match percentages and bullet suggestions based on custom statistical heuristics and Gemini AI models. We do not guarantee employment, interviews, or final selection outcomes by using optimized resumes.
             </p>
+
+            <h2 className="text-base font-bold text-slate-900 pt-2">5. Contact Us</h2>
+            <p>
+              If you have any questions about these Terms of Service, please contact us at{" "}
+              <a href="mailto:support@rolefuse.in" className="text-teal-600 font-semibold hover:underline">
+                support@rolefuse.in
+              </a>
+              .
+            </p>
           </div>
         </div>
       </main>
