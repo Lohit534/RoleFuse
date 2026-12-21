@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       userEmail: targetEmail,
       userName,
       planName,
-      price: price || (planId === "promax" ? "₹199/mo" : "₹99/mo"),
+      price: price || (planId === "promax" ? "₹209/mo" : "₹104/mo"),
       billingCycle,
     });
 
@@ -87,4 +87,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-

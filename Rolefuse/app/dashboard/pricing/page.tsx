@@ -784,7 +784,7 @@ export default function PricingPage() {
               <div
                 key={plan.id}
                 className={`relative flex flex-col justify-between rounded-2xl transition-colors duration-150 bg-white ${
-                  isRecommended || isActive
+                  isActive
                     ? "border-2 border-teal-600"
                     : "border border-slate-200 hover:border-teal-300"
                 }`}
@@ -879,9 +879,9 @@ export default function PricingPage() {
                       className={`w-full font-semibold text-xs h-10 rounded-md transition-all ${
                         isActive && !isOwner
                           ? "bg-teal-50 border border-teal-200 text-teal-700 cursor-not-allowed opacity-90"
-                          : !isPaidPlan
-                          ? "bg-white border border-slate-200 hover:bg-slate-50 text-slate-900 cursor-pointer"
-                          : "bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white cursor-pointer"
+                          : plan.id === "premium"
+                          ? "bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white cursor-pointer"
+                          : "bg-white border border-slate-200 hover:bg-slate-50 text-slate-900 cursor-pointer"
                       }`}
                     >
                       {isActive

@@ -874,13 +874,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: any) => {
       if (event === "SIGNED_OUT") {
-        const isMobile =
-          typeof window !== "undefined" &&
-          (window.innerWidth < 768 ||
-            /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-              navigator.userAgent
-            ));
-        window.location.href = isMobile ? "/auth/login" : "/";
+        window.location.replace("/");
       }
     });
 

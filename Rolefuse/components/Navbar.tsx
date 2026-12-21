@@ -285,7 +285,10 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
     } catch {}
 
     if (typeof window !== "undefined") {
@@ -322,7 +325,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     setIsMobileMenuOpen(false);
 
     // Redirect to landing page ("/") after sign out
-    window.location.href = "/";
+    window.location.replace("/");
   };
 
   const handleProtectedNavigate = async (path: string) => {

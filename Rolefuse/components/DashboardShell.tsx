@@ -201,11 +201,26 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
     } catch { }
     if (typeof window !== "undefined") {
       try {
         sessionStorage.clear();
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (
+            k &&
+            !k.startsWith("fastHire_jobs_") &&
+            (k.startsWith("sb-") ||
+              k.startsWith("fastHire_") ||
+              k === "fasthire-resume-storage")
+          ) {
+            localStorage.removeItem(k);
+          }
+        }
         useResumeStore.getState().setResumeText("");
         useResumeStore.getState().setJobDescription("");
         document.cookie.split(";").forEach((cookie) => {
@@ -216,7 +231,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           }
         });
       } catch { }
-      window.location.href = "/";
+      window.location.replace("/");
     }
   };
 

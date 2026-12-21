@@ -44,6 +44,139 @@ import Footer from "@/components/Footer";
 import { DashboardSkeleton } from "@/components/SkeletonShimmer";
 import HeroProcessShowcase from "@/components/HeroProcessShowcase";
 
+/* ── Crisp Cross-Platform Country Flag SVGs ────────────────────── */
+function CountryFlagSvg({ code }: { code: string }) {
+  const cls = "w-5 h-3.5 rounded-[2px] border border-slate-200/80 shrink-0 overflow-hidden inline-block";
+  switch (code) {
+    case "IN":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="6.67" y="0" fill="#FF9933" />
+          <rect width="30" height="6.67" y="6.67" fill="#FFFFFF" />
+          <rect width="30" height="6.67" y="13.33" fill="#138808" />
+          <circle cx="15" cy="10" r="2.2" fill="none" stroke="#000080" strokeWidth="0.9" />
+        </svg>
+      );
+    case "US":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#B22234" />
+          <path d="M0 3.1h30M0 6.2h30M0 9.3h30M0 12.4h30M0 15.5h30M0 18.6h30" stroke="#fff" strokeWidth="1.5" />
+          <rect width="13" height="10.8" fill="#3C3B6E" />
+        </svg>
+      );
+    case "GB":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#012169" />
+          <path d="M0 0L30 20M30 0L0 20" stroke="#fff" strokeWidth="3.5" />
+          <path d="M0 0L30 20M30 0L0 20" stroke="#C8102E" strokeWidth="1.6" />
+          <path d="M15 0V20M0 10H30" stroke="#fff" strokeWidth="5" />
+          <path d="M15 0V20M0 10H30" stroke="#C8102E" strokeWidth="3" />
+        </svg>
+      );
+    case "DE":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="6.67" y="0" fill="#000000" />
+          <rect width="30" height="6.67" y="6.67" fill="#DD0000" />
+          <rect width="30" height="6.67" y="13.33" fill="#FFCE00" />
+        </svg>
+      );
+    case "CA":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="7.5" height="20" x="0" fill="#FF0000" />
+          <rect width="15" height="20" x="7.5" fill="#FFFFFF" />
+          <rect width="7.5" height="20" x="22.5" fill="#FF0000" />
+          <path d="M15 5l1.3 3.2 2.9-.7-1.2 2.6 2 1.2-2.6.8.4 2.1-2.8-1-2.8 1 .4-2.1-2.6-.8 2-1.2-1.2-2.6 2.9.7z" fill="#FF0000" />
+        </svg>
+      );
+    case "AU":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#00008B" />
+          <rect width="13" height="9" fill="#012169" />
+          <path d="M6.5 0V9M0 4.5H13" stroke="#fff" strokeWidth="2.2" />
+          <path d="M6.5 0V9M0 4.5H13" stroke="#C8102E" strokeWidth="1.2" />
+          <circle cx="22" cy="6" r="1.2" fill="#fff" />
+          <circle cx="25" cy="11" r="1" fill="#fff" />
+          <circle cx="20" cy="14" r="1.2" fill="#fff" />
+        </svg>
+      );
+    case "SG":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="10" y="0" fill="#EF3340" />
+          <rect width="30" height="10" y="10" fill="#FFFFFF" />
+          <circle cx="7" cy="5" r="3" fill="#FFFFFF" />
+          <circle cx="8.2" cy="5" r="2.6" fill="#EF3340" />
+        </svg>
+      );
+    case "AE":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="7.5" height="20" x="0" fill="#FF0000" />
+          <rect width="22.5" height="6.67" x="7.5" y="0" fill="#00732F" />
+          <rect width="22.5" height="6.67" x="7.5" y="6.67" fill="#FFFFFF" />
+          <rect width="22.5" height="6.67" x="7.5" y="13.33" fill="#000000" />
+        </svg>
+      );
+    case "JP":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#FFFFFF" />
+          <circle cx="15" cy="10" r="5" fill="#BC002D" />
+        </svg>
+      );
+    case "FR":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="10" height="20" x="0" fill="#0055A4" />
+          <rect width="10" height="20" x="10" fill="#FFFFFF" />
+          <rect width="10" height="20" x="20" fill="#EF4135" />
+        </svg>
+      );
+    case "NL":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="6.67" y="0" fill="#AE1C28" />
+          <rect width="30" height="6.67" y="6.67" fill="#FFFFFF" />
+          <rect width="30" height="6.67" y="13.33" fill="#21468B" />
+        </svg>
+      );
+    case "SE":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#006AA7" />
+          <path d="M10 0V20M0 10H30" stroke="#FECC00" strokeWidth="3.5" />
+        </svg>
+      );
+    case "CH":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#DA291C" />
+          <path d="M15 4V16M9 10H21" stroke="#FFFFFF" strokeWidth="3.2" />
+        </svg>
+      );
+    case "BR":
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#009C3B" />
+          <polygon points="15,2.5 27,10 15,17.5 3,10" fill="#FFDF00" />
+          <circle cx="15" cy="10" r="3.8" fill="#002776" />
+        </svg>
+      );
+    default:
+      return (
+        <svg className={cls} viewBox="0 0 30 20" aria-hidden="true">
+          <rect width="30" height="20" fill="#0F766E" />
+          <circle cx="15" cy="10" r="5" fill="#99F6E4" />
+        </svg>
+      );
+  }
+}
+
 /* ── Global Companies & Countries ────────────────────────────── */
 const GLOBAL_COMPANIES = [
   { name: "Google", Logo: GoogleLogo, tag: "Tech Giant" },
@@ -978,7 +1111,7 @@ export default function LandingView() {
               Global Reach
             </span>
             <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
-              Used Across the World
+              Launched Across the World
             </h2>
             <p className="text-[#526176] text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
               Job seekers from over 30 countries use RoleFuse to land interviews faster.
@@ -997,40 +1130,34 @@ export default function LandingView() {
 
             <div className="flex animate-marquee-reverse gap-5 whitespace-nowrap">
               {[
-                { flag: "🇮🇳", name: "India" },
-                { flag: "🇺🇸", name: "USA" },
-                { flag: "🇬🇧", name: "UK" },
-                { flag: "🇩🇪", name: "Germany" },
-                { flag: "🇨🇦", name: "Canada" },
-                { flag: "🇦🇺", name: "Australia" },
-                { flag: "🇸🇬", name: "Singapore" },
-                { flag: "🇦🇪", name: "UAE" },
-                { flag: "🇯🇵", name: "Japan" },
-                { flag: "🇫🇷", name: "France" },
-                { flag: "🇧🇷", name: "Brazil" },
-                { flag: "🇵🇰", name: "Pakistan" },
-                { flag: "🇳🇱", name: "Netherlands" },
-                { flag: "🇸🇪", name: "Sweden" },
-                { flag: "🇿🇦", name: "South Africa" },
-                { flag: "🇧🇩", name: "Bangladesh" },
-                { flag: "🇵🇭", name: "Philippines" },
-                { flag: "🇮🇩", name: "Indonesia" },
-                { flag: "🇲🇾", name: "Malaysia" },
-                { flag: "🇨🇭", name: "Switzerland" },
+                { code: "IN", name: "India" },
+                { code: "US", name: "USA" },
+                { code: "GB", name: "UK" },
+                { code: "DE", name: "Germany" },
+                { code: "CA", name: "Canada" },
+                { code: "AU", name: "Australia" },
+                { code: "SG", name: "Singapore" },
+                { code: "AE", name: "UAE" },
+                { code: "JP", name: "Japan" },
+                { code: "FR", name: "France" },
+                { code: "BR", name: "Brazil" },
+                { code: "NL", name: "Netherlands" },
+                { code: "SE", name: "Sweden" },
+                { code: "CH", name: "Switzerland" },
               ]
                 .concat([
-                  { flag: "🇮🇳", name: "India" },
-                  { flag: "🇺🇸", name: "USA" },
-                  { flag: "🇬🇧", name: "UK" },
-                  { flag: "🇩🇪", name: "Germany" },
-                  { flag: "🇨🇦", name: "Canada" },
+                  { code: "IN", name: "India" },
+                  { code: "US", name: "USA" },
+                  { code: "GB", name: "UK" },
+                  { code: "DE", name: "Germany" },
+                  { code: "CA", name: "Canada" },
                 ])
-                .map(({ flag, name }, i) => (
+                .map(({ code, name }, i) => (
                   <div
                     key={i}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white border border-[#DCE7E9] text-[#111827] font-medium text-xs sm:text-sm hover:border-[#087F6E]/40 transition-all shrink-0 shadow-xs"
+                    className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white border border-[#DCE7E9] text-[#111827] font-medium text-xs sm:text-sm hover:border-[#087F6E]/40 transition-all shrink-0 shadow-xs"
                   >
-                    <span>{flag}</span>
+                    <CountryFlagSvg code={code} />
                     <span>{name}</span>
                   </div>
                 ))}
