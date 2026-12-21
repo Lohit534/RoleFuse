@@ -205,8 +205,8 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
         (prev) =>
           prev || {
             isOwner: isOwnerCached,
-            paidCredits: isOwnerCached ? 999999 : isProMaxCached ? 90 : 20,
-            freeRemaining: isOwnerCached ? 999999 : isProMaxCached ? 90 : 20,
+            paidCredits: isOwnerCached ? 999999 : isProMaxCached ? 60 : 20,
+            freeRemaining: isOwnerCached ? 999999 : isProMaxCached ? 60 : 20,
             freeUsed: 0,
             resetAt: new Date().toISOString(),
             planId: cachedPlan,
@@ -373,7 +373,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
   const isPremium =
     !isOwner && !isProMax && (credits?.planId === "premium" || credits?.isFirst50 || (credits?.paidCredits ?? 0) > 0);
   const isPaid = isOwner || isProMax || isPremium;
-  const totalFree = isOwner ? 9999 : isProMax ? 90 : isPremium ? 20 : 2;
+  const totalFree = isOwner ? 9999 : isProMax ? 60 : isPremium ? 20 : 2;
   const freeRemaining = isOwner ? 9999 : Math.min(totalFree, credits?.freeRemaining ?? totalFree);
 
   const planLabel = isOwner
@@ -410,7 +410,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
         badge: "PRO MAX",
         title: "Upgrade to Pro Max",
         description:
-          "Unlock 90 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
+          "Unlock 60 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
       });
     } else {
       useUpgradeModalStore.getState().openModal({
@@ -1281,7 +1281,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
 
                           {/* Progress dots: 20 dots for 20-credit Pro users, 90 dots for 90-credit Pro Max users */}
                           {(() => {
-                            const dotCount = isOwner ? 20 : isProMax ? 90 : isPremium ? 20 : 2;
+                            const dotCount = isOwner ? 20 : isProMax ? 60 : isPremium ? 20 : 2;
                             const filledCount = isOwner ? dotCount : Math.min(dotCount, Math.max(0, freeRemaining));
                             return (
                               <div className={`flex items-center ${isProMax ? "gap-[1px]" : "gap-1"} w-full overflow-hidden py-0.5`}>
@@ -1350,7 +1350,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                                       badge: "PRO MAX",
                                       title: "Upgrade to Pro Max",
                                       description:
-                                        "Unlock 90 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
+                                        "Unlock 60 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
                                     });
                                   }}
                                   className="bg-[#087F6E] hover:bg-[#065F53] text-white text-[9px] sm:text-[10px] font-black px-2 sm:px-2.5 py-0.5 rounded-full shadow-xs transition-all cursor-pointer shrink-0"

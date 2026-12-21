@@ -205,7 +205,7 @@ export default function BillingPage() {
   const totalLimit = isUnlimited
     ? 999999
     : activePlan === "promax" || activePlan === "team"
-    ? 90
+    ? 60
     : activePlan === "premium"
     ? 20
     : 2;
@@ -235,7 +235,7 @@ export default function BillingPage() {
   const planDisplayName = credits?.isOwner 
     ? "Developer Owner Account (Bypassed)"
     : activePlan === "promax" || activePlan === "team" 
-    ? "Pro Max (90 Optimizations / Mo)" 
+    ? "Pro Max (60 Optimizations / Mo)" 
     : activePlan === "premium" 
     ? "Premium Pro" 
     : "Free Career Tier";
@@ -436,7 +436,7 @@ export default function BillingPage() {
                 {/* Action Footer */}
                 <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-slate-200">
                   <span className="text-[11px] text-slate-500 text-center sm:text-left">
-                    {activePlan === "free" ? "Upgrade anytime to unlock 20 monthly optimizations or 90 with Pro Max." : "Need to upgrade or switch plans?"}
+                    {activePlan === "free" ? "Upgrade anytime to unlock 20 monthly optimizations or 60 with Pro Max." : "Need to upgrade or switch plans?"}
                   </span>
                   <Link href="/dashboard/pricing" className="w-full sm:w-auto">
                     <Button className="w-full sm:w-auto bg-[#087F6E] hover:bg-[#075E53] text-white font-bold text-xs h-9 rounded-md px-5 shadow-xs transition-colors cursor-pointer">

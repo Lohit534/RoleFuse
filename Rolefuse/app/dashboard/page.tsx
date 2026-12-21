@@ -1128,7 +1128,7 @@ export default function DashboardPage() {
         title: "All Credits Used — Please Upgrade",
         description:
           userPlan === "free"
-            ? "You have used your free optimizations (none remaining). Upgrade to Premium Pro (20 optimizations) or Pro Max (90 optimizations) to continue."
+            ? "You have used your free optimizations (none remaining). Upgrade to Premium Pro (20 optimizations) or Pro Max (60 optimizations) to continue."
             : `You have used all credits in your ${userPlan === "premium" ? "Premium Pro" : "Pro Max"} plan (none remaining). Upgrade or renew now to continue optimizing resumes.`,
       });
       return;
@@ -1465,7 +1465,7 @@ export default function DashboardPage() {
         useUpgradeModalStore.getState().openModal({
           badge: "PRO",
           title: "Roadmap Quota Reached",
-          description: `You have reached your monthly limit of ${limit} roadmaps for the ${userPlan === "premium" ? "Premium Pro" : "Pro Max"} plan. Upgrade to unlock more roadmaps and 90 optimizations/month.`,
+          description: `You have reached your monthly limit of ${limit} roadmaps for the ${userPlan === "premium" ? "Premium Pro" : "Pro Max"} plan. Upgrade to unlock more roadmaps and 60 optimizations/month.`,
         });
         return;
       }
@@ -1540,7 +1540,7 @@ export default function DashboardPage() {
         useUpgradeModalStore.getState().openModal({
           badge: "PRO",
           title: "Cover Letter Limit Reached",
-          description: `You have reached your limit of ${limit} cover letters for the ${userPlan === "free" ? "Free" : userPlan === "premium" ? "Premium Pro" : "Pro Max"} plan. Please upgrade to unlock more cover letters and 90 optimizations/month.`,
+          description: `You have reached your limit of ${limit} cover letters for the ${userPlan === "free" ? "Free" : userPlan === "premium" ? "Premium Pro" : "Pro Max"} plan. Please upgrade to unlock more cover letters and 60 optimizations/month.`,
         });
         return;
       }

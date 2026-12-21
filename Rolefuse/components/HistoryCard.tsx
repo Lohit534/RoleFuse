@@ -10,6 +10,7 @@ import { FileDown, Calendar, Building, ArrowUpRight, Loader2 } from "lucide-reac
 import { saveAs } from "file-saver";
 import { toast } from "react-hot-toast";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
+import { downloadTextAsPdf } from "@/lib/export/simple-pdf";
 import FreeExportModal from "@/components/FreeExportModal";
 
 const LinkedInIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -57,6 +58,15 @@ export default function HistoryCard({ resume, userPlan = "free", onSelect }: His
       });
 
       if (!response.ok) {
+        const textFallback = resume.optimizedText || resume.originalText;
+        if (format === "pdf" && textFallback) {
+          await downloadTextAsPdf({
+            title: resume.jobTitle || "Optimized Resume",
+            body: textFallback,
+            filename: `${resume.jobTitle?.replace(/\s+/g, "-") || "resume"}-optimized.pdf`,
+          });
+          return;
+        }
         const errData = await response.json().catch(() => null);
         throw new Error(errData?.error || `Failed to export ${format.toUpperCase()} file.`);
       }

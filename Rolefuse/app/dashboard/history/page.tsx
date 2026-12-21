@@ -1890,7 +1890,7 @@ export default function HistoryPage() {
               (creditsData.planId === "promax" ||
                 cachedPlan === "promax" ||
                 creditsData.billingCycle === "admin_promax" ||
-                (creditsData.paidCredits >= 90 && creditsData.paidCredits < 900000));
+                (creditsData.paidCredits >= 60 && creditsData.paidCredits < 900000));
             const isPremium =
               !isOwner &&
               !isProMax &&

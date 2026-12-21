@@ -279,7 +279,7 @@ export async function GET(request: NextRequest) {
         creditRow.billingCycle = "monthly";
         creditRow.expiresAt = targetExpiryStr;
         paidCredits = PRO_MAX_CREDITS_PER_MONTH;
-        logger.info(`[credits] Initialized Pro Max plan (90 credits, expires ${targetExpiryStr}) for ${userEmail}`);
+        logger.info(`[credits] Initialized Pro Max plan (60 credits, expires ${targetExpiryStr}) for ${userEmail}`);
       } else {
         paidCredits = creditRow.paidCredits;
         if (creditRow.expiresAt !== targetExpiryStr) {
@@ -337,7 +337,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Auto-heal ONLY for non-paying users: If user has legacy abnormal credits (>20 and <90) and is not promax, clamp DB to 20 Pro credits
-    if (!isAdminPromax && !isExpired && creditRow.paidCredits > 20 && creditRow.paidCredits < 90 && !isPaidProMax) {
+    if (!isAdminPromax && !isExpired && creditRow.paidCredits > 20 && creditRow.paidCredits < 60 && !isPaidProMax) {
       if (creditRow.paidCredits !== PRO_CREDITS_PER_MONTH) {
         await admin
           .from("Credit")
@@ -369,7 +369,7 @@ export async function GET(request: NextRequest) {
     if (isNewMonth && creditRow?.id) {
       freeUsed = 0;
       if (!isExpired && (isPaidProMax || isAdminPromax)) {
-        paidCredits = PRO_MAX_CREDITS_PER_MONTH; // 90
+        paidCredits = PRO_MAX_CREDITS_PER_MONTH; // 60
       } else if (isAdminFree || isExpired) {
         paidCredits = 0;
       } else if (!isExpired && (isPaidPremium || isAdminPremium || isFirst50)) {
@@ -395,7 +395,7 @@ export async function GET(request: NextRequest) {
       planId = "promax";
     } else if (isAdminFree || isExpired) {
       planId = "free";
-    } else if (isPaidProMax || isAdminPromax || (paidCredits >= 90 && paidCredits < 900000 && !isExpired)) {
+    } else if (isPaidProMax || isAdminPromax || (paidCredits >= 60 && paidCredits < 900000 && !isExpired)) {
       planId = "promax";
     } else if ((paidCredits > 0 || isFirst50 || isAdminPremium || isPaidPremium) && !isExpired) {
       planId = "premium";

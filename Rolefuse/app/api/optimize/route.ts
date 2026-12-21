@@ -325,7 +325,7 @@ export async function POST(request: NextRequest) {
 
           freeUsed = isNewMonth ? 0 : (creditRow.freeUsed || 0);
           paidCredits = isNewMonth
-            ? (creditRow.paidCredits >= 90 ? PRO_MAX_CREDITS_PER_MONTH : ((creditRow.paidCredits > 0 || isFirst50) ? PRO_CREDITS_PER_MONTH : 0))
+            ? (creditRow.paidCredits >= 60 ? PRO_MAX_CREDITS_PER_MONTH : ((creditRow.paidCredits > 0 || isFirst50) ? PRO_CREDITS_PER_MONTH : 0))
             : (creditRow.paidCredits ?? (isFirst50 ? PRO_CREDITS_PER_MONTH : 0));
 
           if (isNewMonth) {
@@ -347,16 +347,18 @@ export async function POST(request: NextRequest) {
               creditRow.billingCycle === "admin_promax" ||
               creditRow.billingCycle === "admin_premium" ||
               creditRow.billingCycle === "monthly" ||
+              creditRow.billingCycle === "quarterly" ||
+              creditRow.billingCycle === "daypass_24h" ||
               creditRow.billingCycle === "yearly" ||
               isFirst50;
 
             if (isPaidPlan && (creditRow.paidCredits > 0 || isFirst50)) {
               if (paidCredits <= 0) {
-                throw new Error("You have used all credits in your plan. Please upgrade to Pro Max (90 credits) or wait for your next billing cycle to continue.");
+                throw new Error("You have used all credits in your plan. Please upgrade to Pro Max (60 credits) or wait for your next billing cycle to continue.");
               }
             } else {
               if (freeUsed >= FREE_CREDITS_PER_MONTH) {
-                throw new Error(`Monthly limit of ${FREE_CREDITS_PER_MONTH} free optimizations reached. Please upgrade to Premium Pro (20 credits) or Pro Max (90 credits) to continue.`);
+                throw new Error(`Monthly limit of ${FREE_CREDITS_PER_MONTH} free optimizations reached. Please upgrade to Premium Pro (20 credits) or Pro Max (60 credits) to continue.`);
               }
             }
           }
@@ -692,7 +694,10 @@ export async function POST(request: NextRequest) {
               Array.from(extractKeywords(aiResult.resume || enrichedResumeText)).map(k => k.toLowerCase())
             );
             const missingJdKeywords = jdAllKeywords.filter(k => !resumeKeywordsLower.has(k.toLowerCase()));
-            const allMissingToInject = Array.from(new Set([...missingTechTerms, ...missingFromOptimized, ...missingJdKeywords]));
+            const droppedOriginalKeywords = (scoreBefore.foundKeywords || []).filter(
+              k => isTechnicalKeyword(k) && !resumeKeywordsLower.has(k.toLowerCase())
+            );
+            const allMissingToInject = Array.from(new Set([...missingTechTerms, ...missingFromOptimized, ...missingJdKeywords, ...droppedOriginalKeywords]));
 
             aiResult.resume = enrichResumeATSQuality(
               aiResult.resume || enrichedResumeText,
@@ -771,6 +776,20 @@ export async function POST(request: NextRequest) {
 
             // Recompute scoreAfter on the EXACT final sanitized resume so Optimize and ATS Checker match 100%
             scoreAfter = await scoreResume(aiResult.resume, jobDescription);
+            if (scoreAfter.overall < (scoreBefore.overall || 0)) {
+              const postSanitizeMissing = Array.from(new Set([
+                ...(scoreAfter.missingKeywords || []).filter(isTechnicalKeyword),
+                ...(scoreBefore.foundKeywords || []).filter(isTechnicalKeyword),
+              ]));
+              aiResult.resume = enrichResumeATSQuality(
+                aiResult.resume,
+                jobDescription,
+                postSanitizeMissing,
+                jobTitle
+              );
+              aiResult.resume = sanitizeOptimizedResume(aiResult.resume, enrichedResumeText, userAnswers);
+              scoreAfter = await scoreResume(aiResult.resume, jobDescription);
+            }
             scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
             scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
             const resumeTech = extractTechTerms(resumeText || "");

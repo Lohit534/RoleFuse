@@ -186,7 +186,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     !isOwner &&
     !isProMax &&
     (credits?.planId === "premium" || credits?.isFirst50 || (credits?.paidCredits ?? 0) > 0);
-  const totalFree = isOwner ? 9999 : isProMax ? 90 : isPremium ? 20 : 2;
+  const totalFree = isOwner ? 9999 : isProMax ? 60 : isPremium ? 20 : 2;
   const freeRemaining = isOwner ? 9999 : Math.min(totalFree, credits?.freeRemaining ?? totalFree);
   const planLabel = isOwner
     ? "Owner Unlimited"
@@ -226,7 +226,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         badge: "PRO MAX",
         title: "Upgrade to Pro Max",
         description:
-          "Unlock 90 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
+          "Unlock 60 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
       });
     } else {
       useUpgradeModalStore.getState().openModal({
@@ -708,7 +708,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                     </div>
 
                     {(() => {
-                      const dotCount = isOwner ? 20 : isProMax ? 90 : isPremium ? 20 : 2;
+                      const dotCount = isOwner ? 20 : isProMax ? 60 : isPremium ? 20 : 2;
                       const filledCount = isOwner
                         ? dotCount
                         : Math.min(dotCount, Math.max(0, freeRemaining));
@@ -775,7 +775,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                                 badge: "PRO MAX",
                                 title: "Upgrade to Pro Max",
                                 description:
-                                  "Unlock 90 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
+                                  "Unlock 60 AI optimizations every month, priority ATS scoring, and high-performance resume analysis.",
                               });
                             }}
                             className="bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full transition-colors cursor-pointer shrink-0"

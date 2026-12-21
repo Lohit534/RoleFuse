@@ -24,6 +24,7 @@ import {
 } from "@/lib/export/pdf-document";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 import FreeExportModal from "@/components/FreeExportModal";
+import { downloadTextAsPdf } from "@/lib/export/simple-pdf";
 import { generateUUID } from "@/lib/utils";
 import { extractProfileUrls } from "@/lib/resume/normalize";
 
@@ -196,6 +197,14 @@ export default function ResumeViewer({
       });
 
       if (!response.ok) {
+        if (text && text.trim()) {
+          await downloadTextAsPdf({
+            title: jobTitle || "Optimized Resume",
+            body: text,
+            filename: getCleanExportFilename(text, ".pdf", jobTitle),
+          });
+          return;
+        }
         const errData = await response.json().catch(() => null);
         throw new Error(errData?.error || "PDF download failed");
       }

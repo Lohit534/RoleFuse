@@ -8,7 +8,7 @@ import { showSiteMessage } from "@/store/useSiteMessageStore";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 
 const TABLE_ROWS = [
-  { feature: "Improvements / month", free: "2", pro: "20 / 90" },
+  { feature: "Improvements / month", free: "2", pro: "20 / 60" },
   { feature: "ATS score & analysis", free: "✓", pro: "✓" },
   { feature: "Live preview", free: "✓", pro: "✓" },
   { feature: "PDF & DOCX download", free: "—", pro: "✓" },
@@ -46,7 +46,7 @@ export default function UpgradePaywallModal() {
               .then(res => res.json())
               .then(data => {
                 if (data.isOwner) setActivePlan("owner");
-                else if (data.paidCredits >= 90) setActivePlan("promax");
+                else if (data.paidCredits >= 60) setActivePlan("promax");
                 else if (data.paidCredits > 0) setActivePlan("premium");
                 else setActivePlan("free");
               })
@@ -152,7 +152,7 @@ export default function UpgradePaywallModal() {
             ? "24-Hour Day Pass (5 Credits + No Watermark)"
             : planId === "premium"
               ? "RoleFuse Premium Pro (20 Optimizations)"
-              : "RoleFuse Pro Max (90 Optimizations)",
+              : "RoleFuse Pro Max (60 Optimizations)",
         image: "/logo.png",
         order_id: orderData.orderId,
         prefill: {
@@ -193,7 +193,7 @@ export default function UpgradePaywallModal() {
               "success",
               planId === "daypass"
                 ? `Payment successful! 24-Hour Day Pass activated with ${verifyData.paidCredits ?? 5} credits.`
-                : `Payment successful! Upgraded to ${planId === "promax" ? "Pro Max" : "Premium Pro"} (${verifyData.paidCredits ?? (planId === "promax" ? 90 : 20)} credits active).`
+                : `Payment successful! Upgraded to ${planId === "promax" ? "Pro Max" : "Premium Pro"} (${verifyData.paidCredits ?? (planId === "promax" ? 60 : 20)} credits active).`
             );
             closeModal();
           } catch (err: any) {
@@ -543,7 +543,7 @@ export default function UpgradePaywallModal() {
                 <ul className="space-y-1.5 text-xs text-slate-700 font-medium">
                   <li className="flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5 text-[#0d6e5a] shrink-0" />
-                    <span>90 AI resume optimizations per month</span>
+                    <span>60 AI resume optimizations per month</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5 text-[#0d6e5a] shrink-0" />

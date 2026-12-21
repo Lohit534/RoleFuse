@@ -150,7 +150,7 @@ export async function resolveUserPlan(user: {
     isPaidProMax ||
     isAdminPromax ||
     creditRow?.planId === "promax" ||
-    (paidCredits >= 90 && paidCredits < 900000)
+    (paidCredits >= 60 && paidCredits < 900000)
   ) {
     planId = "promax";
   } else if (

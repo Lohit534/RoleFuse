@@ -15,7 +15,7 @@ import crypto from "crypto";
 const PLAN_CREDITS: Record<string, number> = {
   daypass: 5,
   premium: 20,
-  promax:  90,
+  promax:  60,
 };
 
 // Plan → INR amount mapping (monthly / one-time)

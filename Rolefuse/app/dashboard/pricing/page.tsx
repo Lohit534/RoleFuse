@@ -102,7 +102,7 @@ const PLANS: Plan[] = [
     annualCharged: "₹157/mo (3 mo + 1 mo free)",
     description: "For active career changers needing maximum optimization power, LinkedIn optimization, and AI cover letters.",
     features: [
-      "90 AI resume optimizations per month",
+      "60 AI resume optimizations per month",
       "Unlimited PDF + DOCX downloads",
       "Skills learning roadmap (15/month)",
       "Build up to 40 resumes from scratch",
@@ -314,7 +314,7 @@ export default function PricingPage() {
           localStorage.setItem(`fastHire_plan_${userId}`, plan.id);
           setCurrentPlan(plan.id);
 
-          const limitValue = plan.id === "premium" ? 20 : plan.id === "promax" ? 90 : 2;
+          const limitValue = plan.id === "premium" ? 20 : plan.id === "promax" ? 60 : 2;
           const creditsObject = {
             freeUsed: 0,
             paidCredits: limitValue,
@@ -519,7 +519,7 @@ export default function PricingPage() {
           localStorage.setItem(`fastHire_planDate_${userId}`, new Date().toISOString());
           setCurrentPlan(selectedPlan.id);
 
-          const limitValue = selectedPlan.id === "premium" ? 20 : selectedPlan.id === "promax" ? 90 : 2;
+          const limitValue = selectedPlan.id === "premium" ? 20 : selectedPlan.id === "promax" ? 60 : 2;
           const creditsObject = {
             freeUsed: 0,
             paidCredits: limitValue,

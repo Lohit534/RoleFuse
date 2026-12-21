@@ -202,7 +202,7 @@ export default function SupportChatbot() {
           const creds = await credRes.json();
           if (creds.isOwner) {
             setActivePlan("owner");
-          } else if (creds.paidCredits >= 90) {
+          } else if (creds.paidCredits >= 60) {
             setActivePlan("promax");
           } else if (creds.paidCredits > 0) {
             setActivePlan("premium");

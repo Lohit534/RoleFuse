@@ -96,7 +96,7 @@ function getSmartContextualAnswer(question: string): string {
       "RoleFuse offers 3 simple, transparent plans:\n\n" +
       "• Free Tier: Free monthly optimizations, standard ATS score breakdown, and instant resume preview.\n" +
       "• Premium Pro (₹99/month or ₹1,188/yr charged annually): 20 resume optimizations/month, full keyword gap analysis, all resume templates, and PDF & DOCX downloads.\n" +
-      "• Pro Max (₹199/month or ₹2,388/yr charged annually): 90 AI resume optimizations/month, AI bullet point rewriter, priority ATS processing, 24/7 AI Assistant, and official GST tax invoices.\n\n" +
+      "• Pro Max (₹199/month or ₹627/4 months with 1 month free): 60 AI resume optimizations/month, AI bullet point rewriter, priority ATS processing, 24/7 AI Assistant, and official GST tax invoices.\n\n" +
       "All plans are processed securely via Razorpay with 5% GST."
     );
   }
@@ -252,7 +252,7 @@ export async function POST(request: NextRequest) {
           if (validUntil > now) {
             isPaidProMax = true;
             if (currentPaidCredits === 0 && !creditRow?.expiresAt) {
-              currentPaidCredits = 90;
+              currentPaidCredits = 60;
             }
           } else {
             isExpired = true;
@@ -288,13 +288,13 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // STRICT: AI Chat is exclusively a Pro Max feature (requires 90 credits or admin_promax or active Pro Max plan)
+      // STRICT: AI Chat is exclusively a Pro Max feature (requires 60 credits or admin_promax or active Pro Max plan)
       // Premium (20 credits) users do NOT have access to AI Chat
       const hasProMaxAccess =
         isAdminPromax ||
         isPaidProMax ||
         (currentPaidCredits > 0 && !creditRow?.billingCycle?.includes("premium") && creditRow?.billingCycle !== "admin_premium") ||
-        currentPaidCredits >= 90;
+        currentPaidCredits >= 60;
 
       if (!hasProMaxAccess) {
         const isPremiumUser = isAdminPremium || currentPaidCredits > 0;
@@ -399,7 +399,7 @@ You must answer questions based on the following platform rules. NEVER invent pr
 2. Plans & Pricing:
 - Free Tier: Free monthly optimizations, standard ATS score, instant preview. (Users who didn't pay are on this plan).
 - Premium Pro (₹99/month or ₹1,188/yr charged annually): 20 optimizations/month, full keyword gap, all templates, PDF/DOCX downloads.
-- Pro Max (₹199/month or ₹2,388/yr charged annually): 90 optimizations/month, AI bullet rewriter, priority ATS processing, 24/7 AI Assistant.
+- Pro Max (₹199/month or ₹627/4 months): 60 optimizations/month, AI bullet rewriter, priority ATS processing, 24/7 AI Assistant.
 - Option 3 Rollover on Renewal: When an active subscription ends without immediate renewal, remaining unused credits are securely banked. As soon as you renew, your rollover credits are unlocked and added to your new cycle!
 - All plans are one-time payments. No recurring debits. Users upgrade securely via the Pricing page.
 

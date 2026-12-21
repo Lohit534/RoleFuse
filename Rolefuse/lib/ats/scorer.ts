@@ -18,7 +18,8 @@ export const COMMON_TITLES = [
   "Java Developer", "Java Backend Developer", "Python Developer", "Python Backend Developer",
   "Product Manager", "Project Manager", "Business Analyst", "System Administrator",
   "DevOps Engineer", "QA Engineer", "Mobile Developer", "UI/UX Designer",
-  "Software Developer", "Web Developer", "Android Developer", "iOS Developer",
+  "Software Developer", "Application Developer", "Associate Software Engineer", "Junior Software Engineer",
+  "Software Development Engineer", "Web Developer", "Android Developer", "iOS Developer",
   "Site Reliability Engineer", "Security Engineer", "Solutions Architect",
   "Network Product Support Engineer", "Product Support Engineer", "Network Support Engineer",
   "Technical Support Engineer", "Support Engineer", "Network Engineer", "Systems Engineer",
@@ -257,7 +258,7 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
         ["machine learning", "ml", "artificial intelligence"],
         ["generative ai", "genai", "llm", "large language"],
         ["data science", "data scientist", "data analyst", "data engineer"],
-        ["backend", "java developer", "python developer", "software developer"],
+        ["backend", "java developer", "python developer", "software developer", "application developer"],
         ["frontend", "react developer", "web developer", "ui engineer"],
         ["full stack", "fullstack", "software engineer"],
         ["devops", "cloud", "sre", "infrastructure"],
@@ -275,13 +276,29 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
       }
     }
 
-    // Dynamic role matching from JD header/lines (e.g. "Network Product Support Engineer")
+    // Dynamic role matching from JD header/lines (works across ALL industries & roles)
     if (titleScore < 20) {
-      const roleHeaderMatch = jdLower.match(/(?:role|position|job\s*title|looking\s*for\s*a|hiring\s*(?:for)?\s*a?)[:\s]+([a-z0-9\s\/\-&]+?)(?:\n|,|\.|\()/i);
-      if (roleHeaderMatch && roleHeaderMatch[1]) {
-        const detectedRole = roleHeaderMatch[1].trim();
-        if (detectedRole.length > 3 && detectedRole.length < 50 && resumeLower.includes(detectedRole)) {
+      const roleHeaderMatch = jdLower.match(/(?:role|position|job\s*title|looking\s*for\s*a|hiring\s*(?:for)?\s*a?|title)\s*[:\-]?\s*([a-z0-9\s\/\-&]+?)(?:\n|,|\.|\()/i);
+      const firstMeaningfulLine = (jobDescription || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim().toLowerCase())
+        .find((l) => l.length >= 4 && l.length <= 60 && !/^(about|we are|overview|summary|requirements|responsibilities|job description)/i.test(l));
+      const candidateRole = (roleHeaderMatch?.[1] || firstMeaningfulLine || "").trim();
+      if (candidateRole.length > 3 && candidateRole.length < 55) {
+        if (resumeLower.includes(candidateRole)) {
           titleScore = 25;
+        } else {
+          const roleTokens = candidateRole
+            .split(/[^a-z0-9]+/)
+            .filter((w) => w.length >= 3 && !/^(and|the|for|with|role|position|job|title|senior|junior|lead|intern)$/i.test(w));
+          if (roleTokens.length > 0) {
+            const matchedRoleTokens = roleTokens.filter((w) => resumeLower.includes(w));
+            if (matchedRoleTokens.length === roleTokens.length) {
+              titleScore = 24;
+            } else if (matchedRoleTokens.length >= Math.ceil(roleTokens.length / 2)) {
+              titleScore = 18;
+            }
+          }
         }
       }
     }

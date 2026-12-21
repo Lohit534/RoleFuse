@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Credit-wise check on 90 credits pool: LinkedIn Profile Optimization requires 2 credits
+      // Credit-wise check on 60 credits pool: LinkedIn Profile Optimization requires 2 credits
       const currentCredits = userCreditRow?.paidCredits ?? 0;
       if (currentCredits < 2) {
         return NextResponse.json(

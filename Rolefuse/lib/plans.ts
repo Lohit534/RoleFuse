@@ -52,7 +52,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   },
   promax: {
     label: "Pro Max",
-    optimizationsPerMonth: 90,
+    optimizationsPerMonth: 60,
     resumeDownloads: Infinity,
     coverLettersPerMonth: 15,
     coverLetterDownloads: Infinity,
