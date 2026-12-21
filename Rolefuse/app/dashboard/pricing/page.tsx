@@ -72,10 +72,10 @@ const PLANS: Plan[] = [
     id: "premium",
     name: "Premium Pro",
     priceMonthly: "₹104",
-    priceYearly: "₹1,247",
+    priceYearly: "₹312",
     periodMonthly: "month",
-    periodYearly: "year",
-    annualCharged: "₹104/month incl. GST",
+    periodYearly: "4 months",
+    annualCharged: "₹78/mo (3 mo + 1 mo free)",
     description: "For active job hunters targeting multiple roles.",
     features: [
       "20 AI resume optimizations per month",
@@ -96,10 +96,10 @@ const PLANS: Plan[] = [
     id: "promax",
     name: "Pro Max",
     priceMonthly: "₹209",
-    priceYearly: "₹2,507",
+    priceYearly: "₹627",
     periodMonthly: "month",
-    periodYearly: "year",
-    annualCharged: "₹209/month incl. GST",
+    periodYearly: "4 months",
+    annualCharged: "₹157/mo (3 mo + 1 mo free)",
     description: "For active career changers needing maximum optimization power, LinkedIn optimization, and AI cover letters.",
     features: [
       "90 AI resume optimizations per month",
@@ -169,7 +169,7 @@ export default function PricingPage() {
   const [userEmail, setUserEmail] = useState<string>("");
   const [authLoading, setAuthLoading] = useState(true);
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "quarterly">("monthly");
   const [isOwner, setIsOwner] = useState(false);
   const [isFirst50, setIsFirst50] = useState(false);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
@@ -201,12 +201,12 @@ export default function PricingPage() {
   const { mounted: offerMounted, status: offerStatus, msLeft: offerMsLeft, offer } = useOffer();
   const isOfferActive = offerMounted && offerStatus === "active";
 
-  // Sync billingCycle with ?billing=yearly in URL
+  // Sync billingCycle with ?billing=quarterly in URL
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("billing") === "yearly") {
-      setBillingCycle("yearly");
+    if (params.get("billing") === "quarterly" || params.get("billing") === "3months") {
+      setBillingCycle("quarterly");
     }
   }, []);
 
@@ -223,22 +223,27 @@ export default function PricingPage() {
     };
   }, []);
 
-  // Initialize and load plan state
+  // Initialize and load plan state (fast session check + credits fetch with PricingSkeleton shimmer)
   useEffect(() => {
     async function checkUser() {
       try {
-        const { data, error } = await supabase.auth.getUser();
-        if (error || !data?.user) {
-          setUserId(null);
-          setCurrentPlan(null);
-          setAuthLoading(false);
-          return;
+        const { data: sessionData } = await supabase.auth.getSession();
+        let activeUser = sessionData?.session?.user ?? null;
+        if (!activeUser) {
+          const { data, error } = await supabase.auth.getUser();
+          if (error || !data?.user) {
+            setUserId(null);
+            setCurrentPlan(null);
+            setAuthLoading(false);
+            return;
+          }
+          activeUser = data.user;
         }
-        setUserId(data.user.id);
-        if (data.user.email) setUserEmail(data.user.email);
+        setUserId(activeUser.id);
+        if (activeUser.email) setUserEmail(activeUser.email);
 
         // Pre-load cached plan immediately; keep default "monthly" unless ?billing=yearly is in URL
-        const cachedPlan = localStorage.getItem(`fastHire_plan_${data.user.id}`);
+        const cachedPlan = localStorage.getItem(`fastHire_plan_${activeUser.id}`);
         if (cachedPlan) {
           setCurrentPlan(cachedPlan);
         }
@@ -262,7 +267,7 @@ export default function PricingPage() {
               plan = apiCredits.planId || cachedPlan || "free";
             }
             
-            localStorage.setItem(`fastHire_plan_${data.user.id}`, plan);
+            localStorage.setItem(`fastHire_plan_${activeUser.id}`, plan);
             setCurrentPlan(plan);
           } else {
             const plan = cachedPlan || "free";
@@ -428,30 +433,36 @@ export default function PricingPage() {
                 throw new Error(errData.error || "Payment verification failed.");
               }
 
-              // 4. Update local state
+              const verifyData = await verifyRes.json().catch(() => ({}));
+
+              // 4. Update local state & broadcast live credits update
               localStorage.setItem(`fastHire_plan_${userId}`, selectedPlan.id);
               localStorage.setItem(`fastHire_billingCycle_${userId}`, billingCycle);
               localStorage.setItem(`fastHire_planDate_${userId}`, new Date().toISOString());
               setCurrentPlan(selectedPlan.id);
 
-              const limitValue = selectedPlan.id === "premium" ? 15 : 999999;
-              const creditsObject = {
-                freeUsed: 0,
-                paidCredits: limitValue,
-                freeRemaining: limitValue,
-                resetAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-              };
-              localStorage.setItem(`fastHire_mockCredits_${userId}`, JSON.stringify(creditsObject));
+              const limitValue = typeof verifyData.paidCredits === "number"
+                ? verifyData.paidCredits
+                : selectedPlan.id === "premium" ? 20 : 90;
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(
+                  new CustomEvent("credits-updated", { detail: { creditsRemaining: limitValue } })
+                );
+              }
+              showSiteMessage(
+                "success",
+                `Payment successful! ${selectedPlan.name} activated with ${limitValue} credits.`
+              );
 
               setIsCheckoutOpen(false);
 
               // Set rich success confirmation details
-              const calculatedAmount = selectedPlan.id === "premium" ? (billingCycle === "monthly" ? 104 : 1247) : (billingCycle === "monthly" ? 209 : 2507);
+              const calculatedAmount = selectedPlan.id === "premium" ? (billingCycle === "monthly" ? 104 : 312) : (billingCycle === "monthly" ? 209 : 627);
               setSuccessDetails({
                 planName: selectedPlan.name,
                 planId: selectedPlan.id,
                 amount: calculatedAmount,
-                cycle: billingCycle === "monthly" ? "30 Days Access (Monthly)" : "365 Days Access (Yearly)",
+                cycle: billingCycle === "monthly" ? "30 Days Access (Monthly)" : "120 Days Access (3 Months + 1 Month Free)",
                 paymentId: response.razorpay_payment_id || "pay_verified",
               });
             } catch (err: any) {
@@ -473,7 +484,7 @@ export default function PricingPage() {
                   body: JSON.stringify({
                     planId: selectedPlan.id,
                     billingCycle,
-                    price: billingCycle === "yearly" ? `${selectedPlan.priceYearly}/yr` : `${selectedPlan.priceMonthly}/mo`,
+                    price: billingCycle === "quarterly" ? `${selectedPlan.priceYearly}/4mo` : `${selectedPlan.priceMonthly}/mo`,
                     email: userEmail,
                     name: userName,
                   }),
@@ -519,12 +530,12 @@ export default function PricingPage() {
 
           setIsCheckoutOpen(false);
 
-          const calculatedAmount = selectedPlan.id === "premium" ? (billingCycle === "monthly" ? 104 : 1247) : (billingCycle === "monthly" ? 209 : 2507);
+          const calculatedAmount = selectedPlan.id === "premium" ? (billingCycle === "monthly" ? 104 : 312) : (billingCycle === "monthly" ? 209 : 627);
           setSuccessDetails({
             planName: selectedPlan.name,
             planId: selectedPlan.id,
             amount: calculatedAmount,
-            cycle: billingCycle === "monthly" ? "30 Days Access (Monthly)" : "365 Days Access (Yearly)",
+            cycle: billingCycle === "monthly" ? "30 Days Access (Monthly)" : "120 Days Access (3 Months + 1 Month Free)",
             paymentId: "pay_simulated_" + Date.now().toString().slice(-8),
           });
         } catch (err: any) {
@@ -540,15 +551,15 @@ export default function PricingPage() {
     setOpenFAQIndex(openFAQIndex === idx ? null : idx);
   };
 
-  const handleBillingCycleChange = (cycle: "monthly" | "yearly") => {
+  const handleBillingCycleChange = (cycle: "monthly" | "quarterly") => {
     setBillingCycle(cycle);
     if (userId) {
       localStorage.setItem(`fastHire_billingCycle_${userId}`, cycle);
     }
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      if (cycle === "yearly") {
-        url.searchParams.set("billing", "yearly");
+      if (cycle === "quarterly") {
+        url.searchParams.set("billing", "quarterly");
       } else {
         url.searchParams.delete("billing");
       }
@@ -726,20 +737,18 @@ export default function PricingPage() {
                 </button>
                 <button
                   type="button"
-                  aria-pressed={billingCycle === "yearly"}
-                  onClick={() => handleBillingCycleChange("yearly")}
+                  aria-pressed={billingCycle === "quarterly"}
+                  onClick={() => handleBillingCycleChange("quarterly")}
                   className={`text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
-                    billingCycle === "yearly"
+                    billingCycle === "quarterly"
                       ? "bg-white text-slate-900 border border-slate-200"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <span>Yearly</span>
-                  {maxYearlySavePercent > 0 && (
-                    <Badge className="bg-teal-50 border border-teal-200 text-teal-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-md">
-                      Save {maxYearlySavePercent}%
-                    </Badge>
-                  )}
+                  <span>3 Months</span>
+                  <Badge className="bg-teal-50 border border-teal-200 text-teal-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-md">
+                    1 Month Free
+                  </Badge>
                 </button>
               </div>
             </div>
@@ -762,12 +771,12 @@ export default function PricingPage() {
             const isRecommended = Boolean(plan.popular);
 
             const monthlyNum = parsePlanAmount(plan.priceMonthly);
-            const yearlyNum = parsePlanAmount(plan.priceYearly);
+            const quarterlyNum = parsePlanAmount(plan.priceYearly);
             const perMonthNum =
-              billingCycle === "yearly" && yearlyNum > 0
-                ? Math.round(yearlyNum / 12)
+              billingCycle === "quarterly" && quarterlyNum > 0
+                ? Math.round(quarterlyNum / 4)
                 : monthlyNum;
-            const billedYearlyNum = yearlyNum > 0 ? yearlyNum : monthlyNum * 12;
+            const billedQuarterlyNum = quarterlyNum > 0 ? quarterlyNum : monthlyNum * 3;
 
             const showOfferOnCard = isOfferActive && plan.id === "promax";
 
@@ -822,9 +831,9 @@ export default function PricingPage() {
                         </span>
                       </div>
 
-                      {billingCycle === "yearly" && isPaidPlan ? (
+                      {billingCycle === "quarterly" && isPaidPlan ? (
                         <p className="text-xs text-slate-500">
-                          billed {formatINR(billedYearlyNum)} per year (incl. 5% GST)
+                          billed {formatINR(billedQuarterlyNum)} for 4 months (3 + 1 free, incl. 5% GST)
                         </p>
                       ) : (
                         isPaidPlan && (
@@ -896,6 +905,90 @@ export default function PricingPage() {
               </div>
             );
           })}
+        </ScrollFadeIn>
+
+        {/* ₹10 One-Time 24-Hour Day Pass */}
+        <ScrollFadeIn className="max-w-5xl mx-auto w-full">
+          <div className="rounded-2xl border-2 border-rose-400/70 bg-gradient-to-r from-amber-50 via-rose-50 to-indigo-50 p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 text-white text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                One-Time 24-Hour Day Pass
+              </div>
+              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                Try Full Access for Just ₹10 <span className="text-xs font-semibold text-rose-600">(Valid 24 Hours)</span>
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600">
+                Get <strong>5 AI Resume Optimizations</strong> + <strong>Watermark-Free PDF &amp; DOCX Downloads</strong> for 24 hours. No subscription or auto-renewal.
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={async () => {
+                if (!userId) {
+                  router.push("/auth/login?redirect=/dashboard/pricing");
+                  return;
+                }
+                setCheckoutLoading(true);
+                try {
+                  const orderRes = await fetch("/api/payment/create-order", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ planId: "daypass", billingCycle: "onetime" }),
+                  });
+                  const orderData = await orderRes.json().catch(() => ({}));
+                  if (!orderRes.ok) throw new Error(orderData?.error || "Failed to initiate ₹10 Day Pass.");
+                  const options = {
+                    key: orderData.keyId,
+                    amount: orderData.amount,
+                    currency: orderData.currency || "INR",
+                    name: "RoleFuse",
+                    description: "24-Hour Day Pass (5 Credits + No Watermark)",
+                    order_id: orderData.orderId,
+                    prefill: { email: userEmail || undefined },
+                    theme: { color: "#087F6E" },
+                    handler: async (response: any) => {
+                      const verifyRes = await fetch("/api/payment/verify", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          razorpay_order_id: response.razorpay_order_id,
+                          razorpay_payment_id: response.razorpay_payment_id,
+                          razorpay_signature: response.razorpay_signature,
+                          planId: "daypass",
+                          billingCycle: "onetime",
+                        }),
+                      });
+                      if (!verifyRes.ok) {
+                        showSiteMessage("error", "Payment verification failed.");
+                        setCheckoutLoading(false);
+                        return;
+                      }
+                      const verifyData = await verifyRes.json().catch(() => ({}));
+                      localStorage.setItem(`fastHire_plan_${userId}`, "premium");
+                      setCurrentPlan("premium");
+                      window.dispatchEvent(
+                        new CustomEvent("credits-updated", {
+                          detail: { creditsRemaining: typeof verifyData.paidCredits === "number" ? verifyData.paidCredits : 5 },
+                        })
+                      );
+                      showSiteMessage("success", `Payment successful! 24-Hour Day Pass activated with ${verifyData.paidCredits ?? 5} credits.`);
+                      setCheckoutLoading(false);
+                    },
+                    modal: { ondismiss: () => setCheckoutLoading(false) },
+                  };
+                  const rzp = new (window as any).Razorpay(options);
+                  rzp.open();
+                } catch (err: any) {
+                  showSiteMessage("error", err?.message || "Could not start ₹10 Day Pass checkout.");
+                  setCheckoutLoading(false);
+                }
+              }}
+              disabled={checkoutLoading}
+              className="w-full md:w-auto h-10 px-6 bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 hover:from-indigo-700 hover:via-purple-700 hover:to-rose-600 text-white font-bold text-xs rounded-lg shrink-0 shadow-md cursor-pointer"
+            >
+              {checkoutLoading ? "Opening Checkout..." : "Get Pass ₹10"}
+            </Button>
+          </div>
         </ScrollFadeIn>
 
         {/* Security badges & Trust banners */}
@@ -1025,25 +1118,25 @@ export default function PricingPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBillingCycleChange("yearly")}
+                  onClick={() => handleBillingCycleChange("quarterly")}
                   className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-                    billingCycle === "yearly"
+                    billingCycle === "quarterly"
                       ? "bg-white text-[#0d6e5a] shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  Yearly ({selectedPlan.priceYearly}/yr)
+                  3 Months + 1 Free ({selectedPlan.priceYearly})
                 </button>
               </div>
 
               {/* Reference Image Style Itemized Order Summary Card */}
               {(() => {
                 const basePrice = selectedPlan.id === "premium"
-                  ? (billingCycle === "monthly" ? 99 : 1188)
-                  : (billingCycle === "monthly" ? 199 : 2388);
+                  ? (billingCycle === "monthly" ? 99 : 297)
+                  : (billingCycle === "monthly" ? 199 : 597);
                 const gstAndFee = selectedPlan.id === "premium"
-                  ? (billingCycle === "monthly" ? 5 : 59)
-                  : (billingCycle === "monthly" ? 10 : 119);
+                  ? (billingCycle === "monthly" ? 5 : 15)
+                  : (billingCycle === "monthly" ? 10 : 30);
                 const totalPayable = basePrice + gstAndFee;
 
                 return (
@@ -1051,7 +1144,7 @@ export default function PricingPage() {
                     <div className="space-y-2.5">
                       <div className="flex justify-between items-center text-xs">
                         <span className="text-slate-500 font-medium">
-                          {selectedPlan.name} — {billingCycle === "yearly" ? "Yearly Plan (365 Days)" : "Monthly Plan (30 Days)"}
+                          {selectedPlan.name} — {billingCycle === "quarterly" ? "3 Months + 1 Month Free (120 Days)" : "Monthly Plan (30 Days)"}
                         </span>
                         <span className="font-semibold text-slate-900">₹{basePrice.toLocaleString()}</span>
                       </div>
@@ -1091,7 +1184,7 @@ export default function PricingPage() {
                   </>
                 ) : (
                   <>
-                    Proceed to Pay ₹{selectedPlan.id === "premium" ? (billingCycle === "monthly" ? "104" : "1,247") : (billingCycle === "monthly" ? "209" : "2,507")}
+                    Proceed to Pay ₹{selectedPlan.id === "premium" ? (billingCycle === "monthly" ? "104" : "312") : (billingCycle === "monthly" ? "209" : "627")}
                   </>
                 )}
               </Button>

@@ -91,19 +91,30 @@ export async function resolveUserPlan(user: {
       .from("PaymentLog")
       .select("*")
       .or(`userId.eq.${activeUserId},userId.eq.${user.id},email.eq.${userEmail}`)
-      .in("planId", ["promax", "premium"])
+      .in("planId", ["promax", "premium", "daypass"])
       .order("createdAt", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (latestPayment) {
       const payDate = new Date(latestPayment.createdAt);
-      const isYearly = latestPayment.billingCycle === "yearly" && latestPayment.amount > 300;
-      const days = isYearly ? 365 : 30;
-      paymentValidUntil = new Date(payDate.getTime() + days * 24 * 60 * 60 * 1000);
+      const isDayPass =
+        latestPayment.planId === "daypass" ||
+        latestPayment.billingCycle === "daypass_24h" ||
+        latestPayment.billingCycle === "onetime";
+      const isQuarterly = !isDayPass && (latestPayment.billingCycle === "quarterly" || latestPayment.billingCycle === "3months");
+      const isYearly = !isDayPass && !isQuarterly && latestPayment.billingCycle === "yearly" && latestPayment.amount > 300;
+      const durationMs = isDayPass
+        ? 24 * 60 * 60 * 1000
+        : isQuarterly
+          ? 120 * 24 * 60 * 60 * 1000
+          : isYearly
+            ? 365 * 24 * 60 * 60 * 1000
+            : 30 * 24 * 60 * 60 * 1000;
+      paymentValidUntil = new Date(payDate.getTime() + durationMs);
       if (paymentValidUntil > now) {
         if (latestPayment.planId === "promax") isPaidProMax = true;
-        if (latestPayment.planId === "premium") isPaidPremium = true;
+        if (latestPayment.planId === "premium" || latestPayment.planId === "daypass") isPaidPremium = true;
       }
     }
   } catch {

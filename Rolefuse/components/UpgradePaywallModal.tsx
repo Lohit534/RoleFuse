@@ -27,7 +27,7 @@ const TABLE_ROWS = [
 export default function UpgradePaywallModal() {
   const router = useRouter();
   const { isOpen, options, closeModal } = useUpgradeModalStore();
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "quarterly">("quarterly");
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [activePlan, setActivePlan] = useState<string>("free");
 
@@ -88,7 +88,7 @@ export default function UpgradePaywallModal() {
     options.description ||
     "Your optimized resume is saved and stays in your history. Upgrade to continue optimizing, downloading, and unlocking powerful AI career features.";
 
-  const handleUpgrade = async (planId: "premium" | "promax") => {
+  const handleUpgrade = async (planId: "premium" | "promax" | "daypass") => {
     try {
       setLoadingPlan(planId);
       const { data: { user } } = await supabase.auth.getUser();
@@ -120,11 +120,13 @@ export default function UpgradePaywallModal() {
         }
       }
 
+      const effectiveCycle = planId === "daypass" ? "onetime" : billingCycle;
+
       // 1. Create Razorpay order
       const orderRes = await fetch("/api/payment/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, billingCycle }),
+        body: JSON.stringify({ planId, billingCycle: effectiveCycle }),
       });
 
       if (!orderRes.ok) {
@@ -145,7 +147,12 @@ export default function UpgradePaywallModal() {
         amount: orderData.amount,
         currency: "INR",
         name: "RoleFuse",
-        description: planId === "premium" ? "RoleFuse Premium Pro (20 Optimizations)" : "RoleFuse Pro Max (90 Optimizations)",
+        description:
+          planId === "daypass"
+            ? "24-Hour Day Pass (5 Credits + No Watermark)"
+            : planId === "premium"
+              ? "RoleFuse Premium Pro (20 Optimizations)"
+              : "RoleFuse Pro Max (90 Optimizations)",
         image: "/logo.png",
         order_id: orderData.orderId,
         prefill: {
@@ -165,7 +172,7 @@ export default function UpgradePaywallModal() {
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
                 planId,
-                billingCycle,
+                billingCycle: effectiveCycle,
               }),
             });
 
@@ -173,10 +180,22 @@ export default function UpgradePaywallModal() {
               throw new Error("Payment signature verification failed.");
             }
 
-            localStorage.setItem(`fastHire_plan_${user.id}`, planId);
-            showSiteMessage("success", "Payment verified! Plan successfully upgraded!");
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            localStorage.setItem(`fastHire_plan_${user.id}`, planId === "daypass" ? "premium" : planId);
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(
+                new CustomEvent("credits-updated", {
+                  detail: { creditsRemaining: verifyData.paidCredits },
+                })
+              );
+            }
+            showSiteMessage(
+              "success",
+              planId === "daypass"
+                ? `Payment successful! 24-Hour Day Pass activated with ${verifyData.paidCredits ?? 5} credits.`
+                : `Payment successful! Upgraded to ${planId === "promax" ? "Pro Max" : "Premium Pro"} (${verifyData.paidCredits ?? (planId === "promax" ? 90 : 20)} credits active).`
+            );
             closeModal();
-            window.location.reload();
           } catch (err: any) {
             showSiteMessage("error", err.message || "Failed to verify payment with server.");
           }
@@ -192,7 +211,7 @@ export default function UpgradePaywallModal() {
                 body: JSON.stringify({
                   planId,
                   billingCycle,
-                  price: billingCycle === "yearly" ? (planId === "promax" ? "₹2,507/yr" : "₹1,247/yr") : (planId === "promax" ? "₹209/mo" : "₹104/mo"),
+                  price: billingCycle === "quarterly" ? (planId === "promax" ? "₹627/4mo" : "₹312/4mo") : (planId === "promax" ? "₹209/mo" : "₹104/mo"),
                   email: user.email,
                   name: user.user_metadata?.full_name || "",
                 }),
@@ -263,14 +282,14 @@ export default function UpgradePaywallModal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setBillingCycle("yearly")}
+                  onClick={() => setBillingCycle("quarterly")}
                   className={`text-xs font-bold px-3 py-1.5 rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${
-                    billingCycle === "yearly"
+                    billingCycle === "quarterly"
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  <span>Annual</span>
+                  <span>3 Months</span>
                   <span className="bg-emerald-100 text-[#0d6e5a] text-[10px] font-black px-1.5 py-0.5 rounded-full border border-emerald-200">
                     1 month free
                   </span>
@@ -314,6 +333,33 @@ export default function UpgradePaywallModal() {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* ₹10 One-Time 24-Hour Pass Offer Banner */}
+          <div className="rounded-2xl border-2 border-rose-400/70 bg-gradient-to-r from-amber-50 via-rose-50 to-indigo-50 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-sm">
+            <div className="space-y-1">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 text-white text-[10px] font-black uppercase tracking-wider shadow-2xs">
+                Limited 24-Hour Offer
+              </span>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                24-Hour Day Pass for Just ₹10 <span className="text-xs font-semibold text-rose-600">(Valid 24 Hours)</span>
+              </h3>
+              <p className="text-xs text-slate-600">
+                Unlock <strong>5 AI Credits</strong> + <strong>Watermark-Free PDF &amp; DOCX Downloads</strong> for 24 hours. One-time only.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleUpgrade("daypass")}
+              disabled={loadingPlan === "daypass"}
+              className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 hover:from-indigo-700 hover:via-purple-700 hover:to-rose-600 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 shrink-0 flex items-center justify-center gap-1.5"
+            >
+              {loadingPlan === "daypass" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <span>Get Pass ₹10</span>
+              )}
+            </button>
           </div>
 
           {/* 3 Plan Cards Grid — Text matching Pricing Page */}
@@ -375,16 +421,16 @@ export default function UpgradePaywallModal() {
                 <div className="mt-3">
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-black text-slate-900">
-                      ₹104
+                      {billingCycle === "quarterly" ? "₹78" : "₹104"}
                     </span>
                     <span className="text-xs text-slate-500 font-semibold">
                       /month
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                    {billingCycle === "yearly" ? (
+                    {billingCycle === "quarterly" ? (
                       <>
-                        ₹1,247/yr &middot; <span className="text-emerald-600 font-semibold">incl. 5% GST</span>
+                        ₹312 for 4 mo (3 + 1 free) &middot; <span className="text-emerald-600 font-semibold">incl. 5% GST</span>
                       </>
                     ) : (
                       <span>₹99 + ₹5 GST &middot; final gateway price</span>
@@ -477,16 +523,16 @@ export default function UpgradePaywallModal() {
                 <div className="mt-3">
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-black text-slate-900">
-                      ₹209
+                      {billingCycle === "quarterly" ? "₹157" : "₹209"}
                     </span>
                     <span className="text-xs text-slate-500 font-semibold">
                       /month
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                    {billingCycle === "yearly" ? (
+                    {billingCycle === "quarterly" ? (
                       <>
-                        ₹2,507/yr &middot; <span className="text-emerald-600 font-semibold">incl. 5% GST</span>
+                        ₹627 for 4 mo (3 + 1 free) &middot; <span className="text-emerald-600 font-semibold">incl. 5% GST</span>
                       </>
                     ) : (
                       <span>₹199 + ₹10 GST &middot; final gateway price</span>

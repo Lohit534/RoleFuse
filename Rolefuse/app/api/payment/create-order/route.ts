@@ -10,13 +10,16 @@ import { logger } from "@/lib/logger";
 
 // Plan amount mapping in paise (INR × 100) including 5% GST and payment gateway surcharge
 const PLAN_AMOUNTS: Record<string, Record<string, number>> = {
+  daypass: {
+    onetime:   1000,  // ₹10.00 exact (24-Hour Day Pass: 5 credits + watermark-free downloads)
+  },
   premium: {
-    monthly: 10400,  // ₹104 (₹99 Base + ₹5 GST & Gateway fees)
-    yearly:  124700, // ₹1,247 (₹1,188 Base [99*12] + ₹59 GST [5%])
+    monthly:   10400, // ₹104 (₹99 Base + ₹5 GST & Gateway fees)
+    quarterly: 31200, // ₹312 (3 Months [₹99×3=₹297] + ₹15 GST + 1 Month Free = 4 Months / 120 Days)
   },
   promax: {
-    monthly: 20900,  // ₹209 (₹199 Base + ₹10 GST & Gateway fees)
-    yearly:  250700, // ₹2,507 (₹2,388 Base [199*12] + ₹119 GST [5%])
+    monthly:   20900, // ₹209 (₹199 Base + ₹10 GST & Gateway fees)
+    quarterly: 62700, // ₹627 (3 Months [₹199×3=₹597] + ₹30 GST + 1 Month Free = 4 Months / 120 Days)
   },
 };
 

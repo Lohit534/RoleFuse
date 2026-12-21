@@ -8,6 +8,8 @@ import { logger } from "@/lib/logger";
 import { isOwnerEmail } from "@/types";
 import type { ResumeJSON } from "@/types/resume";
 
+export const runtime = "nodejs";
+
 export async function POST(request: NextRequest) {
   try {
     // 1. Verify Authentication
@@ -113,7 +115,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     logger.error("Failed to export PDF resume file:", error);
     return NextResponse.json(
-      { error: "Internal server error during PDF generation." },
+      { error: error?.message || "Internal server error during PDF generation." },
       { status: 500 }
     );
   }

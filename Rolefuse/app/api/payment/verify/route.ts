@@ -13,20 +13,22 @@ import crypto from "crypto";
 
 // Plan → paidCredits mapping
 const PLAN_CREDITS: Record<string, number> = {
+  daypass: 5,
   premium: 20,
   promax:  90,
 };
 
-// Plan → INR amount mapping (monthly)
+// Plan → INR amount mapping (monthly / one-time)
 const PLAN_AMOUNT_MONTHLY: Record<string, number> = {
+  daypass: 10,
   premium: 104,
   promax:  209,
 };
 
-// Plan → INR amount mapping (yearly)
-const PLAN_AMOUNT_YEARLY: Record<string, number> = {
-  premium: 1247,
-  promax:  2507,
+// Plan → INR amount mapping (3 months + 1 month free)
+const PLAN_AMOUNT_QUARTERLY: Record<string, number> = {
+  premium: 312,
+  promax:  627,
 };
 
 export async function POST(request: NextRequest) {
@@ -139,9 +141,15 @@ export async function POST(request: NextRequest) {
     const baseCredits = PLAN_CREDITS[verifiedPlanId] ?? 0;
     const paidCredits = baseCredits + rolloverCredits;
     const now = new Date();
-    const cycle = verifiedCycle;
-    const days = cycle === "yearly" ? 365 : 30;
-    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const isDayPass = verifiedPlanId === "daypass" || verifiedCycle === "onetime";
+    const isQuarterly = verifiedCycle === "quarterly" || verifiedCycle === "3months";
+    const cycle = isDayPass ? "daypass_24h" : isQuarterly ? "quarterly" : verifiedCycle;
+    const durationMs = isDayPass
+      ? 24 * 60 * 60 * 1000
+      : isQuarterly
+        ? 120 * 24 * 60 * 60 * 1000
+        : 30 * 24 * 60 * 60 * 1000;
+    const expiresAt = new Date(now.getTime() + durationMs);
 
     if (rolloverCredits > 0) {
       logger.info(`[payment/verify] Option 3: Added ${rolloverCredits} rollover credits to user ${user.email}. New total: ${paidCredits}`);
@@ -183,8 +191,8 @@ export async function POST(request: NextRequest) {
     logger.info(`[payment/verify] Credits upgraded: userId=${activeUserId} plan=${planId} credits=${paidCredits}`);
 
     // ── 4. Record payment in PaymentLog for admin revenue tracking ─────────────
-    const amount = cycle === "yearly"
-      ? (PLAN_AMOUNT_YEARLY[verifiedPlanId] ?? 0)
+    const amount = isQuarterly
+      ? (PLAN_AMOUNT_QUARTERLY[verifiedPlanId] ?? 0)
       : (PLAN_AMOUNT_MONTHLY[verifiedPlanId] ?? 0);
 
     const { error: logErr } = await admin
@@ -214,7 +222,12 @@ export async function POST(request: NextRequest) {
       sendPurchaseReceiptEmail({
         userEmail: user.email,
         userName: user.user_metadata?.full_name || undefined,
-        planName: verifiedPlanId === "promax" ? "Pro Max" : "Pro",
+        planName:
+          verifiedPlanId === "daypass"
+            ? "24-Hour Day Pass (5 Credits)"
+            : verifiedPlanId === "promax"
+              ? "Pro Max"
+              : "Pro",
         amount,
         paymentId: razorpay_payment_id,
         creditsAdded: paidCredits,

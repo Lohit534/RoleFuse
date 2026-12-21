@@ -10,6 +10,7 @@ import { FileDown, Calendar, Building, ArrowUpRight, Loader2 } from "lucide-reac
 import { saveAs } from "file-saver";
 import { toast } from "react-hot-toast";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
+import FreeExportModal from "@/components/FreeExportModal";
 
 const LinkedInIcon: React.FC<{ className?: string }> = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -32,19 +33,9 @@ interface HistoryCardProps {
 export default function HistoryCard({ resume, userPlan = "free", onSelect }: HistoryCardProps) {
   const [downloading, setDownloading] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [freeExportFormat, setFreeExportFormat] = useState<"pdf" | "docx" | null>(null);
 
-  const handleDownload = async (e: React.MouseEvent, format: "pdf" | "docx" = "pdf") => {
-    e.stopPropagation(); // Prevent card select click
-
-    if (userPlan === "free") {
-      useUpgradeModalStore.getState().openModal({
-        badge: "DOWNLOAD BLOCKED",
-        title: "Your 2 free optimizations are used up",
-        description: "Your optimized resume is saved and stays in your history. Free includes the ATS score and live preview; downloading is on a paid plan.",
-      });
-      return;
-    }
-
+  const performDownload = async (format: "pdf" | "docx") => {
     if (format === "docx") {
       setDownloadingDocx(true);
     } else {
@@ -81,6 +72,17 @@ export default function HistoryCard({ resume, userPlan = "free", onSelect }: His
         setDownloading(false);
       }
     }
+  };
+
+  const handleDownload = async (e: React.MouseEvent, format: "pdf" | "docx" = "pdf") => {
+    e.stopPropagation(); // Prevent card select click
+
+    if (userPlan === "free") {
+      setFreeExportFormat(format);
+      return;
+    }
+
+    await performDownload(format);
   };
 
   const delta = resume.scoreAfter - resume.scoreBefore;
@@ -222,6 +224,14 @@ export default function HistoryCard({ resume, userPlan = "free", onSelect }: His
           </div>
         </div>
       </CardContent>
+
+      <FreeExportModal
+        isOpen={freeExportFormat !== null}
+        format={freeExportFormat || "pdf"}
+        onClose={() => setFreeExportFormat(null)}
+        onDownloadWatermarked={() => performDownload(freeExportFormat || "pdf")}
+        onDayPassUnlocked={() => performDownload(freeExportFormat || "pdf")}
+      />
     </Card>
   );
 }

@@ -23,6 +23,7 @@ import {
   isRoleOrTitle,
 } from "@/lib/export/pdf-document";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
+import FreeExportModal from "@/components/FreeExportModal";
 import { generateUUID } from "@/lib/utils";
 import { extractProfileUrls } from "@/lib/resume/normalize";
 
@@ -94,6 +95,7 @@ export default function ResumeViewer({
   const [copied, setCopied] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [docxLoading, setDocxLoading] = useState(false);
+  const [freeExportFormat, setFreeExportFormat] = useState<"pdf" | "docx" | null>(null);
   const [savingLibrary, setSavingLibrary] = useState(false);
   const [isSavedInLibrary, setIsSavedInLibrary] = useState(false);
 
@@ -184,22 +186,7 @@ export default function ResumeViewer({
     }
   };
 
-  const handleDownloadPDF = async () => {
-    const downloadLimit = getPdfDownloadLimit(userPlan);
-    const freeKey = userId ? `fastHire_freeResumeDownloads_${userId}` : "fastHire_freeResumeDownloads_guest";
-    if (userPlan === "free" && downloadLimit !== Infinity) {
-      const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
-      if (usedCount >= downloadLimit) {
-        useUpgradeModalStore.getState().openModal({
-          badge: "DOWNLOAD LIMIT REACHED",
-          title: "1 Free Resume Download Used",
-          description:
-            "Your Free plan includes 1 resume download (PDF + DOCX). Upgrade to Premium Pro or Pro Max for unlimited PDF and DOCX downloads.",
-        });
-        return;
-      }
-    }
-
+  const performDownloadPDF = async () => {
     setPdfLoading(true);
     try {
       const response = await fetch("/api/export/pdf/generate", {
@@ -222,10 +209,6 @@ export default function ResumeViewer({
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      if (userPlan === "free") {
-        const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
-        localStorage.setItem(freeKey, (usedCount + 1).toString());
-      }
     } catch (err: any) {
       toast.error(err.message || "Failed to download PDF.");
     } finally {
@@ -233,22 +216,7 @@ export default function ResumeViewer({
     }
   };
 
-  const handleDownloadDOCX = async () => {
-    const downloadLimit = getPdfDownloadLimit(userPlan);
-    const freeKey = userId ? `fastHire_freeResumeDownloads_${userId}` : "fastHire_freeResumeDownloads_guest";
-    if (userPlan === "free" && downloadLimit !== Infinity) {
-      const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
-      if (usedCount >= downloadLimit) {
-        useUpgradeModalStore.getState().openModal({
-          badge: "DOWNLOAD LIMIT REACHED",
-          title: "1 Free Resume Download Used",
-          description:
-            "Your Free plan includes 1 resume download (PDF + DOCX). Upgrade to Premium Pro or Pro Max for unlimited PDF and DOCX downloads.",
-        });
-        return;
-      }
-    }
-
+  const performDownloadDOCX = async () => {
     setDocxLoading(true);
     try {
       const response = await fetch("/api/export/docx", {
@@ -271,15 +239,27 @@ export default function ResumeViewer({
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      if (userPlan === "free") {
-        const usedCount = parseInt(localStorage.getItem(freeKey) || "0", 10);
-        localStorage.setItem(freeKey, (usedCount + 1).toString());
-      }
     } catch (err: any) {
       toast.error(err.message || "Failed to download DOCX.");
     } finally {
       setDocxLoading(false);
     }
+  };
+
+  const handleDownloadPDF = async () => {
+    if (userPlan === "free") {
+      setFreeExportFormat("pdf");
+      return;
+    }
+    await performDownloadPDF();
+  };
+
+  const handleDownloadDOCX = async () => {
+    if (userPlan === "free") {
+      setFreeExportFormat("docx");
+      return;
+    }
+    await performDownloadDOCX();
   };
 
   // Font family and layout accents per template style
@@ -375,38 +355,20 @@ export default function ResumeViewer({
           <Button
             onClick={handleDownloadPDF}
             disabled={pdfLoading}
-            className={`flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold shadow-sm transition-all ${
-              userPlan === "free"
-                ? "bg-slate-100 text-slate-400 hover:bg-slate-200 border border-slate-200"
-                : "bg-[#0d6e5a] hover:bg-[#0a5a49] text-white"
-            }`}
+            className="flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold shadow-sm transition-all bg-[#0d6e5a] hover:bg-[#0a5a49] text-white"
           >
             {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
             <span>PDF</span>
-            {userPlan === "free" && (
-              <span className="bg-slate-300/70 text-slate-500 text-[8px] font-black uppercase px-1 py-px rounded">
-                PRO
-              </span>
-            )}
           </Button>
 
           <Button
             onClick={handleDownloadDOCX}
             disabled={docxLoading}
-            variant={userPlan === "free" ? "ghost" : "outline"}
-            className={`flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold transition-all ${
-              userPlan === "free"
-                ? "bg-slate-100 text-slate-400 hover:bg-slate-200 border border-slate-200"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50 bg-transparent shadow-sm"
-            }`}
+            variant="outline"
+            className="flex-1 sm:flex-initial text-xs h-8 rounded-md flex items-center justify-center gap-1.5 px-3 sm:px-4 cursor-pointer font-semibold transition-all border-slate-200 text-slate-700 hover:bg-slate-50 bg-transparent shadow-sm"
           >
             {docxLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
             <span>DOCX</span>
-            {userPlan === "free" && (
-              <span className="bg-slate-300/70 text-slate-500 text-[8px] font-black uppercase px-1 py-px rounded">
-                PRO
-              </span>
-            )}
           </Button>
         </div>
       </div>
@@ -819,6 +781,14 @@ export default function ResumeViewer({
           })}
         </div>
       </div>
+
+      <FreeExportModal
+        isOpen={freeExportFormat !== null}
+        format={freeExportFormat || "pdf"}
+        onClose={() => setFreeExportFormat(null)}
+        onDownloadWatermarked={freeExportFormat === "docx" ? performDownloadDOCX : performDownloadPDF}
+        onDayPassUnlocked={freeExportFormat === "docx" ? performDownloadDOCX : performDownloadPDF}
+      />
     </div>
   );
 }
