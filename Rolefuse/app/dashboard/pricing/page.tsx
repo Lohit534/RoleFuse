@@ -833,11 +833,13 @@ export default function PricingPage() {
 
                       {billingCycle === "quarterly" && isPaidPlan ? (
                         <p className="text-xs text-slate-500">
-                          billed {formatINR(billedQuarterlyNum)} for 4 months (3 + 1 free, incl. 5% GST)
+                          billed {formatINR(billedQuarterlyNum)} for 4 months (3 + 1 free, <span className="text-emerald-600 font-semibold">incl. 5% GST</span>)
                         </p>
                       ) : (
                         isPaidPlan && (
-                          <p className="text-xs text-slate-500">Billed monthly (incl. 5% GST)</p>
+                          <p className="text-xs text-slate-500">
+                            Billed monthly (<span className="text-emerald-600 font-semibold">incl. 5% GST</span>)
+                          </p>
                         )
                       )}
 

@@ -299,8 +299,35 @@ export default function UpgradePaywallModal() {
           </div>
         </div>
 
-        {/* Scrollable Center Body: Comparison Table & 3 Plans */}
+        {/* Scrollable Center Body: ₹10 Pass Offer, Comparison Table & 3 Plans */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {/* ₹10 One-Time 24-Hour Pass Offer Banner (Top) */}
+          <div className="rounded-2xl border-2 border-rose-400/70 bg-gradient-to-r from-amber-50 via-rose-50 to-indigo-50 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-sm">
+            <div className="space-y-1">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 text-white text-[10px] font-black uppercase tracking-wider shadow-2xs">
+                Limited 24-Hour Offer
+              </span>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                24-Hour Day Pass for Just ₹10 <span className="text-xs font-semibold text-rose-600">(Valid 24 Hours)</span>
+              </h3>
+              <p className="text-xs text-slate-600">
+                Unlock <strong>5 AI Credits</strong> + <strong>Watermark-Free PDF &amp; DOCX Downloads</strong> for 24 hours. One-time only.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleUpgrade("daypass")}
+              disabled={loadingPlan === "daypass"}
+              className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 hover:from-indigo-700 hover:via-purple-700 hover:to-rose-600 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 shrink-0 flex items-center justify-center gap-1.5"
+            >
+              {loadingPlan === "daypass" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <span>Get Pass ₹10</span>
+              )}
+            </button>
+          </div>
+
           {/* Comparison Table */}
           <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-sm">
             <table className="w-full text-left border-collapse">
@@ -333,33 +360,6 @@ export default function UpgradePaywallModal() {
                 ))}
               </tbody>
             </table>
-          </div>
-
-          {/* ₹10 One-Time 24-Hour Pass Offer Banner */}
-          <div className="rounded-2xl border-2 border-rose-400/70 bg-gradient-to-r from-amber-50 via-rose-50 to-indigo-50 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-sm">
-            <div className="space-y-1">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 text-white text-[10px] font-black uppercase tracking-wider shadow-2xs">
-                Limited 24-Hour Offer
-              </span>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                24-Hour Day Pass for Just ₹10 <span className="text-xs font-semibold text-rose-600">(Valid 24 Hours)</span>
-              </h3>
-              <p className="text-xs text-slate-600">
-                Unlock <strong>5 AI Credits</strong> + <strong>Watermark-Free PDF &amp; DOCX Downloads</strong> for 24 hours. One-time only.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleUpgrade("daypass")}
-              disabled={loadingPlan === "daypass"}
-              className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 hover:from-indigo-700 hover:via-purple-700 hover:to-rose-600 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 shrink-0 flex items-center justify-center gap-1.5"
-            >
-              {loadingPlan === "daypass" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <span>Get Pass ₹10</span>
-              )}
-            </button>
           </div>
 
           {/* 3 Plan Cards Grid — Text matching Pricing Page */}

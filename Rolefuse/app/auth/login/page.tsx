@@ -21,10 +21,6 @@ function LoginFormContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [showEmailLogin, setShowEmailLogin] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [emailLoading, setEmailLoading] = useState(false);
 
   useEffect(() => {
     const errorParam = searchParams.get("error");
@@ -252,73 +248,6 @@ function LoginFormContent() {
                 free • no card needed
               </span>
             </div>
-
-            {/* Secondary Email & Password Login (for test/reviewer access) */}
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={() => setShowEmailLogin((prev) => !prev)}
-                className="text-xs font-semibold text-[#526176] hover:text-[#087F6E] transition-colors cursor-pointer"
-              >
-                {showEmailLogin ? "Hide email & password sign in" : "Sign in with email & password"}
-              </button>
-            </div>
-
-            {showEmailLogin && (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setError(null);
-                  setEmailLoading(true);
-                  try {
-                    const { error: signInErr } = await supabase.auth.signInWithPassword({
-                      email: email.trim(),
-                      password,
-                    });
-                    if (signInErr) throw signInErr;
-                    const isSample = searchParams.get("sample") === "true" || localStorage.getItem("fastHire_pendingSample") === "true";
-                    const nextParam = searchParams.get("next") || searchParams.get("redirect");
-                    router.replace(nextParam || (isSample ? "/dashboard?sample=true" : "/dashboard"));
-                  } catch (err: any) {
-                    setError(err?.message || "Invalid email or password.");
-                  } finally {
-                    setEmailLoading(false);
-                  }
-                }}
-                className="space-y-3 pt-1 border-t border-slate-100"
-              >
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-slate-600">Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#087F6E]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-slate-600">Password</label>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#087F6E]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={emailLoading}
-                  className="w-full h-10 bg-[#087F6E] hover:bg-[#065F53] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  {emailLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  <span>{emailLoading ? "Signing in..." : "Sign in"}</span>
-                </button>
-              </form>
-            )}
           </div>
 
           {/* Trust Checkmarks below card */}
