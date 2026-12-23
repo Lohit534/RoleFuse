@@ -64,19 +64,20 @@ export async function POST(request: NextRequest) {
     }
 
     const plan = await resolveUserPlan(user);
-    if (!plan.limits.aiBuilderImprove) {
+
+    // 2. Parse Request Body
+    const body = await request.json();
+    const { bullet, jobDescription, isSummary, type, jobTitle } = body;
+
+    if ((isSummary || type === "summary") && !plan.limits.aiBuilderImprove) {
       return NextResponse.json(
         {
-          error: "AI Resume Builder (improve bullets & write summary) is a Premium Pro and Pro Max feature. Please upgrade your plan to unlock it.",
+          error: "AI Summary Writer is a Premium Pro and Pro Max feature. Please upgrade your plan to unlock it.",
           isUpgradeRequired: true,
         },
         { status: 403 },
       );
     }
-
-    // 2. Parse Request Body
-    const body = await request.json();
-    const { bullet, jobDescription, isSummary, type, jobTitle } = body;
 
     if (!bullet || typeof bullet !== "string" || !bullet.trim()) {
       return NextResponse.json(

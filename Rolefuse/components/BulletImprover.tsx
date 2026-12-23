@@ -35,8 +35,9 @@ interface ImprovementResult {
 }
 
 function getAutoImproveLimit(plan: string): number {
-  if (plan === "promax" || plan === "owner" || plan === "premium") return Infinity;
-  return 0; // free tier does not include AI resume builder bullet improvement
+  if (plan === "promax" || plan === "owner") return Infinity;
+  if (plan === "premium") return 10;
+  return 5; // free tier: 5 bullet auto-improvements per month
 }
 
 function getMonthKey() {
@@ -91,10 +92,12 @@ export default function BulletImprover({
     // Plan-based limit check
     if (remaining <= 0) {
       useUpgradeModalStore.getState().openModal({
-        badge: "PREMIUM PRO",
-        title: "AI Bullet Improver Locked",
+        badge: userPlan === "premium" ? "PRO MAX" : "PRO",
+        title: "Bullet Auto-Improve Limit Reached",
         description:
-          "AI Resume Builder (improve bullets & write summary) is included in Premium Pro and Pro Max. Upgrade your plan to rewrite bullets with AI.",
+          userPlan === "premium"
+            ? "You've used all 10 monthly AI bullet improvements on Premium Pro. Upgrade to Pro Max for unlimited AI bullet improvements."
+            : "You've used all 5 monthly AI bullet improvements on the Free plan. Upgrade to Premium Pro (10/month) or Pro Max (unlimited).",
       });
       return;
     }

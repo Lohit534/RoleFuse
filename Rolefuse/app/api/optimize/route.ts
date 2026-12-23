@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { validateOptimizedFacts } from "@/lib/resume/fact-validator";
 import { logger } from "@/lib/logger";
 import { buildOptimizationPrompt } from "@/lib/ai/prompts";
 import { callAI, callAIText, sanitizeJobDescription } from "@/lib/ai/router";
@@ -12,7 +13,7 @@ import { parseResume, parseResumeAI } from "@/lib/parser/resume-parser";
 import { extractProfileUrls } from "@/lib/resume/normalize";
 import { generateUUID } from "@/lib/utils";
 import { isOwnerEmail, FREE_CREDITS_PER_MONTH, PRO_CREDITS_PER_MONTH, PRO_MAX_CREDITS_PER_MONTH } from "@/types";
-import { buildTrainingSample } from "@/lib/anonymizer";
+import { validateAndPrepareTrainingSample } from "@/lib/anonymizer";
 import { gatherAllMissingQuestions } from "@/lib/pre-check";
 import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 
@@ -1071,16 +1072,19 @@ export async function POST(request: NextRequest) {
               // Honour the STRICTER of client hint vs server row (requires explicit opt-in)
               const consentGranted = Boolean(dataTrainingConsent) && serverConsentEnabled;
 
-              if (consentGranted) {
-                const sample = buildTrainingSample({
-                  jobTitle: finalJobTitle,
-                  jobDescription,
-                  resumeText,
-                  keywordsInjected: mergedKeywordsAdded,
-                  keywordsMissing: scoreAfter.missingKeywords || [],
-                  scoreBefore: scoreBefore.overall,
-                  scoreAfter: scoreAfter.overall,
-                });
+              const validationRes = validateAndPrepareTrainingSample({
+                consentGranted,
+                jobTitle: finalJobTitle,
+                jobDescription,
+                resumeText,
+                keywordsInjected: mergedKeywordsAdded,
+                keywordsMissing: scoreAfter.missingKeywords || [],
+                scoreBefore: scoreBefore.overall,
+                scoreAfter: scoreAfter.overall,
+              });
+
+              if (validationRes.eligible && validationRes.sample) {
+                const sample = validationRes.sample;
 
                 await (admin as any)
                   .from("TrainingSample")
@@ -1099,12 +1103,14 @@ export async function POST(request: NextRequest) {
                   });
                 logger.info(`[optimize] Training sample stored (anonymised) for jobTitle=${finalJobTitle}`);
               } else {
-                logger.info(`[optimize] Training data skipped — user opted out. dataTrainingConsent=${dataTrainingConsent}, serverConsent=${serverConsentEnabled}`);
+                logger.info(`[optimize] Training data skipped: ${validationRes.rejectionReason || "user opted out"}`);
               }
             } catch (trainErr: any) {
               // Non-fatal — training data collection must never block the response
               logger.warn("[optimize] Training sample insert failed (non-fatal):", trainErr?.message);
             }
+
+            const factAudit = validateOptimizedFacts(preparedResumeText, aiResult.resume);
 
             await send(6, 'done', {
               result: {
@@ -1118,6 +1124,7 @@ export async function POST(request: NextRequest) {
                 changesCount: mergedKeywordsAdded.length || aiResult.changesCount || 6,
                 summary: finalSummary,
                 jobTitle: finalJobTitle,
+                factAudit,
                 company: finalCompany,
                 jobDescription: jobDescription,
                 scoreBefore: {

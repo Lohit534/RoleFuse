@@ -12,6 +12,37 @@ export interface ATSScore {
   quantifiedCount?: number;
   totalBulletsCount?: number;
   metricCoveragePercent?: number;
+  // Additive v2.1 explainability & evidence fields (backward-compatible)
+  scoringVersion?: string;
+  partialKeywords?: Array<{ target: string; matchedVia: string }>;
+  negativeContextSkills?: string[];
+  skillEvidence?: Array<{
+    skill: string;
+    sections: string[];
+    demonstratedInWorkOrProjects: boolean;
+  }>;
+  jdAnalysis?: {
+    jobTitle: string;
+    roleFamily: string;
+    seniority: string;
+    requiredSkills: string[];
+    preferredSkills: string[];
+    experienceYears: string | null;
+    educationRequirement: string | null;
+  };
+  parsingQuality?: {
+    confidence: number;
+    hasContactInfo: boolean;
+    hasDates: boolean;
+    detectedSections: string[];
+    warnings: string[];
+    needsOcrReview: boolean;
+  };
+  eligibilityStatus?: "PASS" | "FAIL" | "UNKNOWN" | "NEEDS_REVIEW";
+  matchCategory?: "STRONG_MATCH" | "GOOD_MATCH" | "NEEDS_REVIEW" | "LOW_MATCH";
+  evidenceCoverage?: number;
+  suggestions?: string[];
+  keywordStuffingWarnings?: string[];
 }
 
 export interface OptimizeResult {

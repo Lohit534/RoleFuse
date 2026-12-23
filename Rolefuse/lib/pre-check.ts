@@ -167,6 +167,7 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
     hint: string;
     contextTitle?: string;
     contextSubtitle?: string;
+    answerOptions?: string[];
   }> = [];
 
   const text = resumeText || "";
@@ -195,10 +196,20 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
         id: "target_skills",
         category: "tech_stack",
         title: `Missing JD Skills (${jdRole})`,
-        question: `The "${jdRole}" JD requires ${topMissing.join(", ")}. Which of these have you actually worked with?`,
+        question: `The "${jdRole}" JD requires ${topMissing.join(", ")}. Which of these have you actually worked with, and in what context?`,
         hint: `e.g., ${topMissing.slice(0, 3).join(", ")} (leave blank if none)`,
         contextTitle: `JD Requirement Gap — ${jdRole}`,
         contextSubtitle: `Missing from your resume: ${topMissing.join(", ")}`,
+        answerOptions: [
+          "Professional experience",
+          "Internship experience",
+          "Academic project",
+          "Personal project",
+          "Coursework",
+          "Currently learning",
+          "Never used",
+          "Not sure",
+        ],
       });
     }
   }
@@ -224,6 +235,12 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
       hint: b.hint,
       contextTitle: b.contextTitle,
       contextSubtitle: b.originalBullet,
+      answerOptions: [
+        "Verified numerical result",
+        "Qualitative outcome",
+        "No measured result",
+        "Not sure",
+      ],
     });
   }
 
@@ -245,6 +262,12 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
       hint: "e.g., June 2023 – August 2023 (3 Months) or May 2024 – July 2024",
       contextTitle: internCtx.title,
       contextSubtitle: internCtx.subtitle,
+      answerOptions: [
+        "Exact month and year",
+        "Year only",
+        "Currently ongoing",
+        "Date unknown",
+      ],
     });
   }
 
@@ -263,6 +286,13 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
       hint: "e.g., React.js, Node.js, Express, PostgreSQL, Tailwind CSS, Git",
       contextTitle: projCtx.title,
       contextSubtitle: projCtx.subtitle,
+      answerOptions: [
+        "Implemented",
+        "Tested",
+        "Explored",
+        "Planned",
+        "Currently learning",
+      ],
     });
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Loader2,
@@ -12,6 +12,8 @@ import {
   Minimize2,
   BookmarkPlus,
   BookmarkCheck,
+  Eye,
+  AlertCircle,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import {
@@ -103,6 +105,102 @@ export default function ResumeViewer({
   // Layout & Template State (default to full page for natural, smooth page scrolling without scroll trapping)
   const [isFullLength, setIsFullLength] = useState(true);
   const [templateStyle, setTemplateStyle] = useState<"academic" | "modern" | "clean">("academic");
+  const [viewMode, setViewMode] = useState<"html" | "pdf">("html");
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [pdfPreviewLoading, setPdfPreviewLoading] = useState(false);
+  const [pdfPreviewError, setPdfPreviewError] = useState<string | null>(null);
+  const [pdfPagesCount, setPdfPagesCount] = useState<number | null>(null);
+  const cachedPdfRef = useRef<{ key: string; blob: Blob; url: string; pages: number | null } | null>(null);
+
+  const currentPdfKey = `${text}::${originalText || ""}::${jobTitle || ""}`;
+
+  // Revoke stale PDF object URLs whenever content changes or component unmounts
+  useEffect(() => {
+    if (cachedPdfRef.current && cachedPdfRef.current.key !== currentPdfKey) {
+      URL.revokeObjectURL(cachedPdfRef.current.url);
+      cachedPdfRef.current = null;
+      setPdfPreviewUrl(null);
+      setPdfPagesCount(null);
+      setPdfPreviewError(null);
+    }
+  }, [currentPdfKey]);
+
+  useEffect(() => {
+    return () => {
+      if (cachedPdfRef.current?.url) {
+        URL.revokeObjectURL(cachedPdfRef.current.url);
+        cachedPdfRef.current = null;
+      }
+    };
+  }, []);
+
+  const generateOrReusePdfBlob = useCallback(async () => {
+    if (cachedPdfRef.current && cachedPdfRef.current.key === currentPdfKey) {
+      return cachedPdfRef.current;
+    }
+
+    const response = await fetch("/api/export/pdf/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, originalText, jobTitle }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      throw new Error(errData?.error || `PDF generation failed (${response.status})`);
+    }
+
+    const blob = await response.blob();
+    if (!blob || blob.size < 500 || !blob.type.includes("pdf")) {
+      throw new Error("Generated PDF is empty or invalid.");
+    }
+
+    const pagesHeader = response.headers.get("X-PDF-Pages");
+    const pages = pagesHeader ? parseInt(pagesHeader, 10) : null;
+    const url = window.URL.createObjectURL(blob);
+
+    if (cachedPdfRef.current?.url) {
+      window.URL.revokeObjectURL(cachedPdfRef.current.url);
+    }
+    const entry = { key: currentPdfKey, blob, url, pages };
+    cachedPdfRef.current = entry;
+    setPdfPreviewUrl(url);
+    setPdfPagesCount(pages);
+    return entry;
+  }, [currentPdfKey, text, originalText, jobTitle]);
+
+  const canAccessPdfPreview = userPlan === "promax" || userPlan === "owner";
+
+  const handleTogglePdfPreview = async () => {
+    if (!canAccessPdfPreview) {
+      useUpgradeModalStore.getState().openModal({
+        badge: "PRO MAX",
+        title: "PDF Preview is a Pro Max Feature",
+        description:
+          "Upgrade to Pro Max to inspect the exact generated A4 PDF page-by-page inside the workspace.",
+      });
+      return;
+    }
+    if (viewMode === "pdf") {
+      setViewMode("html");
+      return;
+    }
+    setViewMode("pdf");
+    setPdfPreviewError(null);
+    if (cachedPdfRef.current && cachedPdfRef.current.key === currentPdfKey) {
+      setPdfPreviewUrl(cachedPdfRef.current.url);
+      setPdfPagesCount(cachedPdfRef.current.pages);
+      return;
+    }
+    setPdfPreviewLoading(true);
+    try {
+      await generateOrReusePdfBlob();
+    } catch (err: any) {
+      setPdfPreviewError(err?.message || "Could not render PDF preview.");
+    } finally {
+      setPdfPreviewLoading(false);
+    }
+  };
 
   // Parse blocks for rendering (passing originalText to ensure links are preserved)
   const blocks = parseResumeIntoBlocks(text, originalText);
@@ -190,36 +288,15 @@ export default function ResumeViewer({
   const performDownloadPDF = async () => {
     setPdfLoading(true);
     try {
-      const response = await fetch("/api/export/pdf/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, originalText, jobTitle }),
-      });
-
-      if (!response.ok) {
-        if (text && text.trim()) {
-          await downloadTextAsPdf({
-            title: jobTitle || "Optimized Resume",
-            body: text,
-            filename: getCleanExportFilename(text, ".pdf", jobTitle),
-          });
-          return;
-        }
-        const errData = await response.json().catch(() => null);
-        throw new Error(errData?.error || "PDF download failed");
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
+      const entry = await generateOrReusePdfBlob();
       const link = document.createElement("a");
-      link.href = url;
+      link.href = entry.url;
       link.download = getCleanExportFilename(text, ".pdf", jobTitle);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
     } catch (err: any) {
-      toast.error(err.message || "Failed to download PDF.");
+      toast.error(err.message || "Failed to generate and validate PDF.");
     } finally {
       setPdfLoading(false);
     }
@@ -424,27 +501,89 @@ export default function ResumeViewer({
           </button>
         </div>
 
-        {/* Full Length / Scrollable View Toggle */}
-        <button
-          type="button"
-          onClick={() => setIsFullLength(!isFullLength)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10.5px] font-semibold bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer ml-auto"
-        >
-          {isFullLength ? (
-            <>
-              <Minimize2 className="h-3 w-3 text-[#0d6e5a]" />
-              <span>Compact</span>
-            </>
-          ) : (
-            <>
-              <Maximize2 className="h-3 w-3 text-[#0d6e5a]" />
-              <span>Full Page</span>
-            </>
+        {/* PDF Preview & Full Length Toggle */}
+        <div className="flex items-center gap-1.5 ml-auto">
+          <button
+            type="button"
+            onClick={handleTogglePdfPreview}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10.5px] font-semibold border transition-all cursor-pointer ${
+              viewMode === "pdf"
+                ? "bg-[#0d6e5a] text-white border-[#0d6e5a] shadow-sm"
+                : "bg-white text-slate-600 hover:text-slate-900 border-slate-200 hover:bg-slate-100"
+            }`}
+          >
+            {pdfPreviewLoading ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Eye className="h-3 w-3" />
+            )}
+            <span>{viewMode === "pdf" ? "Text View" : "PDF Preview"}</span>
+            {!canAccessPdfPreview && (
+              <span className="ml-0.5 px-1 py-0.2 rounded bg-amber-100 text-amber-800 text-[8.5px] font-bold uppercase">
+                Pro Max
+              </span>
+            )}
+            {pdfPagesCount && viewMode === "pdf" ? (
+              <span className="ml-0.5 text-[9.5px] opacity-85">({pdfPagesCount}p)</span>
+            ) : null}
+          </button>
+
+          {viewMode === "html" && (
+            <button
+              type="button"
+              onClick={() => setIsFullLength(!isFullLength)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10.5px] font-semibold bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer"
+            >
+              {isFullLength ? (
+                <>
+                  <Minimize2 className="h-3 w-3 text-[#0d6e5a]" />
+                  <span>Compact</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3 w-3 text-[#0d6e5a]" />
+                  <span>Full Page</span>
+                </>
+              )}
+            </button>
           )}
-        </button>
+        </div>
       </div>
 
+      {viewMode === "pdf" && (
+        <div className="p-3 sm:p-5 bg-slate-100/70">
+          {pdfPreviewLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-2 text-slate-500 text-xs font-medium">
+              <Loader2 className="h-6 w-6 animate-spin text-[#0d6e5a]" />
+              <span>Generating &amp; validating A4 PDF preview...</span>
+            </div>
+          ) : pdfPreviewError ? (
+            <div className="flex items-center gap-2 p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{pdfPreviewError}</span>
+            </div>
+          ) : pdfPreviewUrl ? (
+            <div className="space-y-2">
+              {pdfPagesCount && pdfPagesCount > 1 && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>
+                    This resume renders as <strong>{pdfPagesCount} pages</strong> on A4. For a 1-page fresher layout, shorten bullet points without removing factual details.
+                  </span>
+                </div>
+              )}
+              <iframe
+                src={`${pdfPreviewUrl}#toolbar=1&navpanes=1&view=FitH`}
+                title="Generated ATS Resume PDF Preview"
+                className="w-full h-[680px] sm:h-[820px] rounded-lg border border-slate-300 bg-white shadow-sm"
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
+
       {/* Natural Document Paper Viewport (smooth page scrolling like in history without nested scroll trapping) */}
+      {viewMode === "html" && (
       <div
         className={`flex-1 p-2 sm:p-3.5 md:p-5 bg-slate-100/60 select-text transition-all ${
           isFullLength ? "overflow-visible min-h-[640px]" : "overflow-y-auto max-h-[720px] sm:max-h-[840px] overscroll-contain"
@@ -790,6 +929,7 @@ export default function ResumeViewer({
           })}
         </div>
       </div>
+      )}
 
       <FreeExportModal
         isOpen={freeExportFormat !== null}

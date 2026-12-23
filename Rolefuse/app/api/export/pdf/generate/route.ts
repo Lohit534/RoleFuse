@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generatePDF } from "@/lib/export/pdf";
 import { getCleanExportFilename } from "@/lib/export/pdf-document";
+import { validateGeneratedPDF } from "@/lib/export/pdf-validator";
 import { logger } from "@/lib/logger";
 import { isOwnerEmail } from "@/types";
 
@@ -30,9 +31,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing text content" }, { status: 400 });
     }
 
-    // 3. Generate PDF Document
+    // 3. Generate & Validate PDF Document
     logger.info(`Generating direct PDF for user ${user.email} (watermarked=${watermarked})`);
     const pdfBuffer = await generatePDF(text, watermarked, originalText);
+    const validation = await validateGeneratedPDF(pdfBuffer, text, originalText);
+    if (!validation.valid) {
+      logger.error("Generated PDF failed quality validation:", validation.errors);
+      return NextResponse.json(
+        { error: `PDF validation failed: ${validation.errors.join("; ")}` },
+        { status: 500 }
+      );
+    }
 
     // 4. Return PDF download
     const filename = getCleanExportFilename(text, ".pdf", jobTitle);
@@ -41,6 +50,9 @@ export async function POST(request: NextRequest) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store, max-age=0",
+        "X-PDF-Pages": String(validation.pageCount),
+        "X-PDF-Validated": "true",
       },
     });
   } catch (error: any) {

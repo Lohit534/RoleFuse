@@ -53,7 +53,70 @@ export function anonymizeText(raw: string): string {
   });
   // Remove Indian / US location formats (city, state) — e.g. "Hyderabad, Telangana" 
   text = text.replace(/\b([A-Z][a-z]+),\s*([A-Z][a-zA-Z\s]+)\b/g, "[LOCATION]");
+  // Redact university / college / institute names to prevent indirect re-identification
+  text = text.replace(/\b[A-Z][A-Za-z\s&]{2,45}\s+(?:University|College|Institute\s+of\s+[A-Za-z\s]+|School)\b/g, "[INSTITUTION]");
   return text;
+}
+
+const PROMPT_INJECTION_RE =
+  /(?:ignore|disregard|forget|bypass)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions|prompts|directives)|\[\s*(?:system|admin|developer|instruction|override)\s*:/i;
+
+export interface SafeTrainingValidationResult {
+  eligible: boolean;
+  rejectionReason?: string;
+  sample?: TrainingSample & { sampleHash: string };
+}
+
+function simpleHash(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+/**
+ * Enforces consent, PII redaction, prompt-injection rejection, and duplicate filtering
+ * before any sample enters the de-identified evaluation/training dataset.
+ */
+export function validateAndPrepareTrainingSample(params: {
+  consentGranted: boolean;
+  jobTitle: string;
+  jobDescription: string;
+  resumeText: string;
+  keywordsInjected: string[];
+  keywordsMissing: string[];
+  scoreBefore: number;
+  scoreAfter: number;
+  seenHashes?: Set<string>;
+}): SafeTrainingValidationResult {
+  if (!params.consentGranted) {
+    return { eligible: false, rejectionReason: "Consent not granted for training contribution." };
+  }
+  if (PROMPT_INJECTION_RE.test(params.jobDescription) || PROMPT_INJECTION_RE.test(params.resumeText)) {
+    return { eligible: false, rejectionReason: "Potential prompt-injection content rejected." };
+  }
+  if (params.scoreAfter < params.scoreBefore) {
+    return { eligible: false, rejectionReason: "Low-quality regression sample excluded." };
+  }
+
+  const sample = buildTrainingSample(params);
+  // Ensure no residual email/phone remains after anonymization
+  if (EMAIL_RE.test(sample.resumeSnippet) || EMAIL_RE.test(sample.jdSnippet)) {
+    return { eligible: false, rejectionReason: "Unresolved PII detected after redaction." };
+  }
+
+  const sampleHash = simpleHash(`${sample.jobTitle}::${sample.resumeSnippet}::${sample.keywordsInjected.join(",")}`);
+  if (params.seenHashes?.has(sampleHash)) {
+    return { eligible: false, rejectionReason: "Duplicate training sample rejected." };
+  }
+  params.seenHashes?.add(sampleHash);
+
+  return {
+    eligible: true,
+    sample: { ...sample, sampleHash },
+  };
 }
 
 /**

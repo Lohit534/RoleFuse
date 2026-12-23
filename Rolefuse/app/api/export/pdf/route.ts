@@ -4,6 +4,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { generatePDF } from "@/lib/export/pdf";
 import { generatePDFFromJSON } from "@/lib/export/render-resume";
 import { getCleanExportFilename } from "@/lib/export/pdf-document";
+import { validateGeneratedPDF } from "@/lib/export/pdf-validator";
 import { logger } from "@/lib/logger";
 import { isOwnerEmail } from "@/types";
 import type { ResumeJSON } from "@/types/resume";
@@ -102,6 +103,15 @@ export async function POST(request: NextRequest) {
     logger.info(`Generating PDF for resume ${resumeId} (watermarked=${watermarked})`);
     pdfBuffer = await generatePDF(textToExport, watermarked, resume.originalText);
 
+    const validation = await validateGeneratedPDF(pdfBuffer, textToExport, resume.originalText);
+    if (!validation.valid) {
+      logger.error("Exported PDF failed validation:", validation.errors);
+      return NextResponse.json(
+        { error: `PDF validation failed: ${validation.errors.join("; ")}` },
+        { status: 500 }
+      );
+    }
+
     // 5. Return PDF download
     const filename = getCleanExportFilename(textToExport, ".pdf", resume.jobTitle);
 
@@ -110,6 +120,9 @@ export async function POST(request: NextRequest) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store, max-age=0",
+        "X-PDF-Pages": String(validation.pageCount),
+        "X-PDF-Validated": "true",
       },
     });
   } catch (error: any) {

@@ -64,11 +64,11 @@ export default function DashboardAtsCheckerPage() {
     }
   };
 
-  const getRingColor = (score: number) => {
-    if (score < 40) return "#E11D48";
-    if (score < 60) return "#EA580C";
-    if (score < 80) return "#CA8A04";
-    return "#059669";
+  const getRingColors = (score: number) => {
+    if (score >= 80) return { ring: "#16A34A", track: "#DCFCE7" };
+    if (score >= 65) return { ring: "#0D9488", track: "#CCFBF1" };
+    if (score >= 45) return { ring: "#D97706", track: "#FEF3C7" };
+    return { ring: "#E11D48", track: "#FFE4E6" };
   };
 
   return (
@@ -170,27 +170,27 @@ export default function DashboardAtsCheckerPage() {
                   cy={58}
                   r={48}
                   fill="none"
-                  stroke="#E2E8F0"
-                  strokeWidth={8}
+                  stroke={getRingColors(scanResult.overall).track}
+                  strokeWidth={9}
                 />
                 <circle
                   cx={58}
                   cy={58}
                   r={48}
                   fill="none"
-                  stroke={getRingColor(scanResult.overall)}
-                  strokeWidth={8}
+                  stroke={getRingColors(scanResult.overall).ring}
+                  strokeWidth={9}
                   strokeDasharray={2 * Math.PI * 48}
                   strokeDashoffset={
                     2 * Math.PI * 48 - (scanResult.overall / 100) * (2 * Math.PI * 48)
                   }
-                  strokeLinecap="round"
+                  strokeLinecap="butt"
                   className="transition-[stroke,stroke-dashoffset] duration-500 ease-out"
                 />
               </svg>
-              <div className="absolute flex items-baseline justify-center">
-                <span className="text-2xl font-bold text-slate-900">{scanResult.overall}</span>
-                <span className="text-xs font-medium text-slate-500 ml-0.5">%</span>
+              <div className="absolute flex items-baseline justify-center tabular-nums">
+                <span className="text-2xl font-extrabold text-slate-900">{scanResult.overall}</span>
+                <span className="text-xs font-semibold text-slate-500 ml-0.5">%</span>
               </div>
             </div>
 

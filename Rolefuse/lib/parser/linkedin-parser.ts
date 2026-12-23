@@ -1,5 +1,6 @@
-import { extractKeywords, extractTechTerms } from "@/lib/ats/keywords";
+import { extractKeywords, extractTechTerms, normSkillKey } from "@/lib/ats/keywords";
 import { localScore } from "@/lib/ats/scorer";
+import { analyzeJobDescription } from "@/lib/ats/jd-analyzer";
 
 export interface ParsedLinkedInExperience {
   role: string;
@@ -371,6 +372,19 @@ export function calculateLinkedInProfileMetrics(
     matchedSkills,
     missingSkills,
     extractedSkills: atsScore.extractedSkills,
+    scoringVersion: "linkedin-v2.0-deterministic",
+    roleFamily: analyzeJobDescription(jobDescription).roleFamily,
+    sectionScores: {
+      headlineQuality: Math.min(100, (profile.headline.length >= 20 && profile.headline.length <= 220 ? 60 : 30) + (atsScore.foundKeywords.some(k => profile.headline.toLowerCase().includes(k.toLowerCase())) ? 40 : 15)),
+      aboutQuality: Math.min(100, profile.about.length >= 120 ? 85 : profile.about.length > 20 ? 55 : 15),
+      experienceCompleteness: Math.min(100, profile.experiences.length > 0 ? 70 + Math.min(30, profile.experiences.length * 10) : 20),
+      skillsRelevance: atsScore.keywordMatch,
+      educationCompleteness: profile.education.length > 0 ? 90 : 30,
+      projectsAndFeatured: Math.min(100, profile.projects.length > 0 ? 75 + Math.min(25, profile.projects.length * 10) : 25),
+      contactAndPortfolio: (profile.hasCustomUrl ? 60 : 30) + (/github\.com|portfolio/i.test(profile.rawText) ? 40 : 10),
+    },
+    scoringDisclaimer:
+      "Profile quality score reflects deterministic keyword and section completeness against your target JD, not LinkedIn search ranking or hiring guarantees.",
   };
 }
 

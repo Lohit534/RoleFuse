@@ -1,10 +1,125 @@
 import axios from "axios";
 import { ATSScore } from "../../types";
 import { logger } from "../logger";
-import { extractKeywords, extractTechTerms } from "./keywords";
+import { extractKeywords, extractTechTerms, normSkillKey } from "./keywords";
 import { extractScorableBullets, hasStrongActionVerb, hasQuantifiedMetric } from "./bullets";
+import { analyzeJobDescription } from "./jd-analyzer";
+import { estimateYearsOfExperience } from "../resume-format";
 
 export { hasQuantifiedMetric };
+
+export const SCORING_VERSION = "ats-v2.1-deterministic";
+
+/**
+ * Checks whether a technical term appears in a negative/disclaiming context
+ * (e.g., "no experience with Kubernetes", "not familiar with AWS", "without Docker").
+ */
+function hasNegativeContext(resumeText: string, term: string): boolean {
+  if (!resumeText || !term) return false;
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const negPattern = new RegExp(
+    `\\b(?:no|not|never|lack(?:ing)?|without|zero|limited|minimal)\\s+(?:prior\\s+|hands-?on\\s+)?(?:experience|knowledge|exposure|familiarity|background|proficiency|skills?)\\s+(?:with|in|of|on)?\\s*[^.\\n]{0,35}\\b${escaped}\\b`,
+    "i"
+  );
+  return negPattern.test(resumeText);
+}
+
+/**
+ * Splits resume text into canonical sections for skill-evidence attribution
+ * and parsing-quality diagnostics.
+ */
+function splitResumeSections(resumeText: string): Record<string, string> {
+  const sections: Record<string, string> = {
+    summary: "",
+    skills: "",
+    experience: "",
+    projects: "",
+    education: "",
+    certifications: "",
+  };
+  let current = "summary";
+  const lines = (resumeText || "").split(/\r?\n/);
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (/^(?:professional\s+)?(?:summary|objective|profile|about\s*me)\b[:\s]*$/i.test(line)) {
+      current = "summary";
+      continue;
+    }
+    if (/^(?:technical\s+)?(?:skills|technologies|core\s+competencies|tech\s+stack)\b[:\s]*$/i.test(line)) {
+      current = "skills";
+      continue;
+    }
+    if (/^(?:work\s+|professional\s+|internship\s+)?(?:experience|employment(?:\s+history)?|career\s+history|internships?)\b[:\s]*$/i.test(line)) {
+      current = "experience";
+      continue;
+    }
+    if (/^(?:key\s+|academic\s+|personal\s+)?projects?\b[:\s]*$/i.test(line)) {
+      current = "projects";
+      continue;
+    }
+    if (/^(?:education|academic\s+background|qualifications?)\b[:\s]*$/i.test(line)) {
+      current = "education";
+      continue;
+    }
+    if (/^(?:awards?\s*(?:&|and)?\s*)?(?:certifications?|certificates|achievements?|licenses?)\b[:\s]*$/i.test(line)) {
+      current = "certifications";
+      continue;
+    }
+    sections[current] += rawLine + "\n";
+  }
+
+  return sections;
+}
+
+function auditResumeParsingQuality(resumeText: string, sections: Record<string, string>) {
+  const warnings: string[] = [];
+  const hasEmail = /@[a-z0-9.-]+\.[a-z]{2,}/i.test(resumeText);
+  const hasPhone = /(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(resumeText);
+  const hasContactInfo = hasEmail || hasPhone;
+  const hasDates = /\b(19|20)\d{2}\s*[–\-—to]+\s*((19|20)\d{2}|present|current)\b/i.test(resumeText);
+
+  const detectedSections: string[] = [];
+  if (sections.summary.trim().length > 15) detectedSections.push("Summary");
+  if (sections.skills.trim().length > 10) detectedSections.push("Skills");
+  if (sections.experience.trim().length > 20) detectedSections.push("Experience");
+  if (sections.projects.trim().length > 20) detectedSections.push("Projects");
+  if (sections.education.trim().length > 10) detectedSections.push("Education");
+  if (sections.certifications.trim().length > 10) detectedSections.push("Certifications");
+
+  const lines = (resumeText || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 20);
+  const uniqueLines = new Set(lines.map((l) => l.toLowerCase()));
+  if (lines.length > 8 && uniqueLines.size < lines.length * 0.75) {
+    warnings.push("Duplicate or repeated lines detected — verify PDF text extraction order.");
+  }
+
+  const wordCount = (resumeText || "").split(/\s+/).filter(Boolean).length;
+  const weirdCharRatio = ((resumeText || "").match(/[^\x20-\x7E\n\r\t•–—\-]/g)?.length || 0) / Math.max(1, resumeText.length);
+  const needsOcrReview = wordCount < 60 || weirdCharRatio > 0.08;
+  if (needsOcrReview) {
+    warnings.push("Low extractable text or encoding artifacts detected — scanned/image PDF may require OCR or manual review.");
+  }
+  if (!hasContactInfo) warnings.push("Missing clear email or phone contact information.");
+  if (!hasDates && sections.experience.trim().length > 20) {
+    warnings.push("Work experience dates were not clearly detected (use YYYY - YYYY or Month YYYY format).");
+  }
+
+  let confidence = 100;
+  if (!hasContactInfo) confidence -= 15;
+  if (!hasDates) confidence -= 10;
+  if (detectedSections.length < 3) confidence -= 20;
+  if (needsOcrReview) confidence -= 35;
+  confidence = Math.max(15, Math.min(100, confidence));
+
+  return {
+    confidence,
+    hasContactInfo,
+    hasDates,
+    detectedSections,
+    warnings,
+    needsOcrReview,
+  };
+}
 
 /** Dynamic scale ceiling (0-100) */
 export const MAX_ATS_SCORE = 100;
@@ -142,6 +257,7 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
 
   const foundKeywordsSet = new Set<string>();
   const missingKeywordsSet = new Set<string>();
+  const negativeContextSet = new Set<string>();
 
   // Evaluate technical keywords and phrases dynamically
   const allTargetKeywords = Array.from(new Set([...jdTechTerms, ...jdKeywords]))
@@ -151,6 +267,13 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     const kwLower = targetKw.toLowerCase();
     const cleanKw = kwLower.replace(/[^a-z0-9]/g, "");
     let isMatched = false;
+
+    // Never award a match if the term is explicitly negated (e.g., "no experience with Kubernetes")
+    if (hasNegativeContext(resumeText, targetKw)) {
+      negativeContextSet.add(targetKw);
+      missingKeywordsSet.add(targetKw);
+      continue;
+    }
 
     if (resumeKeywords.has(targetKw) || resumeLower.includes(kwLower) || (cleanKw.length > 2 && resumeCleanAlpha.includes(cleanKw))) {
       isMatched = true;
@@ -164,7 +287,10 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
         const synonyms = TECH_SYNONYMS[kwLower] || [];
         for (const syn of synonyms) {
           const synClean = syn.replace(/[^a-z0-9]/g, "");
-          if (resumeLower.includes(syn) || (synClean.length > 2 && resumeCleanAlpha.includes(synClean))) {
+          if (
+            !hasNegativeContext(resumeText, syn) &&
+            (resumeLower.includes(syn) || (synClean.length > 2 && resumeCleanAlpha.includes(synClean)))
+          ) {
             isMatched = true;
             break;
           }
@@ -186,6 +312,7 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
 
   const foundKeywords = isStandaloneResume ? resumeTechTerms : Array.from(foundKeywordsSet);
   const missingKeywords = isStandaloneResume ? [] : Array.from(missingKeywordsSet);
+  const partialKeywords: Array<{ target: string; matchedVia: string }> = [];
 
   // Dynamic Keyword Match calculation (honest, ATS-style):
   // - If standalone (no JD provided): score technical depth from resumeTechTerms (>= 8 skills is strong)
@@ -204,12 +331,35 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
       ? jdTechTerms
       : allTargetKeywords.filter(k => k.length > 2);
 
+    // Deduplicate effectiveTechTerms by normalized skill key so aliases (e.g. React + React.js) are never double-counted
+    const seenSkillKeys = new Set<string>();
+    const dedupedEffectiveTechTerms: string[] = [];
+    for (const t of effectiveTechTerms) {
+      const key = normSkillKey(t);
+      if (!seenSkillKeys.has(key)) {
+        seenSkillKeys.add(key);
+        dedupedEffectiveTechTerms.push(t);
+      }
+    }
+    effectiveTechTerms = dedupedEffectiveTechTerms;
+
     for (const t of effectiveTechTerms) {
       const tl = t.toLowerCase();
+      if (negativeContextSet.has(t)) {
+        continue;
+      }
       if (foundKeywordsSet.has(t) || resumeLower.includes(tl)) {
         techCredit += 1;
-      } else if ((RELATED_SKILLS[tl] || []).some(r => new RegExp(`(^|[^a-z])${r.replace(/[.+#]/g, "\\$&")}([^a-z]|$)`, "i").test(resumeLower))) {
-        techCredit += 0.5;
+      } else {
+        const matchedRelated = (RELATED_SKILLS[tl] || []).find(
+          (r) =>
+            !hasNegativeContext(resumeText, r) &&
+            new RegExp(`(^|[^a-z])${r.replace(/[.+#]/g, "\\$&")}([^a-z]|$)`, "i").test(resumeLower)
+        );
+        if (matchedRelated) {
+          techCredit += 0.5;
+          partialKeywords.push({ target: t, matchedVia: matchedRelated });
+        }
       }
     }
     const techCoverage = effectiveTechTerms.length > 0 ? Math.min(1, techCredit / effectiveTechTerms.length) : 0;
@@ -414,6 +564,107 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     if (new RegExp(`\\b${title}\\b`, "i").test(resumeText)) extractedTitles.push(title);
   }
 
+  // ── 6. EVIDENCE-BASED ATTRIBUTION, PARSING AUDIT & EXPLAINABILITY ───────
+  const sections = splitResumeSections(resumeText);
+  const parsingQuality = auditResumeParsingQuality(resumeText, sections);
+  const jdAnalysis = isStandaloneResume ? undefined : analyzeJobDescription(jobDescription);
+
+  const skillEvidence = foundKeywords.slice(0, 30).map((skill) => {
+    const escaped = skill.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+    const matchedSections: string[] = [];
+    if (rx.test(sections.summary)) matchedSections.push("Summary");
+    if (rx.test(sections.skills)) matchedSections.push("Technical Skills");
+    if (rx.test(sections.experience)) matchedSections.push("Work Experience");
+    if (rx.test(sections.projects)) matchedSections.push("Projects");
+    if (rx.test(sections.certifications)) matchedSections.push("Certifications");
+
+    return {
+      skill,
+      sections: matchedSections.length > 0 ? matchedSections : ["Resume Body"],
+      demonstratedInWorkOrProjects:
+        matchedSections.includes("Work Experience") || matchedSections.includes("Projects"),
+    };
+  });
+
+  const demonstratedCount = skillEvidence.filter((e) => e.demonstratedInWorkOrProjects).length;
+  const evidenceCoverage =
+    skillEvidence.length > 0 ? Math.round((demonstratedCount / skillEvidence.length) * 100) : 0;
+
+  // Detect keyword stuffing (same skill repeated >= 6 times or >= 3 times with zero work/project evidence)
+  const keywordStuffingWarnings: string[] = [];
+  for (const ev of skillEvidence) {
+    const escaped = ev.skill.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const occurrences = (resumeLower.match(new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "g")) || []).length;
+    if (occurrences >= 6 || (occurrences >= 4 && !ev.demonstratedInWorkOrProjects)) {
+      keywordStuffingWarnings.push(
+        `"${ev.skill}" appears ${occurrences} times${ev.demonstratedInWorkOrProjects ? "" : " without Work Experience or Project evidence"}.`
+      );
+    }
+  }
+
+  const matchCategory: ATSScore["matchCategory"] =
+    parsingQuality.needsOcrReview
+      ? "NEEDS_REVIEW"
+      : overall >= 78
+      ? "STRONG_MATCH"
+      : overall >= 60
+      ? "GOOD_MATCH"
+      : overall >= 45
+      ? "NEEDS_REVIEW"
+      : "LOW_MATCH";
+
+  // Mandatory criteria eligibility: PASS, FAIL, UNKNOWN, or NEEDS_REVIEW
+  let eligibilityStatus: ATSScore["eligibilityStatus"] = "UNKNOWN";
+  if (parsingQuality.needsOcrReview) {
+    eligibilityStatus = "NEEDS_REVIEW";
+  } else if (isStandaloneResume || !jdAnalysis) {
+    eligibilityStatus = "UNKNOWN";
+  } else {
+    const required = jdAnalysis.requiredSkills || [];
+    const reqMatched = required.filter((req) =>
+      foundKeywords.some((f) => normSkillKey(f) === normSkillKey(req))
+    ).length;
+    const reqCoverage = required.length > 0 ? reqMatched / required.length : 1;
+    const hasNegatedRequired = required.some((req) =>
+      Array.from(negativeContextSet).some((neg) => normSkillKey(neg) === normSkillKey(req))
+    );
+
+    const candidateYears = estimateYearsOfExperience(resumeText);
+    const jdYearsMatch = jdAnalysis.experienceYears?.match(/(\d+)/);
+    const minRequiredYears = jdYearsMatch ? parseInt(jdYearsMatch[1], 10) : 0;
+    const failsExperience = minRequiredYears > 0 && candidateYears > 0 && candidateYears + 0.5 < minRequiredYears;
+    const unknownExperience = minRequiredYears > 0 && candidateYears === 0;
+
+    if (hasNegatedRequired || (required.length >= 3 && reqCoverage < 0.35)) {
+      eligibilityStatus = "FAIL";
+    } else if (failsExperience || unknownExperience || (required.length > 0 && reqCoverage < 0.7)) {
+      eligibilityStatus = "NEEDS_REVIEW";
+    } else {
+      eligibilityStatus = "PASS";
+    }
+  }
+
+  const suggestions: string[] = [];
+  if (missingKeywords.length > 0) {
+    suggestions.push(
+      `Add genuine experience or projects covering missing JD keywords: ${missingKeywords.slice(0, 5).join(", ")}.`
+    );
+  }
+  if (evidenceCoverage < 50 && skillEvidence.length > 0) {
+    suggestions.push(
+      "Several matched skills are only listed in Technical Skills — demonstrate how you used them in Work Experience or Projects."
+    );
+  }
+  if (metricCoveragePercent < 50 && bulletLines.length > 0) {
+    suggestions.push(
+      "Quantify more Work Experience / Project bullets with real metrics (%, latency, users, revenue, or scale)."
+    );
+  }
+  if (parsingQuality.warnings.length > 0) {
+    suggestions.push(...parsingQuality.warnings);
+  }
+
   return {
     overall,
     semanticMatch,
@@ -428,6 +679,27 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     quantifiedCount: quantifiedBulletsCount,
     totalBulletsCount: bulletLines.length,
     metricCoveragePercent,
+    scoringVersion: SCORING_VERSION,
+    partialKeywords,
+    negativeContextSkills: Array.from(negativeContextSet),
+    skillEvidence,
+    jdAnalysis: jdAnalysis
+      ? {
+          jobTitle: jdAnalysis.jobTitle,
+          roleFamily: jdAnalysis.roleFamily,
+          seniority: jdAnalysis.seniority,
+          requiredSkills: jdAnalysis.requiredSkills,
+          preferredSkills: jdAnalysis.preferredSkills,
+          experienceYears: jdAnalysis.experienceYears,
+          educationRequirement: jdAnalysis.educationRequirement,
+        }
+      : undefined,
+    parsingQuality,
+    eligibilityStatus,
+    matchCategory,
+    evidenceCoverage,
+    suggestions,
+    keywordStuffingWarnings,
   };
 }
 

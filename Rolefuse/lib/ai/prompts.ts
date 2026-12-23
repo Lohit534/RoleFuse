@@ -106,7 +106,8 @@ export function buildOptimizationPrompt(
     "2. NUMBER GUARD: Every number or metric MUST come from the original resume or user answers. If a bullet lacks a verified number, write \"[ADD: metric]\" instead of making up a fake number.\n" +
     "3. KEYWORD INJECTION SCOPE: JD keywords go ONLY into skills, summary, and bullets that the original background supports. NEVER inject JD keywords into project or experience tags (tags must only contain technologies the candidate actually used in that project/role).\n" +
     "4. KEYWORD FREQUENCY: Each keyword may appear at most 2 times across the entire resume.\n" +
-    "5. ANTI-PLAGIARISM: NEVER copy 6 or more consecutive words from the job description. Reframe and synthesize using the candidate's authentic facts.\n\n" +
+    "5. ANTI-PLAGIARISM: NEVER copy 6 or more consecutive words from the job description. Reframe and synthesize using the candidate's authentic facts.\n" +
+    "6. FACTUAL INTEGRITY: NEVER fabricate employment history, job titles, companies, dates, educational qualifications, certifications, or technologies the candidate has never used.\n\n" + +
     "TECH TERMS NEVER SPLIT ACROSS LINES:\n" +
     "MySQL, TypeScript, JavaScript, PostgreSQL, MongoDB, Spring Boot, Node.js, Next.js,\n" +
     "React.js, Vue.js, GraphQL, FastAPI, Django, Kubernetes, Docker, TensorFlow, PyTorch,\n" +

@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     fontFamily: "Times-Roman",
     fontSize: 10,
     lineHeight: 1.28,
-    textAlign: "justify",
+    textAlign: "left",
     color: "#000000",
   },
   // Skills: "Bold Label: normal value" on each line, plain lines only (no bullets)

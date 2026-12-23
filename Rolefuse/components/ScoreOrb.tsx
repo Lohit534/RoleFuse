@@ -9,38 +9,26 @@ interface ScoreOrbProps {
   className?: string;
 }
 
-function getScorePalette(score: number) {
-  if (score >= 75) {
-    return {
-      mesh: "radial-gradient(circle at 28% 24%, #ffffff 0%, #ecfdf5 28%, #d1fae5 65%, #a7f3d0 100%)",
-      accentSpot: "radial-gradient(circle at 76% 76%, rgba(186, 230, 253, 0.7) 0%, transparent 62%)",
-      ring: "border-emerald-200/90",
-      text: "text-emerald-800",
-      glow: "0 4px 14px -4px rgba(16, 185, 129, 0.22)",
-    };
+export function getScoreRingColors(score: number) {
+  if (score >= 80) {
+    return { ring: "#16A34A", track: "#DCFCE7", text: "#0F172A", pct: "#64748B" };
   }
-  if (score >= 50) {
-    return {
-      mesh: "radial-gradient(circle at 28% 24%, #ffffff 0%, #fffbeb 28%, #fef3c7 65%, #fde68a 100%)",
-      accentSpot: "radial-gradient(circle at 76% 76%, rgba(254, 215, 170, 0.75) 0%, transparent 62%)",
-      ring: "border-amber-200/90",
-      text: "text-amber-800",
-      glow: "0 4px 14px -4px rgba(245, 158, 11, 0.22)",
-    };
+  if (score >= 65) {
+    return { ring: "#0D9488", track: "#CCFBF1", text: "#0F172A", pct: "#64748B" };
   }
-  return {
-    mesh: "radial-gradient(circle at 28% 24%, #ffffff 0%, #fff1f2 28%, #ffe4e6 65%, #fecdd3 100%)",
-    accentSpot: "radial-gradient(circle at 76% 76%, rgba(251, 207, 232, 0.75) 0%, transparent 62%)",
-    ring: "border-rose-200/90",
-    text: "text-rose-800",
-    glow: "0 4px 14px -4px rgba(244, 63, 94, 0.2)",
-  };
+  if (score >= 45) {
+    return { ring: "#D97706", track: "#FEF3C7", text: "#0F172A", pct: "#64748B" };
+  }
+  return { ring: "#E11D48", track: "#FFE4E6", text: "#0F172A", pct: "#64748B" };
 }
 
-const SIZE_CLASSES: Record<NonNullable<ScoreOrbProps["size"]>, string> = {
-  sm: "h-11 w-11 text-xs sm:text-sm",
-  md: "h-13 w-13 text-sm sm:text-base",
-  lg: "h-16 w-16 text-lg",
+const SIZE_MAP: Record<
+  NonNullable<ScoreOrbProps["size"]>,
+  { px: number; stroke: number; numCls: string; pctCls: string }
+> = {
+  sm: { px: 48, stroke: 4.5, numCls: "text-xs sm:text-sm font-extrabold", pctCls: "text-[9px] font-semibold" },
+  md: { px: 60, stroke: 5.5, numCls: "text-base sm:text-lg font-extrabold", pctCls: "text-[10px] font-semibold" },
+  lg: { px: 76, stroke: 6.5, numCls: "text-xl font-extrabold", pctCls: "text-xs font-semibold" },
 };
 
 export default function ScoreOrb({
@@ -49,33 +37,50 @@ export default function ScoreOrb({
   size = "sm",
   className = "",
 }: ScoreOrbProps) {
-  const palette = getScorePalette(score);
+  const clamped = Math.max(0, Math.min(100, Math.round(score || 0)));
+  const { ring, track, text, pct } = getScoreRingColors(clamped);
+  const { px, stroke, numCls, pctCls } = SIZE_MAP[size];
+  const r = (px - stroke * 2) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (clamped / 100) * circ;
 
   return (
     <div
-      className={`relative rounded-full overflow-hidden border flex items-center justify-center shrink-0 select-none ${palette.ring} ${SIZE_CLASSES[size]} ${className}`}
-      style={{
-        background: palette.mesh,
-        boxShadow: palette.glow,
-      }}
+      className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
+      style={{ width: px, height: px }}
     >
-      {/* Secondary soft pastel mesh highlight */}
-      <div
-        className="absolute inset-0 rounded-full pointer-events-none"
-        style={{ background: palette.accentSpot }}
-      />
-      {/* Subtle top-left glass specular sheen */}
-      <div
-        className="absolute inset-0 rounded-full pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(circle at 30% 22%, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.18) 44%, transparent 70%)",
-        }}
-      />
-      <span className={`relative z-10 font-black tracking-tight tabular-nums ${palette.text}`}>
-        {score}
-        {showPercent ? "%" : ""}
-      </span>
+      <svg width={px} height={px} className="-rotate-90 absolute inset-0">
+        <circle
+          cx={px / 2}
+          cy={px / 2}
+          r={r}
+          fill="none"
+          stroke={track}
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={px / 2}
+          cy={px / 2}
+          r={r}
+          fill="none"
+          stroke={ring}
+          strokeWidth={stroke}
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          strokeLinecap="butt"
+          className="transition-[stroke,stroke-dashoffset] duration-500 ease-out"
+        />
+      </svg>
+      <div className="relative z-10 flex items-baseline justify-center tabular-nums leading-none">
+        <span className={numCls} style={{ color: text }}>
+          {clamped}
+        </span>
+        {showPercent && (
+          <span className={`${pctCls} ml-0.5`} style={{ color: pct }}>
+            %
+          </span>
+        )}
+      </div>
     </div>
   );
 }

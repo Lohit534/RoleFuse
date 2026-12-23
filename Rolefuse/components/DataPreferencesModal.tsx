@@ -9,7 +9,7 @@ interface DataPreferencesModalProps {
 }
 
 export function DataPreferencesModal({ isOpen, onClose }: DataPreferencesModalProps) {
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const prevEnabled = useRef(enabled);

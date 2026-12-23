@@ -3,6 +3,11 @@ import mammoth from "mammoth";
 import zlib from "zlib";
 import { countWords } from "@/lib/utils";
 import { logger } from "@/lib/logger";
+import {
+  extractStructuredContacts,
+  isSafeContactUrl,
+  rejoinBrokenUrls,
+} from "@/lib/parser/contact-extractor";
 
 export const runtime = "nodejs";
 export const maxDuration = 30; // 30s timeout for large PDFs
@@ -94,7 +99,7 @@ export async function POST(request: NextRequest) {
           if (uriMatches) {
             for (const m of uriMatches) {
               const rawUri = m.replace(/^\/URI\s*\(/i, "").replace(/\)$/, "").replace(/\\([()\\])/g, "$1").trim();
-              if (/linkedin\.com|github\.com|https?:\/\//i.test(rawUri)) {
+              if (isSafeContactUrl(rawUri)) {
                 extractedLinks.add(rawUri);
               }
             }
@@ -170,7 +175,7 @@ export async function POST(request: NextRequest) {
                 for (const annot of (annotations || [])) {
                   if (annot) {
                     const u = String(annot.unsafeUrl || annot.url || (typeof annot.dest === "string" ? annot.dest : "")).trim();
-                    if (/linkedin\.com|github\.com|https?:\/\//i.test(u)) {
+                    if (isSafeContactUrl(u)) {
                       extractedLinks.add(u);
                     }
                   }
@@ -334,6 +339,9 @@ export async function POST(request: NextRequest) {
         if (hrefMatches) {
           for (const m of hrefMatches) {
             const u = m.replace(/^href=["']/i, "").replace(/["']$/, "").trim();
+            if (isSafeContactUrl(u)) {
+              extractedLinks.add(u);
+            }
             if (/linkedin\.com|github\.com/i.test(u) && !extractedText.includes(u)) {
               if (/linkedin/i.test(u) && /\blinkedin\b/i.test(extractedText)) {
                 extractedText = extractedText.replace(/\blinkedin\b/i, `LinkedIn: ${u}`);
@@ -388,29 +396,41 @@ export async function POST(request: NextRequest) {
     }
 
     // Clean up control characters and invalid Unicode from AI-generated/Canva PDFs while preserving exact text
-    extractedText = extractedText
-      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/g, "")
-      .replace(/\r\n/g, "\n")
-      .replace(/\r/g, "\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
+    extractedText = rejoinBrokenUrls(
+      extractedText
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/g, "")
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    );
 
     if (!extractedText || extractedText.length < 5) {
       return NextResponse.json(
         {
           error:
             "No readable text found in your document. Your file may be a scanned image. Please paste your resume text directly into the text box below.",
+          ocrRequired: true,
         },
         { status: 422 }
       );
     }
 
     const wordCount = countWords(extractedText);
+    const ocrRequired = wordCount < 45;
+    const annotationList = Array.from(extractedLinks).map((url) => ({
+      url,
+      source: (fileType === "docx" ? "docx_hyperlink" : "pdf_annotation") as "pdf_annotation" | "docx_hyperlink",
+    }));
+    const contacts = extractStructuredContacts(extractedText, annotationList);
 
     return NextResponse.json({
       text: extractedText,
       wordCount,
       fileType,
+      ocrRequired,
+      contacts,
+      linksFound: Array.from(extractedLinks),
     });
   } catch (error: any) {
     logger.error("[parse-pdf] Unhandled error:", error?.message);

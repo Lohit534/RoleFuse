@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildLinkedInOptimizerPrompt } from "@/lib/ai/prompts";
-import { callAIText } from "@/lib/ai/router";
+import { callAIText, sanitizeJobDescription } from "@/lib/ai/router";
 import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
+import { gatherAllMissingQuestions } from "@/lib/pre-check";
+import { validateLinkedInPackFacts } from "@/lib/resume/fact-validator";
+import { buildPersonalizationPromptHint, DEFAULT_USER_PREFERENCES } from "@/lib/preferences/personalization";
 import { logger } from "@/lib/logger";
 
 function extractJSON(text: string) {
@@ -136,10 +139,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const cleanJobDescription = sanitizeJobDescription(jobDescription);
+
     // Exact LinkedIn profile parser & ATS metrics calculation
     const { parseLinkedInProfile, calculateLinkedInProfileMetrics } = await import("@/lib/parser/linkedin-parser");
     const parsedProfile = parseLinkedInProfile(content || "", linkedinUrl);
-    const metrics = calculateLinkedInProfileMetrics(parsedProfile, jobDescription, targetRole);
+    const metrics = calculateLinkedInProfileMetrics(parsedProfile, cleanJobDescription, targetRole);
 
     if (!content || !content.trim()) {
       if (linkedinUrl) {
@@ -152,24 +157,67 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const prompt = buildLinkedInOptimizerPrompt(
+    // Load user-isolated Data Preferences for personalization (optional, never leaks across accounts)
+    let personalizationHint = "";
+    try {
+      const { data: prefRow } = await (admin as any)
+        .from("DataPreferences")
+        .select("*")
+        .eq("userId", user.id)
+        .maybeSingle();
+      if (prefRow) {
+        personalizationHint = buildPersonalizationPromptHint({
+          ...DEFAULT_USER_PREFERENCES,
+          personalizationEnabled:
+            typeof prefRow.personalizationEnabled === "boolean"
+              ? prefRow.personalizationEnabled
+              : true,
+          styleProfile: prefRow.styleProfile || DEFAULT_USER_PREFERENCES.styleProfile,
+        });
+      }
+    } catch {}
+
+    let prompt = buildLinkedInOptimizerPrompt(
       content,
       targetRole || parsedProfile.headline || "Target Industry Professional",
       industry || "Technology / Corporate",
-      jobDescription,
+      cleanJobDescription,
       linkedinUrl || parsedProfile.linkedinUrl,
       parsedProfile,
       metrics
     );
+    if (personalizationHint) {
+      prompt += `\n\n${personalizationHint}`;
+    }
 
     const rawResponse = await callAIText(prompt);
     const parsedData = extractJSON(rawResponse);
 
-    // Merge exact parsed profile and ATS metrics into response pack
+    // Enforce LinkedIn platform limits (Headline <= 220 chars, About <= 2600 chars)
+    if (Array.isArray(parsedData.headlines)) {
+      parsedData.headlines = parsedData.headlines.map((h: any) => ({
+        ...h,
+        headline: typeof h?.headline === "string" ? h.headline.slice(0, 220) : h?.headline,
+      }));
+    }
+    if (Array.isArray(parsedData.aboutSummaries)) {
+      parsedData.aboutSummaries = parsedData.aboutSummaries.map((a: any) => ({
+        ...a,
+        content: typeof a?.content === "string" ? a.content.slice(0, 2600) : a?.content,
+      }));
+    }
+
+    // Merge exact parsed profile, deterministic section scores, AI Questions, and fact-check audit
     parsedData.extractedProfile = parsedProfile;
     if (metrics.profileScore) {
       parsedData.profileScore = metrics.profileScore;
     }
+    parsedData.sectionScores = metrics.sectionScores;
+    parsedData.scoringVersion = metrics.scoringVersion;
+    parsedData.roleFamily = metrics.roleFamily;
+    parsedData.scoringDisclaimer = metrics.scoringDisclaimer;
+    parsedData.suggestedQuestions = gatherAllMissingQuestions(content, cleanJobDescription);
+    parsedData.factAudit = validateLinkedInPackFacts(content, parsedData);
 
     if (!parsedData.skillGaps) {
       parsedData.skillGaps = {
