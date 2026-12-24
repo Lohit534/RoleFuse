@@ -8,7 +8,17 @@ import { estimateYearsOfExperience } from "../resume-format";
 
 export { hasQuantifiedMetric };
 
-export const SCORING_VERSION = "ats-v2.1-deterministic";
+export const SCORING_VERSION = "ats-v2.2-deterministic";
+
+function computeInputHash(input: string): string {
+  const norm = (input || "").trim().replace(/\s+/g, " ");
+  let h = 2166136261;
+  for (let i = 0; i < norm.length; i++) {
+    h ^= norm.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
 
 /**
  * Checks whether a technical term appears in a negative/disclaiming context
@@ -368,7 +378,7 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     const keywordRatio = effectiveTechTerms.length >= 3
       ? techCoverage * 0.7 + generalCoverage * 0.3
       : generalCoverage > 0 ? generalCoverage : techCoverage;
-    keywordMatch = Math.min(97, Math.max(5, Math.round(Math.sqrt(keywordRatio) * 100)));
+    keywordMatch = Math.min(98, Math.max(5, Math.round(Math.pow(keywordRatio, 0.72) * 100)));
   }
 
   // ── 2. DYNAMIC SEMANTIC & ROLE ALIGNMENT ────────────────────────────────
@@ -461,7 +471,7 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
       return resumeLower.includes(tl) || (tClean.length > 2 && resumeCleanAlpha.includes(tClean));
     }).length;
     const techRatio = targetTechCount > 0 ? Math.min(1.0, (techCredit || techMatches) / targetTechCount) : 0;
-    const techScore = Math.round(Math.sqrt(techRatio) * 55);
+    const techScore = Math.round(Math.pow(techRatio, 0.75) * 55);
 
     // Summary & narrative alignment
     const hasSummary = /\b(summary|objective|profile|about me)\b/i.test(resumeText);
@@ -700,6 +710,10 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     evidenceCoverage,
     suggestions,
     keywordStuffingWarnings,
+    inputHashes: {
+      resumeHash: computeInputHash(resumeText),
+      jdHash: computeInputHash(jobDescription),
+    },
   };
 }
 

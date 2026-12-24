@@ -553,7 +553,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                             onClick={() => {
                               setActiveMenu(null);
                               if (user) {
-                                router.push("/dashboard");
+                                router.push("/dashboard/ats-checker");
                               } else {
                                 router.push("/ats-checker");
                               }
@@ -789,7 +789,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                             onClick={() => {
                               setActiveMenu(null);
                               if (user) {
-                                router.push("/dashboard");
+                                router.push("/dashboard/ats-checker");
                               } else {
                                 router.push("/ats-checker");
                               }
@@ -873,7 +873,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                             onClick={() => {
                               setActiveMenu(null);
                               if (user) {
-                                router.push("/dashboard");
+                                router.push("/dashboard/ats-checker");
                               } else {
                                 router.push("/ats-checker");
                               }
@@ -1112,7 +1112,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                             </button>
                           </Link>
                           <Link
-                            href="/ats-checker"
+                            href={user ? "/dashboard/ats-checker" : "/ats-checker"}
                             onClick={() => setActiveMenu(null)}
                             className="text-xs font-semibold text-[#087F6E] hover:underline"
                           >

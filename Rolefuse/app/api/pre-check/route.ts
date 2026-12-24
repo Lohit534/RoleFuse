@@ -4,6 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { detectMissingFields } from "@/lib/resume-inspector";
 import { gatherAllMissingQuestions } from "@/lib/pre-check";
 import { sanitizeJobDescription } from "@/lib/ai/router";
+import { getAdminClient } from "@/lib/supabase/admin";
+import {
+  coalesceConcurrentRequest,
+  loadUserAnswerMemory,
+  resolveQuestionsWithMemory,
+} from "@/lib/ats/question-memory";
 
 export const runtime = "nodejs";
 export const maxDuration = 30; // Quick pre-check, should take < 10s
@@ -32,9 +38,25 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Gather all structural missing fields (years, dates, GPA, stack) and weak metrics
-    const questions = gatherAllMissingQuestions(resumeText, jobDescription);
-    return NextResponse.json({ questions });
+    const userId = user?.id || "guest";
+    const result = await coalesceConcurrentRequest(userId, resumeText, jobDescription, async () => {
+      const candidateQuestions = gatherAllMissingQuestions(resumeText, jobDescription);
+      const admin = user?.id ? (getAdminClient() as any) : null;
+      const storedRecords = await loadUserAnswerMemory(admin, userId);
+      return resolveQuestionsWithMemory({
+        userId,
+        resumeText,
+        jobDescription,
+        candidateQuestions,
+        storedRecords,
+      });
+    });
+
+    return NextResponse.json({
+      questions: result.questionsToAsk,
+      reusedAnswers: result.reusedAnswers,
+      conflicts: result.conflicts,
+    });
   } catch (error: any) {
     logger.error(`[pre-check] Error: ${error.message}`);
     return NextResponse.json({ questions: [] });

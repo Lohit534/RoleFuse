@@ -62,9 +62,13 @@ export default function ProductsPage() {
     }
 
     if (currentUser) {
-      // Map public fallback paths to authenticated dashboard routes
-      if (path === "/ats-optimizer" || path === "/ats-checker") {
+      // Map public fallback paths to their exact authenticated dashboard routes
+      if (path === "/ats-optimizer") {
         router.push("/dashboard");
+        return;
+      }
+      if (path === "/ats-checker") {
+        router.push("/dashboard/ats-checker");
         return;
       }
       if (path === "/resume-builder") {
@@ -146,7 +150,7 @@ export default function ProductsPage() {
         "Actionable improvement checklist ready for human recruiters",
       ],
       ctaText: "Run Free ATS Check",
-      ctaPath: "/ats-checker",
+      ctaPath: user ? "/dashboard/ats-checker" : "/ats-checker",
       requiresAuth: false,
       preview: (
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5 text-xs select-none">
@@ -505,13 +509,13 @@ export default function ProductsPage() {
 
                 {/* Left Side Action CTAs */}
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link href="/auth/signup">
+                  <Link href={user ? "/dashboard" : "/auth/signup"}>
                     <Button className="bg-[#087F6E] hover:bg-[#065F53] text-white font-bold text-xs h-10 px-5 rounded-md shadow-xs">
                       <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                      Try All Tools Free
+                      {user ? "Open AI Optimizer" : "Try All Tools Free"}
                     </Button>
                   </Link>
-                  <Link href="/ats-checker">
+                  <Link href={user ? "/dashboard/ats-checker" : "/ats-checker"}>
                     <Button variant="outline" className="bg-white hover:bg-slate-50 text-slate-800 border-slate-300 font-bold text-xs h-10 px-4 rounded-md">
                       Scan Resume First
                     </Button>
@@ -646,7 +650,7 @@ export default function ProductsPage() {
                 <span>{user ? "Go to Dashboard" : "Get Started Free"}</span>
               </Button>
               <Button
-                onClick={() => router.push("/ats-checker")}
+                onClick={() => handleNavigate(user ? "/dashboard/ats-checker" : "/ats-checker")}
                 variant="outline"
                 className="h-12 px-6 bg-transparent hover:bg-white/10 text-white border-slate-700 font-bold text-sm rounded-md transition-all cursor-pointer w-full sm:w-auto"
               >

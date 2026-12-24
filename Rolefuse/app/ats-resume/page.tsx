@@ -105,7 +105,7 @@ export default function AtsResumePage() {
       } catch (e) {}
     }
     if (currentUser) {
-      router.push("/dashboard");
+      router.push("/dashboard/ats-checker");
     } else {
       router.push("/ats-checker");
     }
@@ -487,7 +487,7 @@ export default function AtsResumePage() {
               Don't leave your career to chance. Run a free scan or build a clean ATS resume in seconds.
             </p>
             <div className="pt-2">
-              <Link href="/ats-checker">
+              <Link href={user ? "/dashboard/ats-checker" : "/ats-checker"}>
                 <Button className="h-12 px-8 bg-[#087F6E] hover:bg-[#065F53] text-white font-bold text-sm rounded-xl shadow-lg transition-all cursor-pointer">
                   <span>Run Free Resume ATS Check</span>
                 </Button>

@@ -2,6 +2,13 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { Check, FileText, ArrowRight } from "lucide-react";
+import {
+  computeContentHash,
+  extractConfirmedSkillsFromAnswer,
+  resolveQuestionsWithMemory,
+  type VerifiedAnswerRecord,
+} from "@/lib/ats/question-memory";
+import { isConfirmedUserAnswer } from "@/lib/resume/fact-validator";
 
 const STEPS = [
   { id: 1, label: "Reading your resume" },
@@ -22,6 +29,8 @@ const FUN_FACTS = [
 ];
 
 interface MissingQuestion {
+  id?: string;
+  questionId?: string;
   field: string;
   section?: string;
   question: string;
@@ -29,6 +38,7 @@ interface MissingQuestion {
   originalBullet?: string;
   contextTitle?: string;
   contextSubtitle?: string;
+  askedSkills?: string[];
 }
 
 interface OptimizingProgressProps {
@@ -60,49 +70,84 @@ const STEP_FLOORS: Record<number, number> = {
   7: 98,
 };
 
-/** Persist user's answered questions per-resume in localStorage so answers never leak across different resumes */
-function getResumeFingerprint(resumeText: string): string {
-  const norm = (resumeText || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 1200);
-  let hash = 5381;
-  for (let i = 0; i < norm.length; i++) {
-    hash = ((hash << 5) + hash + norm.charCodeAt(i)) >>> 0;
-  }
-  return `rolefuse_saved_resume_answers_${hash.toString(36)}`;
-}
+const MEMORY_STORAGE_KEY = "rolefuse_verified_answer_memory_v2";
 
-function getSavedAnswers(resumeText: string): Record<string, string> {
+function getClientMemoryRecords(): VerifiedAnswerRecord[] {
   try {
-    const key = getResumeFingerprint(resumeText);
-    const raw = typeof window !== "undefined" && localStorage.getItem(key);
-    if (raw) return JSON.parse(raw) as Record<string, string>;
+    const raw = typeof window !== "undefined" && localStorage.getItem(MEMORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
   } catch {}
-  return {};
+  return [];
 }
 
-function mergeAndSaveAnswers(resumeText: string, newAnswers: Record<string, string>) {
+function saveClientMemoryRecords(
+  questions: MissingQuestion[],
+  newAnswers: Record<string, string>,
+  resumeText: string,
+  jobDescription: string
+): void {
   try {
-    const key = getResumeFingerprint(resumeText);
-    const existing = getSavedAnswers(resumeText);
-    const merged = { ...existing, ...newAnswers };
-    localStorage.setItem(key, JSON.stringify(merged));
-    return merged;
+    const resumeHash = computeContentHash(resumeText);
+    const jdHash = computeContentHash(jobDescription);
+    const ts = new Date().toISOString();
+    const snapshot = (resumeText || "").slice(0, 4000);
+    const existing = getClientMemoryRecords();
+    const next = [...existing];
+
+    for (const [fieldKey, rawVal] of Object.entries(newAnswers)) {
+      if (typeof rawVal !== "string" || !isConfirmedUserAnswer(rawVal)) continue;
+      const val = rawVal.trim();
+      const matchedQ = questions.find((q) => q.field === fieldKey || q.questionId === fieldKey || q.id === fieldKey);
+      const qId = matchedQ?.questionId || matchedQ?.id || fieldKey;
+      const targetContext = (matchedQ?.originalBullet || matchedQ?.contextTitle || fieldKey).trim();
+      const rec: VerifiedAnswerRecord = {
+        userId: "client_local",
+        resumeHash,
+        jdHash,
+        questionId: qId,
+        answer: val,
+        answerSource: "USER_CONFIRMED",
+        timestamp: ts,
+        targetContext,
+        askedSkills: matchedQ?.askedSkills,
+        confirmedSkills: qId === "skill_usage_evidence" ? extractConfirmedSkillsFromAnswer(val, matchedQ?.askedSkills) : undefined,
+        resumeSnapshot: snapshot,
+      };
+      const idx = next.findIndex(
+        (r) =>
+          r.resumeHash === rec.resumeHash &&
+          r.jdHash === rec.jdHash &&
+          r.questionId === rec.questionId &&
+          (r.targetContext || "") === (rec.targetContext || "")
+      );
+      if (idx >= 0) next[idx] = rec;
+      else next.push(rec);
+    }
+
+    localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(next.slice(-80)));
   } catch {}
-  return newAnswers;
 }
 
-/** Filter questions: skip those already answered and saved for THIS resume */
-function filterUnansweredQuestions(questions: MissingQuestion[], resumeText: string): MissingQuestion[] {
-  const saved = getSavedAnswers(resumeText);
-  return questions.filter((q) => {
-    const key = q.field;
-    return !saved[key] || saved[key].trim() === "";
+/** Filter questions using full resume+JD memory (Scenarios A, B, C, D) */
+function filterQuestionsWithClientMemory(
+  questions: MissingQuestion[],
+  resumeText: string,
+  jobDescription: string
+) {
+  const normalized = questions.map((q) => ({
+    ...q,
+    id: q.questionId || q.id || q.field,
+  }));
+  return resolveQuestionsWithMemory({
+    userId: "client_local",
+    resumeText,
+    jobDescription,
+    candidateQuestions: normalized,
+    storedRecords: getClientMemoryRecords(),
   });
-}
-
-/** Build a combined answers object for THIS resume */
-function buildFinalAnswers(collectedAnswers: Record<string, string>, resumeText: string): Record<string, string> {
-  const saved = getSavedAnswers(resumeText);
-  return { ...saved, ...collectedAnswers };
 }
 
 export default function OptimizingProgress({
@@ -381,23 +426,26 @@ export default function OptimizingProgress({
               if (data.needsInput && Array.isArray(data.questions) && data.questions.length > 0) {
                 clearTimeout(hardTimeout);
 
-                // FIX: Filter out questions whose answers were already saved in a previous run
-                const unanswered = filterUnansweredQuestions(data.questions, resumeText);
+                // Resolve against client-side resume+JD memory (Scenarios A, B, C, D)
+                const memRes = filterQuestionsWithClientMemory(data.questions, resumeText, jobDescription);
+                const mergedReused = {
+                  ...(data.reusedAnswers && typeof data.reusedAnswers === "object" ? data.reusedAnswers : {}),
+                  ...memRes.reusedAnswers,
+                };
 
-                if (unanswered.length === 0) {
-                  // All questions already answered for THIS resume — skip Q&A and proceed immediately
-                  const savedAnswers = getSavedAnswers(resumeText);
-                  proceedToOptimization(savedAnswers);
+                if (memRes.questionsToAsk.length === 0) {
+                  // All questions already verified for this resume — proceed directly to Groq Improver
+                  proceedToOptimization(mergedReused);
                   return;
                 }
 
-                // Pause step animation and show only the NEW unanswered questions
+                // Pause step animation and show only genuinely new unanswered questions
                 if (stepTimerRef.current) clearTimeout(stepTimerRef.current);
                 awaitingInputRef.current = true;
                 setAwaitingInput(true);
-                setMissingQuestions(unanswered);
+                setMissingQuestions(memRes.questionsToAsk);
                 setCurrentQuestionIndex(0);
-                setUserAnswers({});
+                setUserAnswers(mergedReused);
                 return; // stop reading this stream — proceedToOptimization will start a new one
               }
 
@@ -438,15 +486,15 @@ export default function OptimizingProgress({
     awaitingInputRef.current = false;
     setAwaitingInput(false);
 
-    // FIX: Merge new answers with saved answers for THIS specific resume only
-    const finalAnswers = buildFinalAnswers(collectedAnswers, resumeText);
+    // Persist confirmed user answers against full resume & JD identity
     const toSave: Record<string, string> = {};
     for (const [k, v] of Object.entries(collectedAnswers)) {
-      if (typeof v === "string" && v.trim()) toSave[k] = v.trim();
+      if (typeof v === "string" && isConfirmedUserAnswer(v)) toSave[k] = v.trim();
     }
     if (Object.keys(toSave).length > 0) {
-      mergeAndSaveAnswers(resumeText, toSave);
+      saveClientMemoryRecords(missingQuestions, toSave, resumeText, jobDescription);
     }
+    const finalAnswers = { ...collectedAnswers, ...toSave };
 
     // Smoothly resume step progression at Step 4
     setSteps((prev) =>
@@ -544,84 +592,42 @@ export default function OptimizingProgress({
   };
 
   const handleApplyAnswers = (skipMode = false) => {
-    const answersToSend = skipMode ? getSavedAnswers(resumeText) : { ...getSavedAnswers(resumeText), ...userAnswers };
+    const answersToSend = skipMode ? {} : { ...userAnswers };
     proceedToOptimization(answersToSend);
   };
 
   const currentQ = missingQuestions[currentQuestionIndex] || missingQuestions[0];
   const isLast = currentQuestionIndex === missingQuestions.length - 1;
 
-  // ── RENDER AI QUESTION BOX (STRICTLY STYLED MATCHING RECTANGLE BOX WITH INPUT CLARITY) ──
+  // ── RENDER COMPACT AI QUESTION BOX ──
   if (awaitingInput && missingQuestions.length > 0 && currentQ) {
     return (
-      <div className="w-full max-w-lg mx-auto bg-white rounded-2xl p-4 sm:p-7 shadow-xl border border-slate-200 max-h-[88vh] overflow-y-auto select-none animate-in fade-in zoom-in-95 duration-200">
-        {/* Top Icon Badge */}
-        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-[#087F6E] mx-auto mb-3 sm:mb-4">
-          <FileText className="w-5 h-5 stroke-[2]" />
-        </div>
-
-        {/* Headline */}
-        <h2 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight text-center mb-1.5 leading-tight">
-          Missing Details Detected
-        </h2>
-
-        {/* Clean explanatory description */}
-        <p className="text-slate-600 text-xs sm:text-sm font-normal text-center mb-4 sm:mb-5 leading-relaxed max-w-sm mx-auto">
-          We found a few missing values in your resume. Answering them helps tailor your resume and maximize your ATS match score.
-        </p>
-
-        {/* Question & Target Context Box */}
-        <div className="bg-slate-50 border border-slate-200 rounded-md p-4 mb-4 text-left">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-teal-50 text-[#087F6E] border border-teal-200">
-              {currentQ.section || "DETAILS"}
-            </span>
-            <span className="text-[11px] sm:text-xs text-slate-500 font-semibold">
-              Question {currentQuestionIndex + 1} of {missingQuestions.length}
-            </span>
-          </div>
-
-          {/* 2-Line Reference Context Box (What internship / project / bullet is being asked about) */}
-          {(currentQ.contextTitle || currentQ.contextSubtitle || currentQ.originalBullet) && (
-            <div className="bg-white border border-teal-200/90 rounded-lg p-3 mb-3 shadow-2xs space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#087F6E]">
-                Target Resume Reference
-              </div>
-              <div className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                {currentQ.contextTitle || (currentQ.originalBullet ? "Target Resume Bullet" : currentQ.field)}
-              </div>
-              {currentQ.contextSubtitle && (
-                <div className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                  {currentQ.contextSubtitle}
-                </div>
-              )}
-              {currentQ.originalBullet && (
-                <div className="pl-2.5 border-l-2 border-teal-500 bg-teal-50/40 rounded-r py-1.5 pr-2">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-teal-700">
-                    From Your Resume
-                  </span>
-                  <p className="text-[11px] sm:text-xs text-slate-700 italic leading-relaxed">
-                    &ldquo;{currentQ.originalBullet}&rdquo;
-                  </p>
-                </div>
-              )}
+      <div className="w-full max-w-md mx-auto bg-white rounded-2xl p-5 sm:p-6 shadow-lg border border-slate-200 select-none animate-in fade-in zoom-in-95 duration-200 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center text-[#087F6E] shrink-0">
+              <FileText className="w-4 h-4" />
             </div>
-          )}
-
-          <div className="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-            {currentQ.field}
-          </div>
-
-          <div className="text-sm sm:text-base font-bold text-slate-900 mb-1.5 leading-snug">
-            {currentQ.question}
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              {missingQuestions.length === 1
+                ? "AI needs one detail"
+                : `AI needs a quick detail (${currentQuestionIndex + 1}/${missingQuestions.length})`}
+            </h2>
           </div>
         </div>
 
-        {/* Input Field with Maximum Visibility and Rectangle Shape */}
-        <div className="mb-4 sm:mb-5 text-left">
-          <label className="text-xs font-bold text-slate-800 block mb-1.5">
-            Your Input:
-          </label>
+        {currentQ.originalBullet && (
+          <div className="pl-2.5 border-l-2 border-teal-500 bg-teal-50/40 rounded-r py-1.5 pr-2 text-left">
+            <p className="text-[11px] sm:text-xs text-slate-700 italic leading-relaxed">
+              &ldquo;{currentQ.originalBullet}&rdquo;
+            </p>
+          </div>
+        )}
+
+        <div className="text-left space-y-2">
+          <p className="text-sm font-semibold text-slate-900 leading-snug">
+            {currentQ.question}
+          </p>
           <input
             autoFocus
             type="text"
@@ -642,16 +648,31 @@ export default function OptimizingProgress({
                 }
               }
             }}
-            placeholder={currentQ.hint || `Type your answer for ${currentQ.field}...`}
-            className="w-full h-11 sm:h-12 px-3.5 text-sm font-medium bg-white border-2 border-slate-300 focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20 rounded-md text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all shadow-2xs"
+            placeholder="Enter your answer"
+            className="w-full h-10 px-3 text-sm bg-white border border-slate-300 focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all"
           />
-          <p className="text-[11px] text-slate-500 mt-1.5">
-            Press <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[10px] font-mono font-semibold text-slate-700">Enter ↵</kbd> to save and proceed.
-          </p>
+          {currentQ.hint && (
+            <p className="text-[11px] text-slate-500 leading-snug">
+              {currentQ.hint}
+            </p>
+          )}
         </div>
 
-        {/* Dual Action Buttons - Rectangle Box Style */}
-        <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              if (!isLast) {
+                setCurrentQuestionIndex((prev) => prev + 1);
+              } else {
+                handleApplyAnswers(true);
+              }
+            }}
+            className="flex-1 h-10 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center justify-center transition-all cursor-pointer"
+          >
+            <span>Skip</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -662,29 +683,10 @@ export default function OptimizingProgress({
               }
             }}
             disabled={isApplying}
-            className="w-full sm:flex-1 h-11 rounded-md bg-[#087F6E] hover:bg-[#065F53] active:scale-[0.98] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex-1 h-10 rounded-md bg-[#087F6E] hover:bg-[#065F53] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
           >
-            <span className="flex items-center gap-1.5">
-              {isLast ? "Finish & Optimize" : (
-                <>
-                  Save &amp; Next <ArrowRight className="w-4 h-4 ml-0.5" />
-                </>
-              )}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!isLast) {
-                setCurrentQuestionIndex((prev) => prev + 1);
-              } else {
-                handleApplyAnswers(true);
-              }
-            }}
-            className="w-full sm:flex-1 h-11 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-          >
-            <span>{isLast ? "Skip All & Optimize" : "Skip this question"}</span>
+            <span>{isLast ? "Submit" : "Next"}</span>
+            {!isLast && <ArrowRight className="w-3.5 h-3.5" />}
           </button>
         </div>
       </div>

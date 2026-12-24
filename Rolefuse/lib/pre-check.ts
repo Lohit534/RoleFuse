@@ -70,7 +70,7 @@ function findWeakBulletsLocally(
       }
 
       results.push({
-        id: `bullet_q${results.length + 1}`,
+        id: "achievement_metric",
         originalBullet: clean,
         contextTitle,
         question: q,
@@ -167,6 +167,7 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
     hint: string;
     contextTitle?: string;
     contextSubtitle?: string;
+    askedSkills?: string[];
     answerOptions?: string[];
   }> = [];
 
@@ -193,13 +194,14 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
     topMissing = score.missingKeywords.slice(0, 4);
     if (topMissing.length > 0) {
       questions.push({
-        id: "target_skills",
+        id: "skill_usage_evidence",
         category: "tech_stack",
-        title: `Missing JD Skills (${jdRole})`,
-        question: `The "${jdRole}" JD requires ${topMissing.join(", ")}. Which of these have you actually worked with, and in what context?`,
-        hint: `e.g., ${topMissing.slice(0, 3).join(", ")} (leave blank if none)`,
-        contextTitle: `JD Requirement Gap — ${jdRole}`,
-        contextSubtitle: `Missing from your resume: ${topMissing.join(", ")}`,
+        title: `Skills for ${jdRole}`,
+        question: `The "${jdRole}" job asks for ${topMissing.join(", ")}. Where have you used any of these?`,
+        hint: `Example: Used ${topMissing[0]} in a college project (or click Skip if none)`,
+        contextTitle: `${jdRole} — Missing Skills`,
+        contextSubtitle: topMissing.join(", "),
+        askedSkills: topMissing,
         answerOptions: [
           "Professional experience",
           "Internship experience",
@@ -214,8 +216,7 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
     }
   }
 
-  // Only ask about a resume bullet if it directly relates to the target JD requirements
-  // (general weak bullets are handled later by the Bullet Improver)
+  // Only ask for a real metric if JD-relevant AND resume has fewer than 2 quantified bullets
   const weakBullets = findWeakBulletsLocally(resumeText);
   const jdLower = sanitizedJd.toLowerCase();
   const jdRelevantBullets = sanitizedJd
@@ -225,23 +226,29 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
       })
     : [];
 
-  for (const b of jdRelevantBullets.slice(0, 1)) {
-    questions.push({
-      id: b.id,
-      category: "metrics",
-      title: `JD-Relevant Detail — ${b.contextTitle}`,
-      originalBullet: b.originalBullet,
-      question: `For "${jdRole}", what real metric or outcome from your work belongs in this bullet?`,
-      hint: b.hint,
-      contextTitle: b.contextTitle,
-      contextSubtitle: b.originalBullet,
-      answerOptions: [
-        "Verified numerical result",
-        "Qualitative outcome",
-        "No measured result",
-        "Not sure",
-      ],
-    });
+  const quantifiedBulletsInResume = extractScorableBullets(resumeText).filter((b) =>
+    hasQuantifiedMetric(b.cleanText)
+  ).length;
+
+  if (quantifiedBulletsInResume < 2) {
+    for (const b of jdRelevantBullets.slice(0, 1)) {
+      questions.push({
+        id: b.id,
+        category: "metrics",
+        title: b.contextTitle,
+        originalBullet: b.originalBullet,
+        question: `What result did you achieve in "${b.contextTitle}"?`,
+        hint: "Example: Reduced manual work or improved speed by 30%. Enter a real result only.",
+        contextTitle: b.contextTitle,
+        contextSubtitle: b.originalBullet,
+        answerOptions: [
+          "Verified numerical result",
+          "Qualitative outcome",
+          "No measured result",
+          "Not sure",
+        ],
+      });
+    }
   }
 
   const hasInternship = /\b(intern|internship|trainee|apprentice)\b/i.test(text);
@@ -255,11 +262,11 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
 
   if ((hasInternship || hasExpSection) && !hasExpSpecificDates) {
     questions.push({
-      id: "internship_duration",
+      id: "employment_dates",
       category: "year_date",
-      title: "Internship / Work Duration & Period",
-      question: `What was the duration or time period (start & end months/year) for: ${internCtx.title}?`,
-      hint: "e.g., June 2023 – August 2023 (3 Months) or May 2024 – July 2024",
+      title: "Work / Internship Dates",
+      question: `When did you work at ${internCtx.title}?`,
+      hint: "Example: Jan 2025 – May 2025 (or click Skip)",
       contextTitle: internCtx.title,
       contextSubtitle: internCtx.subtitle,
       answerOptions: [
@@ -274,16 +281,19 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
   const hasProjects = /(?:PROJECTS?|ACADEMIC PROJECTS?|KEY PROJECTS?)\b/i.test(upperText);
   const projMatch = text.match(/(?:PROJECTS?|ACADEMIC PROJECTS?|KEY PROJECTS?)[\s\S]*?(?=(?:EDUCATION|EXPERIENCE|WORK EXPERIENCE|INTERNSHIPS?|SKILLS|CERTIFICATIONS?|$))/i);
   const projSectionText = projMatch ? projMatch[0] : "";
-  const hasExplicitTechInProjs = /(?:tech\s*stack|technologies|tools\s*used|stack|\bused\s*:)\b/i.test(projSectionText) ||
-    /\|\s*(?:React|Node|Python|Java|SQL|Spring|Django|Express|AWS|MongoDB|PostgreSQL|Docker)/i.test(projSectionText);
+  const hasExplicitTechInProjs =
+    /(?:tech\s*stack|technologies|tools\s*used|stack|\bused\s*:)\b/i.test(projSectionText) ||
+    /\b(?:React|Node\.?js|Python|Java|SQL|Spring|Django|Express|FastAPI|Next\.js|Tailwind|AWS|MongoDB|PostgreSQL|Docker|Git|HTML|CSS|JavaScript|TypeScript|C\+\+|TensorFlow|PyTorch)\b/i.test(
+      projSectionText
+    );
 
-  if ((hasProjects && !hasExplicitTechInProjs) && (hasInternship && !/(?:React|Node|Python|Java|SQL|Spring|Django|Express|AWS|MongoDB|TypeScript|C\+\+)\b/i.test(expSectionText))) {
+  if (hasProjects && !hasExplicitTechInProjs) {
     questions.push({
-      id: "project_tech_stack",
+      id: "project_technology_stack",
       category: "tech_stack",
-      title: `Project Tech Stack — ${projCtx.title}`,
-      question: `Which technologies and frameworks did you use specifically for "${projCtx.title}"?`,
-      hint: "e.g., React.js, Node.js, Express, PostgreSQL, Tailwind CSS, Git",
+      title: `Technologies Used — ${projCtx.title}`,
+      question: `Which technologies did you use in "${projCtx.title}"?`,
+      hint: "Example: React, Node.js, PostgreSQL",
       contextTitle: projCtx.title,
       contextSubtitle: projCtx.subtitle,
       answerOptions: [
@@ -299,11 +309,11 @@ export function gatherAllMissingQuestions(resumeText: string, jobDescription?: s
   const hasProjectYear = projSectionText ? /\b(?:19|20)\d{2}\b/.test(projSectionText) : false;
   if (hasProjects && !hasProjectYear) {
     questions.push({
-      id: "project_year",
+      id: "project_duration",
       category: "year_date",
-      title: "Project Completion Year(s)",
-      question: `Which year(s) did you build or complete "${projCtx.title}"?`,
-      hint: "e.g., 2025, 2024 (or May 2024 – Aug 2024)",
+      title: "Project Completion Date",
+      question: `When did you complete "${projCtx.title}"?`,
+      hint: "Example: 2025 (or May 2024 – Aug 2024)",
       contextTitle: projCtx.title,
       contextSubtitle: projCtx.subtitle,
     });

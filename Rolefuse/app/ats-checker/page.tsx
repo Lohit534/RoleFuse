@@ -73,19 +73,19 @@ export default function AtsCheckerPage() {
     supabase.auth.getSession().then(({ data }: any) => {
       if (data?.session?.user) {
         setUser(data.session.user);
-        router.replace("/dashboard");
+        router.replace("/dashboard/ats-checker");
       }
     });
     supabase.auth.getUser().then(({ data }: any) => {
       if (data?.user) {
         setUser(data.user);
-        router.replace("/dashboard");
+        router.replace("/dashboard/ats-checker");
       }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
       if (session?.user) {
         setUser(session.user);
-        router.replace("/dashboard");
+        router.replace("/dashboard/ats-checker");
       }
     });
     return () => subscription.unsubscribe();
@@ -111,10 +111,10 @@ export default function AtsCheckerPage() {
             </p>
 
             <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-              <Link href={user ? "/dashboard" : "/auth/login?redirect=/dashboard"}>
+              <Link href={user ? "/dashboard/ats-checker" : "/auth/login?redirect=/dashboard/ats-checker"}>
                 <Button className="h-12 px-7 bg-[#087F6E] hover:bg-[#075E53] text-white font-bold text-sm rounded-xl shadow-md transition-all gap-2 cursor-pointer w-full sm:w-auto">
                   {!user && <Lock className="h-4 w-4" />}
-                  <span>{user ? "Open ATS Optimizer" : "Sign In to Check Your Resume"}</span>
+                  <span>{user ? "Open ATS Scanner" : "Sign In to Check Your Resume"}</span>
                 </Button>
               </Link>
               <Link href="/ats-optimizer">
@@ -265,10 +265,10 @@ export default function AtsCheckerPage() {
               Sign in to scan your resume against any job posting. Get a detailed breakdown of your score, missing keywords, and recommended bullet improvements in seconds.
             </p>
             <div className="pt-2">
-              <Link href={user ? "/dashboard" : "/auth/login?redirect=/dashboard"}>
+              <Link href={user ? "/dashboard/ats-checker" : "/auth/login?redirect=/dashboard/ats-checker"}>
                 <Button className="h-12 px-8 bg-[#087F6E] hover:bg-[#075E53] text-white font-bold text-sm rounded-xl shadow-lg transition-all gap-2 cursor-pointer">
                   {!user && <Lock className="h-4 w-4" />}
-                  <span>{user ? "Open ATS Optimizer" : "Sign In to Run Free ATS Check"}</span>
+                  <span>{user ? "Open ATS Scanner" : "Sign In to Run Free ATS Check"}</span>
                   <ArrowRight className="h-4 w-4 ml-1" />
                 </Button>
               </Link>

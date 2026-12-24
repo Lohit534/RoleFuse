@@ -43,6 +43,10 @@ export interface ATSScore {
   evidenceCoverage?: number;
   suggestions?: string[];
   keywordStuffingWarnings?: string[];
+  inputHashes?: {
+    resumeHash: string;
+    jdHash: string;
+  };
 }
 
 export interface OptimizeResult {

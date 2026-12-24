@@ -16,6 +16,15 @@ import { isOwnerEmail, FREE_CREDITS_PER_MONTH, PRO_CREDITS_PER_MONTH, PRO_MAX_CR
 import { validateAndPrepareTrainingSample } from "@/lib/anonymizer";
 import { gatherAllMissingQuestions } from "@/lib/pre-check";
 import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
+import {
+  coalesceConcurrentRequest,
+  computeContentHash,
+  extractConfirmedSkillsFromAnswer,
+  loadUserAnswerMemory,
+  persistUserAnswerMemory,
+  resolveQuestionsWithMemory,
+  type VerifiedAnswerRecord,
+} from "@/lib/ats/question-memory";
 
 export const runtime = "nodejs";
 export const maxDuration = 120; // 120s timeout for AI optimization (Vercel Pro supports up to 300s)
@@ -376,8 +385,10 @@ export async function POST(request: NextRequest) {
 
       // ── TASK 2: Comprehensive & instant detection for missing metrics, values & placeholders (0ms local analysis) ──
       const hasAnswers = userAnswers && typeof userAnswers === "object" && Object.keys(userAnswers).length > 0;
+      let effectiveUserAnswers: Record<string, string> = hasAnswers ? { ...userAnswers } : {};
+
       if (!skipDetection && !hasAnswers) {
-        const missingList: Array<{ field: string; section: string; question: string; hint?: string; originalBullet?: string; contextTitle?: string; contextSubtitle?: string }> = [];
+        const missingList: Array<{ id: string; questionId: string; field: string; section: string; question: string; hint?: string; originalBullet?: string; contextTitle?: string; contextSubtitle?: string; askedSkills?: string[] }> = [];
 
         // 1. Structural missing questions (internship/experience dates, tech stacks, weak bullets lacking metrics, target skills)
         // NOTE: Education fields are NOT mandatory and must NEVER trigger user interrogation questions.
@@ -390,6 +401,8 @@ export async function POST(request: NextRequest) {
               ? `Quantified Metric (${sq.contextTitle || ++metricCount})`
               : sq.title;
             missingList.push({
+              id: sq.id,
+              questionId: sq.id,
               field: fieldKey,
               section: sq.category?.toUpperCase() || "DETAILS",
               question: sq.question,
@@ -397,6 +410,7 @@ export async function POST(request: NextRequest) {
               originalBullet: sq.originalBullet,
               contextTitle: sq.contextTitle || sq.title,
               contextSubtitle: sq.contextSubtitle || sq.hint,
+              askedSkills: sq.askedSkills,
             });
           }
       } catch (e: any) {
@@ -407,6 +421,8 @@ export async function POST(request: NextRequest) {
           if (/\b(?:Company\s*Name|Employer\s*Name|\[Company(?:\s*Name)?\]|\[Employer\]|XYZ\s*Corp|ABC\s*Corp)\b/i.test(resumeText)) {
             if (!missingList.some(item => item.field.toLowerCase().includes("company"))) {
               missingList.push({
+                id: "employer_name",
+                questionId: "employer_name",
                 field: "Company Name",
                 section: "EXPERIENCE",
                 question: "What company or employer did you work at?",
@@ -422,6 +438,8 @@ export async function POST(request: NextRequest) {
               const desc = m.replace(/^\[ADD:\s*/i, "").replace(/\]$/, "").trim();
               if (!missingList.some(item => item.field.includes(desc))) {
                 missingList.push({
+                  id: "placeholder_metric",
+                  questionId: "placeholder_metric",
                   field: `Missing Metric: ${desc}`,
                   section: "BULLETS",
                   question: `What value should replace "${desc}"?`,
@@ -446,22 +464,96 @@ export async function POST(request: NextRequest) {
                   !PROFILE_LINK_RE.test(item.question)
               );
 
+              // Resolve against verified answer memory (Scenarios A, B, C, D + concurrent deduplication)
+              const memoryResolution = await coalesceConcurrentRequest(
+                activeUserId,
+                resumeText,
+                jobDescription,
+                async () => {
+                  const storedRecords = await loadUserAnswerMemory(admin, activeUserId);
+                  return resolveQuestionsWithMemory({
+                    userId: activeUserId,
+                    resumeText,
+                    jobDescription,
+                    candidateQuestions: filteredList,
+                    storedRecords,
+                  });
+                }
+              );
+
+              if (Object.keys(memoryResolution.reusedAnswers).length > 0) {
+                effectiveUserAnswers = { ...memoryResolution.reusedAnswers, ...effectiveUserAnswers };
+              }
+
               // Limit to top 4 high-priority questions so the user gets quick answers and fast results
-              const finalQuestions = filteredList.slice(0, 4);
+              const finalQuestions = memoryResolution.questionsToAsk.slice(0, 4);
 
               if (finalQuestions.length > 0) {
                 // Emit needsInput SSE — frontend will show Q&A card and then re-call with skipDetection+userAnswers
-                await writer.write(encoder.encode(`data: ${JSON.stringify({ needsInput: true, questions: finalQuestions })}\n\n`));
+                await writer.write(
+                  encoder.encode(
+                    `data: ${JSON.stringify({
+                      needsInput: true,
+                      questions: finalQuestions,
+                      reusedAnswers: memoryResolution.reusedAnswers,
+                      conflicts: memoryResolution.conflicts,
+                    })}\n\n`
+                  )
+                );
                 await writer.close();
                 return; // Close stream — frontend will start Phase 2 with answers
               }
-              logger.info(`[optimize] No missing questions detected — proceeding directly to full ATS optimization.`);
+              logger.info(`[optimize] No missing questions detected (reused=${Object.keys(memoryResolution.reusedAnswers).length}) — proceeding directly to full ATS optimization.`);
+            }
+
+            // Persist newly confirmed user answers against resume & JD identity
+            if (hasAnswers) {
+              try {
+                const resumeHash = computeContentHash(resumeText);
+                const jdHash = computeContentHash(jobDescription);
+                const snapshot = resumeText.slice(0, 4000);
+                const ts = new Date().toISOString();
+                const inferQuestionId = (key: string): string => {
+                  const k = key.toLowerCase();
+                  if (k.includes("project_technology_stack") || k.includes("technologies used") || k.includes("tech_stack")) return "project_technology_stack";
+                  if (k.includes("skill_usage_evidence") || k.includes("skills for")) return "skill_usage_evidence";
+                  if (k.includes("project_duration") || k.includes("project completion")) return "project_duration";
+                  if (k.includes("employment_dates") || k.includes("work / internship")) return "employment_dates";
+                  if (k.includes("achievement_metric") || k.includes("quantified metric")) return "achievement_metric";
+                  if (k.includes("employer_name") || k.includes("company name")) return "employer_name";
+                  if (k.includes("placeholder_metric") || k.includes("missing metric")) return "placeholder_metric";
+                  return key;
+                };
+                const recordsToPersist: VerifiedAnswerRecord[] = Object.entries(userAnswers)
+                  .filter(([_, v]) => typeof v === "string" && v.trim().length > 0)
+                  .map(([k, v]) => {
+                    const qId = inferQuestionId(k);
+                    const val = (v as string).trim();
+                    return {
+                      userId: activeUserId,
+                      resumeHash,
+                      jdHash,
+                      questionId: qId,
+                      answer: val,
+                      answerSource: "USER_CONFIRMED",
+                      timestamp: ts,
+                      targetContext: k,
+                      confirmedSkills: qId === "skill_usage_evidence" ? extractConfirmedSkillsFromAnswer(val, [val]) : undefined,
+                      resumeSnapshot: snapshot,
+                    };
+                  });
+                if (recordsToPersist.length > 0) {
+                  await persistUserAnswerMemory(admin, activeUserId, recordsToPersist);
+                }
+              } catch (memErr: any) {
+                logger.warn("[optimize] Failed to persist user answer memory:", memErr?.message);
+              }
             }
 
             // ── TASK 2: Second AI call — replace all placeholders with user answers first ──
             let preparedResumeText = resumeText;
-            if (userAnswers && typeof userAnswers === "object") {
-              for (const [key, val] of Object.entries(userAnswers)) {
+            if (Object.keys(effectiveUserAnswers).length > 0) {
+              for (const [key, val] of Object.entries(effectiveUserAnswers)) {
                 if (typeof val === "string" && val.trim()) {
                   const cleanVal = val.trim();
                   // Literal replacement if key exists in resume
@@ -503,7 +595,7 @@ export async function POST(request: NextRequest) {
               }
               // Ensure all user-provided details (company, dates, tech stack, project year, metrics)
               // are woven into preparedResumeText before scoring and sending to the AI model
-              preparedResumeText = ensureUserAnswersInResume(preparedResumeText, userAnswers);
+              preparedResumeText = ensureUserAnswersInResume(preparedResumeText, effectiveUserAnswers);
             }
 
             const scoreBefore = await scoreResume(preparedResumeText, jobDescription);
@@ -522,8 +614,8 @@ export async function POST(request: NextRequest) {
                 `\n${urlPreservationLines.map(l => `• ${l}`).join('\n')}`;
             }
 
-            if (userAnswers && typeof userAnswers === "object") {
-              const answerEntries = Object.entries(userAnswers).filter(
+            if (Object.keys(effectiveUserAnswers).length > 0) {
+              const answerEntries = Object.entries(effectiveUserAnswers).filter(
                 ([_, val]) => typeof val === "string" && (val as string).trim().length > 0
               );
               if (answerEntries.length > 0) {
@@ -535,7 +627,7 @@ export async function POST(request: NextRequest) {
                   "\nSTRICT PLACEMENT RULE: Apply each answer ONLY to the exact project, experience entry, or bullet it refers to. NEVER copy one project's technologies into other projects or Experience, and NEVER place metric/accuracy/prose answers (like 'analyzed the text') into SKILLS. Do NOT output raw placeholders like [ADD: ...], X.XX, or Company Name.";
 
                 const findAnswer = (keywords: string[]): string | undefined => {
-                  for (const [k, v] of Object.entries(userAnswers)) {
+                  for (const [k, v] of Object.entries(effectiveUserAnswers)) {
                     if (typeof v === "string" && v.trim()) {
                       const kLow = k.toLowerCase();
                       if (keywords.some(kw => kLow.includes(kw.toLowerCase()))) {
@@ -738,59 +830,24 @@ export async function POST(request: NextRequest) {
             scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
             scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
 
-            // Genuine dynamic ATS scoring: Evaluated purely against technical keywords,
-            // semantic role alignment, quantified impact metrics, and ATS structure.
-
-            // If genuine score is still under 74, perform targeted keyword & metric polish to guarantee 74+
-            if (scoreAfter.overall < 74) {
-              aiResult.resume = enrichResumeATSQuality(
-                aiResult.resume,
-                jobDescription,
-                allMissingToInject,
-                jobTitle
-              );
-              scoreAfter = await scoreResume(aiResult.resume, jobDescription, scoreBefore.overall);
-              scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
-              scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
-            }
-
             // Genuine dynamic ATS scoring:
             // Pure calculation based on real content, keyword matches, and measurable impact.
-            // If optimization missed any target keywords from the original resume, re-enrich genuinely.
-            if (scoreAfter.overall < (scoreBefore.overall || 0)) {
-              aiResult.resume = enrichResumeATSQuality(
-                aiResult.resume,
-                jobDescription,
-                allMissingToInject,
-                jobTitle
-              );
-              scoreAfter = await scoreResume(aiResult.resume, jobDescription);
-              scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
-              scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
-            }
+            // Polish bullet action verbs without injecting unverified missing JD keywords.
+            aiResult.resume = enrichResumeATSQuality(
+              aiResult.resume,
+              jobDescription,
+              [],
+              jobTitle
+            );
 
             if (userAnswers && typeof userAnswers === "object") {
               aiResult.resume = ensureUserAnswersInResume(aiResult.resume, userAnswers);
             }
-            // Final sanitization pass after any enrichment/answer injection so skills & format stay 100% deduplicated
+            // Final sanitization pass after any bullet polish/answer injection so skills & format stay 100% deduplicated
             aiResult.resume = sanitizeOptimizedResume(aiResult.resume, enrichedResumeText, userAnswers);
 
             // Recompute scoreAfter on the EXACT final sanitized resume so Optimize and ATS Checker match 100%
             scoreAfter = await scoreResume(aiResult.resume, jobDescription);
-            if (scoreAfter.overall < (scoreBefore.overall || 0)) {
-              const postSanitizeMissing = Array.from(new Set([
-                ...(scoreAfter.missingKeywords || []).filter(isTechnicalKeyword),
-                ...(scoreBefore.foundKeywords || []).filter(isTechnicalKeyword),
-              ]));
-              aiResult.resume = enrichResumeATSQuality(
-                aiResult.resume,
-                jobDescription,
-                postSanitizeMissing,
-                jobTitle
-              );
-              aiResult.resume = sanitizeOptimizedResume(aiResult.resume, enrichedResumeText, userAnswers);
-              scoreAfter = await scoreResume(aiResult.resume, jobDescription);
-            }
             scoreAfter.missingKeywords = (scoreAfter.missingKeywords || []).filter(isTechnicalKeyword);
             scoreAfter.foundKeywords = (scoreAfter.foundKeywords || []).filter(isTechnicalKeyword);
             const resumeTech = extractTechTerms(resumeText || "");
