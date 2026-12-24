@@ -203,6 +203,47 @@ export function hasUnreadNotifications(credits: CreditInfo | null, userEmail?: s
   return planCount + unreadBroadcastCount > 0;
 }
 
+function getNotifVisualThumb(notif: AppNotification): {
+  gradient: string;
+  label: string;
+  sublabel: string;
+} {
+  const titleLower = (notif.title || "").toLowerCase();
+  if (notif.type === "offer") {
+    return {
+      gradient: "from-amber-500 via-orange-500 to-rose-500",
+      label: "Special Offer",
+      sublabel: "Resume Pro",
+    };
+  }
+  if (notif.type === "alert" || notif.type === "expiring") {
+    return {
+      gradient: "from-rose-600 via-pink-600 to-orange-500",
+      label: notif.type === "expiring" ? "Plan Expiring" : "Credits Alert",
+      sublabel: "ATS Access",
+    };
+  }
+  if (notif.type === "upgrade" || titleLower.includes("pro max")) {
+    return {
+      gradient: "from-teal-600 via-emerald-500 to-cyan-600",
+      label: "RoleFuse Pro",
+      sublabel: "Resume Builder",
+    };
+  }
+  if (titleLower.includes("linkedin")) {
+    return {
+      gradient: "from-sky-600 via-blue-600 to-indigo-600",
+      label: "LinkedIn",
+      sublabel: "Profile Sync",
+    };
+  }
+  return {
+    gradient: "from-teal-700 via-teal-600 to-emerald-500",
+    label: "ATS Resume",
+    sublabel: "RoleFuse",
+  };
+}
+
 export function NotificationBell({ credits, userEmail, compact = false }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
@@ -420,10 +461,37 @@ export function NotificationBell({ credits, userEmail, compact = false }: Notifi
               </div>
             ) : (
               <div className="space-y-2 sm:space-y-3 max-h-[260px] sm:max-h-[380px] overflow-y-auto pr-0.5">
+                {/* Featured Resume-Based Hero Banner */}
+                <div className="rounded-xl overflow-hidden relative bg-gradient-to-br from-teal-700 via-emerald-600 to-sky-600 p-3 text-white shadow-xs">
+                  <div className="text-center space-y-1.5">
+                    <p className="text-[11px] sm:text-xs font-extrabold tracking-tight drop-shadow-xs">
+                      RoleFuse ATS Studio
+                    </p>
+                    <div className="mx-auto max-w-[220px] bg-white/95 text-slate-900 rounded-lg px-2.5 py-1.5 shadow-sm flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="h-5 w-5 rounded-full bg-teal-600 text-white text-[9px] font-black flex items-center justify-center shrink-0">
+                          92
+                        </span>
+                        <span className="text-[9.5px] font-semibold text-slate-700 truncate">
+                          ATS Resume Ready
+                        </span>
+                      </div>
+                      <Link
+                        href="/dashboard"
+                        onClick={() => setIsOpen(false)}
+                        className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[9px] font-bold shrink-0 hover:bg-slate-800 transition-colors"
+                      >
+                        Scan
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
                 {allNotifications.map((notif) => {
                   const isOffer = notif.type === "offer";
                   const isUpdate = notif.type === "update";
                   const isAlert = notif.type === "alert" || notif.type === "expiring";
+                  const thumb = getNotifVisualThumb(notif);
 
                   return (
                     <div
@@ -443,12 +511,12 @@ export function NotificationBell({ credits, userEmail, compact = false }: Notifi
                         type="button"
                         onClick={(e) => handleDismiss(notif.id, e)}
                         aria-label="Delete message"
-                        className="absolute top-2 right-2 text-slate-400 hover:text-slate-700 p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer"
+                        className="absolute top-2 right-2 text-slate-400 hover:text-slate-700 p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer z-10"
                       >
                         <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
 
-                      <div className="flex items-start pr-5">
+                      <div className="flex items-start justify-between gap-2.5 pr-5">
                         <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
                           {/* Header Tags & Highlight */}
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -503,6 +571,18 @@ export function NotificationBell({ credits, userEmail, compact = false }: Notifi
                               </Link>
                             </div>
                           )}
+                        </div>
+
+                        {/* Right-side Resume-Based Visual Mini Box */}
+                        <div
+                          className={`w-[74px] h-[54px] sm:w-[88px] sm:h-[64px] rounded-lg bg-gradient-to-br ${thumb.gradient} shrink-0 flex flex-col items-center justify-center p-1.5 text-center text-white shadow-2xs mt-1`}
+                        >
+                          <span className="text-[7px] sm:text-[8px] font-semibold uppercase tracking-wider opacity-85 leading-none">
+                            {thumb.sublabel}
+                          </span>
+                          <span className="text-[9.5px] sm:text-[11px] font-extrabold leading-tight mt-0.5 drop-shadow-2xs">
+                            {thumb.label}
+                          </span>
                         </div>
                       </div>
                     </div>

@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { sendAbandonedCheckoutEmail } from "@/lib/email";
+import { isOwnerEmail } from "@/types";
 import { logger } from "@/lib/logger";
 
-// In-memory 24-hour rate limit map: email -> timestamp of last sent email
+// In-memory 5-minute rate limit map per email+plan so retries/upgrades aren't blocked for 24h
 const abandonedEmailCooldown = new Map<string, number>();
-const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
+const COOLDOWN_MS = 5 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,8 +22,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "User email required" }, { status: 400 });
     }
 
-    // 1. Check 24-hour cooldown so we don't spam the user if they open/close multiple times
-    const lastSent = abandonedEmailCooldown.get(targetEmail);
+    const cooldownKey = `${targetEmail}::${planId || "default"}`;
+    const lastSent = abandonedEmailCooldown.get(cooldownKey);
     const now = Date.now();
     if (lastSent && now - lastSent < COOLDOWN_MS) {
       return NextResponse.json({
@@ -31,22 +32,24 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 2. Check if user already has an active paid plan
-    if (user?.id) {
+    // Only skip if user already has the exact same or higher active paid plan (and is not owner testing)
+    if (user?.id && !isOwnerEmail(targetEmail)) {
       try {
         const admin = getAdminClient() as any;
         const { data: credit } = await admin
           .from("Credit")
-          .select("paidCredits, expiresAt")
+          .select("paidCredits, expiresAt, billingCycle")
           .eq("userId", user.id)
           .maybeSingle();
 
         if (credit && credit.paidCredits > 0) {
           const isNotExpired = !credit.expiresAt || new Date(credit.expiresAt) > new Date();
-          if (isNotExpired) {
+          const alreadyOnProMax = credit.paidCredits >= 60;
+          const alreadyOnSamePlan = planId === "premium" && credit.paidCredits >= 20;
+          if (isNotExpired && (alreadyOnProMax || alreadyOnSamePlan)) {
             return NextResponse.json({
               success: true,
-              message: "User already has active paid credits.",
+              message: "User already has active paid credits for this tier.",
             });
           }
         }
@@ -55,8 +58,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Send recovery email
-    const planName = planId === "promax" ? "Pro Max" : "Premium Pro";
+    const planName =
+      planId === "daypass"
+        ? "24-Hour Day Pass"
+        : planId === "promax"
+        ? "Pro Max"
+        : "Premium Pro";
+
+    const defaultPrice =
+      planId === "daypass" ? "₹10" : planId === "promax" ? "₹209/mo" : "₹104/mo";
+
     const userName =
       user?.user_metadata?.full_name ||
       user?.user_metadata?.name ||
@@ -67,12 +78,11 @@ export async function POST(request: NextRequest) {
       userEmail: targetEmail,
       userName,
       planName,
-      price: price || (planId === "promax" ? "₹209/mo" : "₹104/mo"),
+      price: price || defaultPrice,
       billingCycle,
     });
 
-    // Record cooldown
-    abandonedEmailCooldown.set(targetEmail, now);
+    abandonedEmailCooldown.set(cooldownKey, now);
     logger.info(`[payment/abandoned] Sent recovery email to ${targetEmail} for plan ${planName}`);
 
     return NextResponse.json({
@@ -80,7 +90,7 @@ export async function POST(request: NextRequest) {
       message: "Abandoned checkout recovery email sent.",
     });
   } catch (error: any) {
-    logger.warn("[payment/abandoned] Error sending abandoned email:", error?.message);
+    logger.error("[payment/abandoned] Error sending abandoned email:", error?.message);
     return NextResponse.json(
       { error: error?.message || "Failed to trigger recovery email." },
       { status: 500 }

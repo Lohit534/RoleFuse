@@ -1817,47 +1817,39 @@ export default function DashboardPage() {
                     </div>
 
                     {afterScore && (
-                      <div className="space-y-2.5 pt-1">
+                      <div className="space-y-4 pt-2">
                         {[
                           {
                             label: "Keyword Match",
                             value: afterScore.keywordMatch,
-                            cardCls: "bg-gradient-to-r from-teal-50/70 to-white border-teal-200/70",
-                            barCls: "bg-gradient-to-r from-teal-500 to-teal-600 shadow-[0_0_8px_rgba(13,148,136,0.35)]",
-                            pillCls: "text-teal-700 bg-teal-50 border-teal-200",
+                            barCls: "bg-gradient-to-r from-teal-500 to-teal-600",
                           },
                           {
                             label: "Role & Semantic Fit",
                             value: afterScore.semanticMatch,
-                            cardCls: "bg-gradient-to-r from-sky-50/70 to-white border-sky-200/70",
-                            barCls: "bg-gradient-to-r from-sky-500 to-sky-600 shadow-[0_0_8px_rgba(2,132,199,0.35)]",
-                            pillCls: "text-sky-700 bg-sky-50 border-sky-200",
+                            barCls: "bg-gradient-to-r from-sky-500 to-sky-600",
                           },
                           {
                             label: "Impact Bullets",
                             value: afterScore.impactBullets,
-                            cardCls: "bg-gradient-to-r from-emerald-50/70 to-white border-emerald-200/70",
-                            barCls: "bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-[0_0_8px_rgba(5,150,105,0.35)]",
-                            pillCls: "text-emerald-700 bg-emerald-50 border-emerald-200",
+                            barCls: "bg-gradient-to-r from-emerald-500 to-emerald-600",
                           },
                           {
                             label: "ATS Formatting",
                             value: afterScore.formatting,
-                            cardCls: "bg-gradient-to-r from-indigo-50/70 to-white border-indigo-200/70",
-                            barCls: "bg-gradient-to-r from-indigo-500 to-indigo-600 shadow-[0_0_8px_rgba(79,70,229,0.35)]",
-                            pillCls: "text-indigo-700 bg-indigo-50 border-indigo-200",
+                            barCls: "bg-gradient-to-r from-indigo-500 to-indigo-600",
                           },
                         ].map((metric) => {
                           const pct = Math.min(100, Math.max(0, Math.round(metric.value ?? 0)));
                           return (
-                            <div key={metric.label} className={`rounded-xl border p-2.5 sm:p-3 space-y-2 ${metric.cardCls}`}>
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">{metric.label}</span>
-                                <span className={`font-extrabold tabular-nums text-[11px] px-2 py-0.5 rounded-md border ${metric.pillCls}`}>
+                            <div key={metric.label} className="space-y-1.5">
+                              <div className="flex items-center justify-between text-xs sm:text-[13px]">
+                                <span className="font-medium text-slate-700">{metric.label}</span>
+                                <span className="font-bold tabular-nums text-slate-900">
                                   {pct}%
                                 </span>
                               </div>
-                              <div className="h-2.5 w-full rounded-full bg-white/90 border border-slate-200/70 overflow-hidden p-[1px]">
+                              <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                                 <div
                                   className={`h-full rounded-full transition-all duration-700 ease-out ${metric.barCls}`}
                                   style={{ width: `${pct}%` }}
@@ -2666,7 +2658,7 @@ export default function DashboardPage() {
                     <ScoreOrb score={quickAtsScore.overall} showPercent size="md" />
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">
-                        Instant ATS Score Breakdown (Zero-LLM Scan)
+                        Instant ATS Score Breakdown
                       </h3>
                       <p className="text-xs text-slate-500">
                         Deterministic keyword, semantic, impact, and formatting check — 0 credits used.

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -13,7 +13,10 @@ import {
   CheckCircle2,
   Sparkles,
   Download,
-  Play,
+  Volume2,
+  VolumeX,
+  Plus,
+  Minus,
   ChevronDown,
   ChevronUp,
   Briefcase,
@@ -38,11 +41,9 @@ import {
 import ScrollFadeIn from "@/components/ScrollFadeIn";
 import ScoreClimbShowcase from "@/components/ScoreClimbShowcase";
 import { supabase } from "@/lib/supabase/client";
-import { DemoVideoModal } from "@/components/DemoVideoModal";
 import { SAMPLE_RESUME_TEXT, SAMPLE_JD_TEXT } from "@/lib/sample-data";
 import Footer from "@/components/Footer";
 import { DashboardSkeleton } from "@/components/SkeletonShimmer";
-import HeroProcessShowcase from "@/components/HeroProcessShowcase";
 
 /* ── Crisp Cross-Platform Country Flag SVGs ────────────────────── */
 function CountryFlagSvg({ code }: { code: string }) {
@@ -246,9 +247,9 @@ function LandingFAQ() {
             >
               <span>{faq.q}</span>
               {isOpen ? (
-                <ChevronUp className="h-4 w-4 text-[#087F6E] shrink-0 ml-3" />
+                <Minus className="h-4 w-4 text-[#087F6E] shrink-0 ml-3" />
               ) : (
-                <ChevronDown className="h-4 w-4 text-[#526176] shrink-0 ml-3" />
+                <Plus className="h-4 w-4 text-[#526176] shrink-0 ml-3" />
               )}
             </button>
             {isOpen && (
@@ -317,7 +318,8 @@ function AnimatedCounter({
 
 export default function LandingView() {
   const router = useRouter();
-  const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
+  const [isDemoMuted, setIsDemoMuted] = useState(true);
+  const demoVideoRef = useRef<HTMLVideoElement>(null);
   const { setResumeText, setJobDescription } = useResumeStore();
   const [barReady, setBarReady] = useState(false);
   const [user, setUser] = useState<any>(() => {
@@ -532,9 +534,40 @@ export default function LandingView() {
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Professional Step-by-Step Interactive Process Showcase */}
+            {/* RIGHT COLUMN: RoleFuse Demo Video (Muted by default, Speaker On/Off toggle) */}
             <div className="lg:col-span-5 flex flex-col items-center justify-center animate-fade-in-up" style={{ animationDelay: "150ms" }}>
-              <HeroProcessShowcase />
+              <div className="relative w-full max-w-[540px] rounded-2xl border border-[#DCE7E9] bg-white p-2 shadow-lg overflow-hidden">
+                <div className="relative rounded-xl overflow-hidden bg-slate-950">
+                  <video
+                    ref={demoVideoRef}
+                    src="/RoleFuse_demo_v3.mp4"
+                    autoPlay
+                    loop
+                    playsInline
+                    muted={isDemoMuted}
+                    className="w-full h-auto block object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextMuted = !isDemoMuted;
+                      setIsDemoMuted(nextMuted);
+                      if (demoVideoRef.current) {
+                        demoVideoRef.current.muted = nextMuted;
+                      }
+                    }}
+                    aria-label={isDemoMuted ? "Turn speaker on" : "Turn speaker off"}
+                    title={isDemoMuted ? "Speaker Off — Click to unmute" : "Speaker On — Click to mute"}
+                    className="absolute bottom-3 right-3 h-9 w-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white border border-white/20 backdrop-blur-xs flex items-center justify-center shadow-md transition-all cursor-pointer"
+                  >
+                    {isDemoMuted ? (
+                      <VolumeX className="h-4 w-4" />
+                    ) : (
+                      <Volume2 className="h-4 w-4 text-emerald-400" />
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
 
           </div>
@@ -1214,21 +1247,11 @@ export default function LandingView() {
                 )}
               </button>
             </Link>
-
-            <button
-              onClick={() => setIsDemoModalOpen(true)}
-              className="w-full sm:w-auto h-11 sm:h-11.5 border border-[#DCE7E9] bg-white hover:bg-[#F5FAFA] text-[#111827] px-7 text-sm sm:text-[14.5px] font-semibold rounded-md flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-            >
-              <Play className="h-4 w-4 text-[#087F6E] fill-[#087F6E]" />
-              <span>See a Demo</span>
-            </button>
           </div>
         </ScrollFadeIn>
       </section>
 
       <Footer />
-
-      <DemoVideoModal isOpen={isDemoModalOpen} onClose={() => setIsDemoModalOpen(false)} />
     </div>
   );
 }

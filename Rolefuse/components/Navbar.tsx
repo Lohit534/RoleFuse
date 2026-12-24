@@ -283,14 +283,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     };
   }, []);
 
-  const handleSignOut = async () => {
-    try {
-      await Promise.race([
-        supabase.auth.signOut(),
-        new Promise((resolve) => setTimeout(resolve, 600)),
-      ]);
-    } catch {}
-
+  const handleSignOut = () => {
     if (typeof window !== "undefined") {
       sessionStorage.clear();
       try {
@@ -324,7 +317,11 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
     setIsDropdownOpen(false);
     setIsMobileMenuOpen(false);
 
-    // Redirect to landing page ("/") after sign out
+    try {
+      void supabase.auth.signOut();
+    } catch {}
+
+    // Redirect directly to landing page ("/") without waiting for async auth listeners
     window.location.replace("/");
   };
 

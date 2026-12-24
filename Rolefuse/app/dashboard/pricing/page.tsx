@@ -19,8 +19,8 @@ import {
   CreditCard,
   Lock,
   ShieldCheck,
-  ChevronDown,
-  ChevronUp,
+  Plus,
+  Minus,
   HelpCircle,
   AlertTriangle,
   Receipt,
@@ -976,7 +976,23 @@ export default function PricingPage() {
                       showSiteMessage("success", `Payment successful! 24-Hour Day Pass activated with ${verifyData.paidCredits ?? 5} credits.`);
                       setCheckoutLoading(false);
                     },
-                    modal: { ondismiss: () => setCheckoutLoading(false) },
+                    modal: {
+                      ondismiss: () => {
+                        setCheckoutLoading(false);
+                        if (userEmail) {
+                          fetch("/api/payment/abandoned", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              planId: "daypass",
+                              billingCycle: "onetime",
+                              price: "₹10 (24-Hour Day Pass)",
+                              email: userEmail,
+                            }),
+                          }).catch(() => {});
+                        }
+                      },
+                    },
                   };
                   const rzp = new (window as any).Razorpay(options);
                   rzp.open();
@@ -1028,9 +1044,9 @@ export default function PricingPage() {
                   >
                     <span className="text-[#111827]">{faq.question}</span>
                     {isOpen ? (
-                      <ChevronUp className="h-4 w-4 text-[#526176] shrink-0 ml-3" />
+                      <Minus className="h-4 w-4 text-[#087F6E] shrink-0 ml-3" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-[#526176] shrink-0 ml-3" />
+                      <Plus className="h-4 w-4 text-[#526176] shrink-0 ml-3" />
                     )}
                   </button>
 

@@ -8,7 +8,7 @@ interface DemoVideoModalProps {
   onClose: () => void;
 }
 
-const DEFAULT_DEMO_URL = "https://drive.google.com/file/d/1IPCP1rurvnhKIjNKErkb3Kn1GWTmZz-q/preview";
+const DEFAULT_DEMO_URL = "/RoleFuse_demo_v3.mp4";
 
 interface VideoSourceResult {
   isEmbed: boolean;

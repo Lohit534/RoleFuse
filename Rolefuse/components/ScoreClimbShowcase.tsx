@@ -214,14 +214,14 @@ export default function ScoreClimbShowcase() {
                   <div className="pt-2 border-t border-slate-200/70 space-y-1.5 text-[11px]">
                     {scanResult.missingKeywords?.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="font-semibold text-slate-600 inline-flex items-center gap-1 mr-0.5">
-                          <AlertTriangle className="h-3 w-3 text-slate-500" />
+                        <span className="font-semibold text-rose-700 inline-flex items-center gap-1 mr-0.5">
+                          <AlertTriangle className="h-3 w-3 text-rose-600" />
                           Missing:
                         </span>
                         {scanResult.missingKeywords.slice(0, 5).map((kw) => (
                           <span
                             key={kw}
-                            className="text-[10px] font-medium bg-white border border-slate-200 text-slate-700 px-1.5 py-0.5 rounded"
+                            className="text-[10px] font-medium bg-rose-50 border border-rose-200 text-rose-700 px-1.5 py-0.5 rounded"
                           >
                             {kw}
                           </span>
@@ -230,14 +230,14 @@ export default function ScoreClimbShowcase() {
                     )}
                     {scanResult.foundKeywords?.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="font-semibold text-slate-600 inline-flex items-center gap-1 mr-0.5">
-                          <CheckCircle2 className="h-3 w-3 text-[#087F6E]" />
+                        <span className="font-semibold text-emerald-700 inline-flex items-center gap-1 mr-0.5">
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                           Matched:
                         </span>
                         {scanResult.foundKeywords.slice(0, 5).map((kw) => (
                           <span
                             key={kw}
-                            className="text-[10px] font-medium bg-white border border-slate-200 text-slate-700 px-1.5 py-0.5 rounded"
+                            className="text-[10px] font-medium bg-emerald-50 border border-emerald-200 text-emerald-700 px-1.5 py-0.5 rounded"
                           >
                             {kw}
                           </span>

@@ -523,7 +523,6 @@ export async function sendAbandonedCheckoutEmail({
   userName,
   planName,
   price,
-  billingCycle,
 }: {
   userEmail: string;
   userName?: string;
@@ -532,55 +531,103 @@ export async function sendAbandonedCheckoutEmail({
   billingCycle?: string;
 }) {
   const transporter = getTransporter();
+  const displayName = (userName || userEmail.split("@")[0] || "there").trim();
+  const priceDisplay = price ? ` (${price})` : "";
+  const encodedEmail = encodeURIComponent(userEmail);
 
-  const priceDisplay = price ? ` for only ${price}` : "";
-
-  const content = `
-    <div style="text-align: center; margin-bottom: 24px;">
-      <span style="display: inline-block; background-color: #fef3c7; color: #b45309; padding: 6px 16px; border-radius: 999px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-        Account Notice
-      </span>
-      <h2 style="margin: 12px 0 4px 0; font-size: 22px; font-weight: 800; color: #0f172a;">
-        Did something go wrong with your upgrade?
-      </h2>
-      <p style="margin: 0; color: #64748b; font-size: 14px;">
-        Hi ${userName || "there"}, we noticed you started upgrading to <strong>RoleFuse ${planName}</strong>${priceDisplay}, but exited before completing payment.
-      </p>
-    </div>
-
-    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 24px;">
-      <h3 style="margin: 0 0 12px 0; font-size: 14px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px;">
-        Here is what is waiting for you in ${planName}:
-      </h3>
-      <ul style="margin: 0; padding-left: 20px; color: #334155; font-size: 14px; line-height: 1.8;">
-        <li><strong>AI ATS Resume Scans</strong> matching Workday, Taleo & Greenhouse algorithms</li>
-        <li><strong>Unlimited ATS Safe PDF + DOCX</strong> downloads</li>
-        <li><strong>Job Description Missing Keyword Matching</strong> to boost your score to 90+</li>
-        <li><strong>Cover Letter AI Studio</strong> & Tailored Skill Roadmaps</li>
-      </ul>
-    </div>
-
-    <div style="background: #e6f5f2; border: 1px solid #bfe7de; border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #087F6E;">
-      <strong>100% RBI-Compliant and Secure:</strong> All payments are processed through Razorpay PCI-DSS Level 1. We support UPI (GPay, PhonePe, Paytm), Credit/Debit Cards, and NetBanking.
-    </div>
-
-    <div style="text-align: center; margin: 28px 0 16px 0;">
-      <a href="https://rolefuse.in/dashboard/pricing" style="display: inline-block; background-color: #087F6E; color: #ffffff; padding: 14px 32px; border-radius: 10px; font-weight: 700; text-decoration: none; font-size: 15px; box-shadow: 0 4px 12px rgba(8, 127, 110, 0.25);">
-        Complete Your ${planName} Upgrade
-      </a>
-    </div>
-
-    <p style="margin: 24px 0 0 0; text-align: center; font-size: 12px; color: #94a3b8;">
-      Have a question or ran into a payment error? Just reply directly to this email — our support team is happy to assist you!
-    </p>
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complete your RoleFuse ${planName} upgrade</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+  <div style="display: none; max-height: 0px; overflow: hidden;">Finish your RoleFuse ${planName} upgrade${priceDisplay} and unlock full ATS optimization.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f3f4f6; padding: 28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 580px; background-color: #ffffff; border-radius: 12px; border: 1px solid #e5e7eb; overflow: hidden;">
+          <tr>
+            <td align="center" style="background-color: #090d16; padding: 16px 24px;">
+              <span style="font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: -0.4px;">RoleFuse</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px 32px 28px 32px; color: #111827; font-size: 15px; line-height: 1.6;">
+              <h1 style="margin: 0 0 18px 0; font-size: 23px; font-weight: 700; color: #111827; letter-spacing: -0.3px; line-height: 1.3;">
+                Finish your <span style="color: #087F6E;">${planName}</span> upgrade
+              </h1>
+              <p style="margin: 0 0 14px 0; font-size: 15px; color: #1f2937;">
+                Hey ${displayName},
+              </p>
+              <p style="margin: 0 0 22px 0; font-size: 15px; color: #374151; line-height: 1.6;">
+                We noticed you started upgrading to <strong>RoleFuse ${planName}</strong>${priceDisplay}, but exited before completing payment. Your resume optimization credits and ATS exports are ready whenever you are.
+              </p>
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="border: 1px solid #e5e7eb; border-radius: 12px; background-color: #ffffff; margin-bottom: 24px;">
+                <tr>
+                  <td style="padding: 22px;">
+                    <p style="margin: 0 0 12px 0; font-size: 16px; font-weight: 700; color: #111827;">
+                      What&apos;s included in ${planName}:
+                    </p>
+                    <div style="background-color: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; font-size: 14px; color: #1f2937; line-height: 1.65;">
+                      &bull; AI ATS Resume Scans calibrated for Workday, Taleo &amp; Greenhouse<br/>
+                      &bull; Watermark-free ATS-safe PDF &amp; DOCX downloads<br/>
+                      &bull; Missing keyword matching &amp; bullet impact rewriting
+                    </div>
+                    <div style="margin: 0 0 12px 0;">
+                      <a href="https://rolefuse.in/dashboard/pricing" style="display: inline-block; background-color: #087F6E; color: #ffffff; padding: 12px 22px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px;">
+                        Complete Your ${planName} Upgrade &rarr;
+                      </a>
+                    </div>
+                    <p style="margin: 0; font-size: 12px; color: #6b7280;">
+                      Supports UPI (GPay, PhonePe, Paytm), Cards &amp; NetBanking via Razorpay.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px;">
+                <p style="margin: 0; font-size: 15px; font-weight: 700; color: #111827;">The RoleFuse Team</p>
+              </div>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 580px;">
+          <tr>
+            <td align="center" style="padding: 24px 16px 8px 16px;">
+              <span style="display: inline-block; background-color: #090d16; color: #ffffff; font-size: 14px; font-weight: 700; padding: 8px 18px; border-radius: 10px;">RoleFuse</span>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding: 10px 16px 0 16px; font-size: 12px; color: #6b7280; line-height: 1.6;">
+              RoleFuse &middot;
+              <a href="https://rolefuse.in/privacy" style="color: #6b7280; text-decoration: underline;">Privacy</a> &middot;
+              <a href="mailto:support@rolefuse.in?subject=Unsubscribe%20(${encodedEmail})" style="color: #6b7280; text-decoration: underline;">Unsubscribe</a>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding: 6px 16px 0 16px; font-size: 11px; color: #6b7280; line-height: 1.6;">
+              Have questions? Email us directly at <a href="mailto:support@rolefuse.in" style="color: #6b7280; text-decoration: underline;">support@rolefuse.in</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
   `;
+
+  const text = `Hey ${displayName},\n\nWe noticed you started upgrading to RoleFuse ${planName}${priceDisplay}, but exited before completing payment.\n\nComplete your upgrade here: https://rolefuse.in/dashboard/pricing\n\nHave questions? Email us directly at support@rolefuse.in\n\nThe RoleFuse Team`;
 
   return transporter.sendMail({
     from: supportEmail,
     to: userEmail,
     replyTo: "support@rolefuse.in",
-    subject: `Did you have questions about upgrading to RoleFuse ${planName}?`,
-    html: wrapEmailHtml(content, `We noticed you started upgrading to RoleFuse ${planName}. Need any help?`),
+    subject: `Finish your RoleFuse ${planName} upgrade`,
+    text,
+    html,
   });
 }
 

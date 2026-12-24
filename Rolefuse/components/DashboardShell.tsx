@@ -199,13 +199,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const userAvatarUrl =
     user?.user_metadata?.avatar_url || user?.user_metadata?.picture || null;
 
-  const handleSignOut = async () => {
-    try {
-      await Promise.race([
-        supabase.auth.signOut(),
-        new Promise((resolve) => setTimeout(resolve, 600)),
-      ]);
-    } catch { }
+  const handleSignOut = () => {
     if (typeof window !== "undefined") {
       try {
         sessionStorage.clear();
@@ -230,6 +224,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;`;
           }
         });
+      } catch { }
+      try {
+        void supabase.auth.signOut();
       } catch { }
       window.location.replace("/");
     }
