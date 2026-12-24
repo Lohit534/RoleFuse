@@ -616,18 +616,29 @@ export default function OptimizingProgress({
           </div>
         </div>
 
-        {currentQ.originalBullet && (
-          <div className="pl-2.5 border-l-2 border-teal-500 bg-teal-50/40 rounded-r py-1.5 pr-2 text-left">
-            <p className="text-[11px] sm:text-xs text-slate-700 italic leading-relaxed">
-              &ldquo;{currentQ.originalBullet}&rdquo;
-            </p>
-          </div>
-        )}
-
         <div className="text-left space-y-2">
           <p className="text-sm font-semibold text-slate-900 leading-snug">
             {currentQ.question}
           </p>
+
+          {(currentQ.originalBullet || currentQ.contextTitle || currentQ.contextSubtitle) && (
+            <div className="pl-2.5 border-l-2 border-orange-500 bg-orange-50/70 rounded-r py-1.5 pr-2.5 text-left space-y-0.5">
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-orange-700">
+                  {currentQ.originalBullet
+                    ? "Resume Bullet"
+                    : currentQ.contextTitle || "Resume Point"}
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-700 leading-relaxed pl-3">
+                {currentQ.originalBullet
+                  ? `“${currentQ.originalBullet}”`
+                  : currentQ.contextSubtitle || currentQ.contextTitle}
+              </p>
+            </div>
+          )}
+
           <input
             autoFocus
             type="text"
