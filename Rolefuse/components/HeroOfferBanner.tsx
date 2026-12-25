@@ -665,33 +665,10 @@ export default function HeroOfferBanner({
             },
           ]);
 
-    if (mounted && status === "active") {
-      const offerSlide: BannerSlide = {
-        id: `offer-${offer.id}`,
-        eyebrow: offer.title,
-        title: `Save ${offer.discountPercent}% on Premium Pro & Pro Max`,
-        subtitle:
-          "Limited-time New Year pricing on all paid plans. Upgrade before the timer runs out.",
-        primaryLabel: `Claim ${offer.discountPercent}% Off`,
-        primaryHref: pricingHref,
-        secondaryLabel: "Compare Plans",
-        secondaryHref: pricingHref,
-        showOfferCountdown: true,
-        theme: "emeraldOcean",
-      };
-      return [offerSlide, ...base];
-    }
-
     return base;
   }, [
     customSlides,
     variant,
-    mounted,
-    status,
-    offer.id,
-    offer.title,
-    offer.discountPercent,
-    pricingHref,
     onOptimizeFocus,
     onOpenTemplates,
   ]);
@@ -738,7 +715,7 @@ export default function HeroOfferBanner({
             return (
               <div
                 key={slide.id}
-                className={`relative flex-none w-full min-h-[232px] px-6 py-8 sm:px-10 flex flex-col items-center justify-center text-center overflow-hidden ${themeClass}`}
+                className={`relative flex-none w-full min-h-[200px] sm:min-h-[232px] px-4 py-6 sm:px-10 sm:py-8 flex flex-col items-center justify-center text-center overflow-hidden ${themeClass}`}
               >
                 {isLight ? (
                   <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden hidden md:block">

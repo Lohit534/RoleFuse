@@ -128,8 +128,15 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    overflow-x: clip;
+    max-width: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
+    max-width: 100%;
     font-family: var(--font-sans), 'Inter', sans-serif;
     font-size: 14px;
     line-height: 1.6;

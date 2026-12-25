@@ -282,12 +282,12 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
-      <body className="min-h-screen bg-white text-teal-900 flex flex-col antialiased font-sans relative selection:bg-teal-100 selection:text-teal-900">
+      <body className="min-h-screen w-full overflow-x-clip bg-white text-teal-900 flex flex-col antialiased font-sans relative selection:bg-teal-100 selection:text-teal-900">
         <SiteBackground />
         <HomescreenPrompt />
-        <div className="flex flex-col min-h-screen flex-1 relative z-0">
+        <div className="flex flex-col min-h-screen w-full flex-1 relative z-0 overflow-x-clip">
           <OfferAnnouncementBar />
-          <main className="flex-1 flex flex-col">
+          <main className="flex-1 flex flex-col w-full min-w-0">
             {children}
           </main>
         </div>

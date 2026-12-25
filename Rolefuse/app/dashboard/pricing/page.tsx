@@ -637,20 +637,20 @@ export default function PricingPage() {
               <div className="relative max-w-4xl mx-auto w-full text-left pt-2">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-3xl blur-3xl opacity-80"
+                  className="pointer-events-none absolute -inset-x-4 sm:-inset-x-10 -inset-y-4 sm:-inset-y-6 rounded-3xl blur-3xl opacity-80"
                   style={{
                     background:
                       "radial-gradient(ellipse at 50% 45%, rgba(56, 189, 248, 0.42) 0%, rgba(59, 130, 246, 0.24) 45%, transparent 75%)",
                   }}
                 />
-                <div className="relative z-10 rounded-2xl overflow-hidden bg-gradient-to-r from-[#060913] via-[#0b1f3a] to-[#134e6f] border border-sky-400/25 p-5 sm:p-7 text-white shadow-[0_12px_45px_-8px_rgba(56,189,248,0.45)] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                <div className="relative z-10 rounded-2xl overflow-hidden bg-gradient-to-r from-[#060913] via-[#0b1f3a] to-[#134e6f] border border-sky-400/25 p-4 sm:p-7 text-white shadow-[0_12px_45px_-8px_rgba(56,189,248,0.45)] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 md:gap-6">
                   <WinterEffectsLayer variant="dark" />
                   {/* Left Copy */}
-                  <div className="relative z-10 space-y-2">
-                    <div className="text-lg sm:text-2xl font-black uppercase tracking-tight text-[#d9f99d]">
+                  <div className="relative z-10 space-y-2 text-center md:text-left">
+                    <div className="text-base sm:text-2xl font-black uppercase tracking-tight text-[#d9f99d] leading-snug">
                       WINTER SALE — 1 MONTH PRO MAX FREE
                     </div>
-                    <div className="text-sm sm:text-lg font-extrabold uppercase tracking-wide text-white">
+                    <div className="text-xs sm:text-lg font-extrabold uppercase tracking-wide text-white leading-snug">
                       CHRISTMAS TO NEW YEAR • DEC 25 – JAN 1
                     </div>
                     <p className="text-xs sm:text-sm text-slate-300 font-normal">
@@ -658,13 +658,13 @@ export default function PricingPage() {
                         ? "Authorized users can log in between Dec 25 & Jan 1 to claim 1 Month of Pro Max free."
                         : "Winter sale starts on Dec 25. Authorized users can claim 1 Month Pro Max free from Dec 25 – Jan 1."}
                     </p>
-                    <div className="pt-1">
+                    <div className="pt-1 flex justify-center md:justify-start">
                       {offerStatus === "active" ? (
                         <button
                           type="button"
                           disabled={winterClaimLoading}
                           onClick={handleWinterClaimClick}
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] disabled:opacity-80 disabled:cursor-wait text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm min-w-[96px]"
+                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 sm:py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] disabled:opacity-80 disabled:cursor-wait text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm min-w-[110px]"
                         >
                           {winterClaimLoading ? (
                             <>
@@ -689,11 +689,11 @@ export default function PricingPage() {
                   </div>
 
                   {/* Right Countdown Tiles */}
-                  <div className="relative z-10 rounded-xl bg-white/5 backdrop-blur-xs border border-white/15 p-3.5 sm:p-4 shrink-0 w-full md:w-auto">
+                  <div className="relative z-10 rounded-xl bg-white/5 backdrop-blur-xs border border-white/15 p-2.5 sm:p-4 shrink-0 w-full md:w-auto">
                     <div className="text-[11px] text-slate-300 text-center font-medium mb-2">
                       {offerStatus === "active" ? "Winter sale ends in..." : "Winter sale starts in..."}
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                       {[
                         { label: "Days", value: parts.days },
                         { label: "Hours", value: parts.hours },
@@ -702,12 +702,12 @@ export default function PricingPage() {
                       ].map((t) => (
                         <div
                           key={t.label}
-                          className="bg-white/10 border border-white/10 rounded-lg px-2.5 py-2 text-center min-w-[54px]"
+                          className="bg-white/10 border border-white/10 rounded-lg px-1.5 sm:px-2.5 py-2 text-center min-w-0 sm:min-w-[54px]"
                         >
-                          <div className="text-lg sm:text-xl font-extrabold tabular-nums text-white leading-none">
+                          <div className="text-base sm:text-xl font-extrabold tabular-nums text-white leading-none">
                             {t.value}
                           </div>
-                          <div className="text-[10px] text-slate-300 mt-1 font-medium">
+                          <div className="text-[9px] sm:text-[10px] text-slate-300 mt-1 font-medium truncate">
                             {t.label}
                           </div>
                         </div>
