@@ -186,7 +186,9 @@ export async function GET(request: NextRequest) {
       if (isExpired && rawPaidCredits > 0 && !isRollover && !isAdminEmail(u.email)) {
         const leftover = rawPaidCredits;
         const rolloverStr = `rollover:${leftover}`;
-        adminClient.from("Credit").update({ paidCredits: 0, expiresAt: null, billingCycle: rolloverStr }).eq("userId", u.id).catch(() => { });
+        Promise.resolve(
+          adminClient.from("Credit").update({ paidCredits: 0, expiresAt: null, billingCycle: rolloverStr }).eq("userId", u.id)
+        ).catch(() => { });
       }
 
       const isFirst50 =
@@ -218,7 +220,9 @@ export async function GET(request: NextRequest) {
         plan = "promax";
         displayPaidCredits = rawPaidCredits > 0 ? Math.min(rawPaidCredits, 60) : 60;
         if (rawPaidCredits > 60 && rawPaidCredits < 900000) {
-          adminClient.from("Credit").update({ paidCredits: 60 }).eq("userId", u.id).catch(() => { });
+          Promise.resolve(
+            adminClient.from("Credit").update({ paidCredits: 60 }).eq("userId", u.id)
+          ).catch(() => { });
         }
         planSource = isAdminPromax ? "Admin" : isActivePaidPayment ? "Paid" : "Active";
       } else if (
@@ -446,12 +450,14 @@ export async function POST(request: NextRequest) {
         if (adminClient?.auth?.admin?.getUserById) {
           const { data: authUser } = await adminClient.auth.admin.getUserById(targetUserId);
           if (authUser?.user) {
-            await adminClient.from("User").upsert({
-              id: targetUserId,
-              email: authUser.user.email,
-              name: authUser.user.user_metadata?.full_name || authUser.user.email?.split("@")[0] || null,
-              createdAt: authUser.user.created_at || now.toISOString(),
-            }, { onConflict: "id" }).catch(() => { });
+            await Promise.resolve(
+              adminClient.from("User").upsert({
+                id: targetUserId,
+                email: authUser.user.email,
+                name: authUser.user.user_metadata?.full_name || authUser.user.email?.split("@")[0] || null,
+                createdAt: authUser.user.created_at || now.toISOString(),
+              }, { onConflict: "id" })
+            ).catch(() => { });
           }
         }
       } catch { }
@@ -535,9 +541,9 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Delete associated data from DB
-    await adminClient.from("Credit").delete().eq("userId", targetUserId).catch(() => { });
-    await adminClient.from("Resume").delete().eq("userId", targetUserId).catch(() => { });
-    await adminClient.from("User").delete().eq("id", targetUserId).catch(() => { });
+    await Promise.resolve(adminClient.from("Credit").delete().eq("userId", targetUserId)).catch(() => { });
+    await Promise.resolve(adminClient.from("Resume").delete().eq("userId", targetUserId)).catch(() => { });
+    await Promise.resolve(adminClient.from("User").delete().eq("id", targetUserId)).catch(() => { });
 
     // Delete from auth.users as well so it's completely cleaned up
     try {
