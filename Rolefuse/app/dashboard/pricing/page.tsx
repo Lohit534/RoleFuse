@@ -197,6 +197,7 @@ export default function PricingPage() {
   const [openFAQIndex, setOpenFAQIndex] = useState<number | null>(0);
   const [winterClaimedOpen, setWinterClaimedOpen] = useState(false);
   const [winterClaimLoading, setWinterClaimLoading] = useState(false);
+  const [winterClaimed, setWinterClaimed] = useState(false);
 
   const handleWinterClaimClick = async () => {
     let activeUid = userId;
@@ -210,7 +211,7 @@ export default function PricingPage() {
       router.push("/auth/login?redirect=/dashboard/pricing");
       return;
     }
-    if (winterClaimLoading) return;
+    if (winterClaimLoading || winterClaimed) return;
     setWinterClaimLoading(true);
     // Record offer claim for Admin Portal visibility (non-blocking)
     fetch("/api/offer/claim", {
@@ -220,6 +221,10 @@ export default function PricingPage() {
     }).catch(() => {});
     setTimeout(() => {
       setWinterClaimLoading(false);
+      setWinterClaimed(true);
+      try {
+        localStorage.setItem(`rolefuse_offer_claimed_${offer.id}_${activeUid}`, "true");
+      } catch {}
       setWinterClaimedOpen(true);
     }, 2000);
   };
@@ -268,6 +273,24 @@ export default function PricingPage() {
         }
         setUserId(activeUser.id);
         if (activeUser.email) setUserEmail(activeUser.email);
+
+        // Check if this user already claimed the Winter Sale offer
+        try {
+          if (localStorage.getItem(`rolefuse_offer_claimed_${offer.id}_${activeUser.id}`) === "true") {
+            setWinterClaimed(true);
+          }
+        } catch {}
+        fetch(`/api/offer/claim?offerId=${encodeURIComponent(offer.id)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data?.claimed) {
+              setWinterClaimed(true);
+              try {
+                localStorage.setItem(`rolefuse_offer_claimed_${offer.id}_${activeUser.id}`, "true");
+              } catch {}
+            }
+          })
+          .catch(() => {});
 
         // Pre-load cached plan immediately and show plans without waiting for /api/credits roundtrip
         const cachedPlan = localStorage.getItem(`fastHire_plan_${activeUser.id}`);
@@ -663,21 +686,32 @@ export default function PricingPage() {
                     </p>
                     <div className="pt-1 flex justify-center md:justify-start">
                       {offerStatus === "active" ? (
-                        <button
-                          type="button"
-                          disabled={winterClaimLoading}
-                          onClick={handleWinterClaimClick}
-                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 sm:py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] disabled:opacity-80 disabled:cursor-wait text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm min-w-[110px]"
-                        >
-                          {winterClaimLoading ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              <span>Claiming...</span>
-                            </>
-                          ) : (
-                            <span>{userId ? "Claim" : "Sign in to Claim"}</span>
-                          )}
-                        </button>
+                        winterClaimed ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 sm:py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 text-xs font-bold cursor-not-allowed min-w-[110px]"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>Claimed</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={winterClaimLoading}
+                            onClick={handleWinterClaimClick}
+                            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 sm:py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] disabled:opacity-80 disabled:cursor-wait text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm min-w-[110px]"
+                          >
+                            {winterClaimLoading ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <span>Claiming...</span>
+                              </>
+                            ) : (
+                              <span>{userId ? "Claim" : "Sign in to Claim"}</span>
+                            )}
+                          </button>
+                        )
                       ) : (
                         <button
                           type="button"
@@ -796,7 +830,7 @@ export default function PricingPage() {
         </ScrollFadeIn>
 
         {/* Pricing Cards Grid */}
-        <ScrollFadeIn className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto w-full items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto w-full items-stretch">
           {PLANS.map((plan) => {
             const isActive = Boolean(userId && currentPlan === plan.id);
             const isPaidPlan = plan.id !== "free";
@@ -939,7 +973,7 @@ export default function PricingPage() {
               </div>
             );
           })}
-        </ScrollFadeIn>
+        </div>
 
         {/* ₹10 One-Time 24-Hour Day Pass */}
         <ScrollFadeIn className="max-w-5xl mx-auto w-full">

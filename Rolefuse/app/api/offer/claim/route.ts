@@ -7,6 +7,59 @@ import { generateUUID } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
+export async function GET(request: NextRequest) {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ claimed: false }, { status: 200 });
+    }
+
+    const offerId = request.nextUrl.searchParams.get("offerId") || OFFER.id;
+    const admin = getAdminClient() as any;
+
+    let activeUserId = user.id;
+    const userEmail = (user.email || "").toLowerCase().trim();
+    if (userEmail) {
+      const { data: existingUser } = await admin
+        .from("User")
+        .select("id")
+        .eq("email", userEmail)
+        .maybeSingle();
+      if (existingUser?.id) activeUserId = existingUser.id;
+    }
+
+    const { data: existingClaims } = await admin
+      .from("Resume")
+      .select("id, originalText, createdAt")
+      .eq("jobTitle", "OFFER_CLAIM")
+      .eq("userId", activeUserId);
+
+    if (Array.isArray(existingClaims)) {
+      const match = existingClaims.find((row: any) => {
+        try {
+          const parsed = JSON.parse(row.originalText || "{}");
+          return parsed.offerId === offerId;
+        } catch {
+          return false;
+        }
+      });
+      if (match) {
+        return NextResponse.json({ claimed: true, claimedAt: match.createdAt });
+      }
+    }
+
+    return NextResponse.json({ claimed: false });
+  } catch (err: any) {
+    logger.error("[offer/claim GET] Error:", err?.message);
+    return NextResponse.json({ claimed: false }, { status: 200 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = createClient();

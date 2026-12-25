@@ -216,7 +216,10 @@ export async function GET(request: NextRequest) {
         planId === "promax"
       ) {
         plan = "promax";
-        displayPaidCredits = rawPaidCredits >= 60 ? rawPaidCredits : 60;
+        displayPaidCredits = rawPaidCredits > 0 ? Math.min(rawPaidCredits, 60) : 60;
+        if (rawPaidCredits > 60 && rawPaidCredits < 900000) {
+          adminClient.from("Credit").update({ paidCredits: 60 }).eq("userId", u.id).catch(() => { });
+        }
         planSource = isAdminPromax ? "Admin" : isActivePaidPayment ? "Paid" : "Active";
       } else if (
         isAdminPremium ||

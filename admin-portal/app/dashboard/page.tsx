@@ -1582,9 +1582,9 @@ export default function AdminDashboard() {
                                 {u.plan === "owner" || u.paidCredits > 9999
                                   ? "Unlimited"
                                   : u.plan === "promax"
-                                  ? `${u.paidCredits} / 60`
+                                  ? `${Math.min(u.paidCredits, 60)} / 60`
                                   : u.plan === "premium"
-                                  ? `${u.paidCredits} / 20`
+                                  ? `${Math.min(u.paidCredits, 20)} / 20`
                                   : `${u.paidCredits}`}
                               </span>
                             </div>
