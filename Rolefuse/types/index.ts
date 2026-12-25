@@ -122,7 +122,7 @@ export const PRO_MAX_CREDITS_PER_MONTH = 60;
 export const MAX_RESUME_CHARS = 8000;
 export const MAX_JD_CHARS = 6000;
 export const MIN_RESUME_CHARS = 100;
-export const MIN_JD_CHARS = 50;
+export const MIN_JD_CHARS = 1;
 
 // Owner email configuration loaded strictly from environment variables (never hardcoded in codebase)
 export const OWNER_EMAIL =

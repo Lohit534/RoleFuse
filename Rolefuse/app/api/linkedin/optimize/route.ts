@@ -6,6 +6,7 @@ import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
 import { gatherAllMissingQuestions } from "@/lib/pre-check";
 import { validateLinkedInPackFacts } from "@/lib/resume/fact-validator";
 import { buildPersonalizationPromptHint, DEFAULT_USER_PREFERENCES } from "@/lib/preferences/personalization";
+import { validateLinkedInProfileUrl } from "@/lib/validation/safe-url";
 import { logger } from "@/lib/logger";
 
 function extractJSON(text: string) {
@@ -58,10 +59,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { resumeText, targetRole, industry, jobDescription, linkedinUrl } = body;
 
-    // Strict validation: Job description must be provided and contain at least 50 characters
-    if (!jobDescription || typeof jobDescription !== "string" || jobDescription.trim().length < 50) {
+    // Require non-empty job description (no minimum word/character count restriction)
+    if (!jobDescription || typeof jobDescription !== "string" || !jobDescription.trim()) {
       return NextResponse.json(
-        { error: "Target job description is required and must contain at least 50 characters." },
+        { error: "Target job description is required." },
         { status: 400 }
       );
     }
@@ -90,72 +91,48 @@ export async function POST(request: NextRequest) {
       )
     );
 
-    // Use provided resume/profile text or look up candidate's latest saved resume across user aliases
-    let content = resumeText;
-    if (!content || !content.trim()) {
-      for (const uid of userIds) {
-        try {
-          const { data: dbResumes } = await admin
-            .from("Resume")
-            .select("originalText, optimizedText")
-            .eq("userId", uid)
-            .order("createdAt", { ascending: false })
-            .limit(5);
-          if (dbResumes && dbResumes.length > 0) {
-            for (const r of dbResumes) {
-              const txt = r.optimizedText || r.originalText;
-              if (txt && txt.trim().length > 80) {
-                content = txt;
-                break;
-              }
-            }
-          }
-        } catch (_e) {}
-        if (content) break;
-      }
-    }
-
-    // Also check optimization history for candidate profile data if not yet found
-    if (!content || !content.trim()) {
-      for (const uid of userIds) {
-        try {
-          const { data: hist } = await admin
-            .from("History")
-            .select("optimizedResumeText, resumeText, inputResume")
-            .eq("userId", uid)
-            .order("createdAt", { ascending: false })
-            .limit(3);
-          if (hist && hist.length > 0) {
-            for (const h of hist) {
-              const txt = h.optimizedResumeText || h.resumeText || h.inputResume;
-              if (txt && txt.trim().length > 80) {
-                content = txt;
-                break;
-              }
-            }
-          }
-        } catch (_e) {}
-        if (content) break;
-      }
-    }
+    // Use ONLY the LinkedIn profile text/PDF provided by the user.
+    // Do NOT silently substitute a saved resume when a LinkedIn URL is given.
+    const content = typeof resumeText === "string" ? resumeText.trim() : "";
 
     const cleanJobDescription = sanitizeJobDescription(jobDescription);
 
-    // Exact LinkedIn profile parser & ATS metrics calculation
-    const { parseLinkedInProfile, calculateLinkedInProfileMetrics } = await import("@/lib/parser/linkedin-parser");
-    const parsedProfile = parseLinkedInProfile(content || "", linkedinUrl);
-    const metrics = calculateLinkedInProfileMetrics(parsedProfile, cleanJobDescription, targetRole);
-
-    if (!content || !content.trim()) {
-      if (linkedinUrl) {
-        content = `LinkedIn Profile: ${parsedProfile.fullName}\nHeadline: ${parsedProfile.headline}\nTarget Role: ${targetRole || "Technical Role"}\nURL: ${linkedinUrl}`;
-      } else {
+    // Validate LinkedIn URL format if provided
+    let normalizedLinkedInUrl = linkedinUrl;
+    if (linkedinUrl && typeof linkedinUrl === "string" && linkedinUrl.trim()) {
+      const urlCheck = validateLinkedInProfileUrl(linkedinUrl);
+      if (!urlCheck.validProfile) {
         return NextResponse.json(
-          { error: "LinkedIn Profile URL or profile content is required." },
+          { error: urlCheck.error || "Invalid LinkedIn profile URL. Use format https://www.linkedin.com/in/your-username/" },
           { status: 400 }
         );
       }
+      normalizedLinkedInUrl = urlCheck.normalizedUrl;
     }
+
+    // Never fabricate a profile or silently swap in a saved resume when no LinkedIn profile content is provided
+    if (!content) {
+      if (normalizedLinkedInUrl) {
+        return NextResponse.json(
+          {
+            error:
+              "RoleFuse does not substitute your saved resume for a LinkedIn URL, and LinkedIn does not allow direct fetching or scraping of profile URLs without approved API access. Please upload your LinkedIn profile PDF (Profile → More → Save to PDF) or paste your LinkedIn profile text to analyze your actual LinkedIn profile.",
+            sourceType: "LINKEDIN_REQUIRES_PDF",
+            normalizedUrl: normalizedLinkedInUrl,
+          },
+          { status: 422 }
+        );
+      }
+      return NextResponse.json(
+        { error: "Please upload your LinkedIn profile PDF (More → Save to PDF) or paste your LinkedIn profile text." },
+        { status: 400 }
+      );
+    }
+
+    // Exact LinkedIn profile parser & ATS metrics calculation
+    const { parseLinkedInProfile, calculateLinkedInProfileMetrics } = await import("@/lib/parser/linkedin-parser");
+    const parsedProfile = parseLinkedInProfile(content, normalizedLinkedInUrl);
+    const metrics = calculateLinkedInProfileMetrics(parsedProfile, cleanJobDescription, targetRole);
 
     // Load user-isolated Data Preferences for personalization (optional, never leaks across accounts)
     let personalizationHint = "";
@@ -182,7 +159,7 @@ export async function POST(request: NextRequest) {
       targetRole || parsedProfile.headline || "Target Industry Professional",
       industry || "Technology / Corporate",
       cleanJobDescription,
-      linkedinUrl || parsedProfile.linkedinUrl,
+      normalizedLinkedInUrl || parsedProfile.linkedinUrl,
       parsedProfile,
       metrics
     );

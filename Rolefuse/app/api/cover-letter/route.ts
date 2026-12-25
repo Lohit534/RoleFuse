@@ -29,9 +29,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!jobDescription || typeof jobDescription !== "string" || jobDescription.trim().length < 50) {
+    if (!jobDescription || typeof jobDescription !== "string" || !jobDescription.trim()) {
       return NextResponse.json(
-        { error: "Job description is required and must contain at least 50 characters." },
+        { error: "Job description is required." },
         { status: 400 }
       );
     }

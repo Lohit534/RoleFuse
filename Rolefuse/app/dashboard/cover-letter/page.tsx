@@ -258,8 +258,8 @@ function CoverLetterContent() {
       setResumeError("Resume is too short — please provide your full resume.");
       return;
     }
-    if (jobDescription.trim().length < 50) {
-      setJdError("Please paste the target job description (minimum 50 characters required).");
+    if (!jobDescription.trim()) {
+      setJdError("Please paste the target job description.");
       return;
     }
 
@@ -661,11 +661,6 @@ function CoverLetterContent() {
                       disabled={generating}
                       errorMessage={jdError}
                     />
-                    {jobDescription.trim().length > 0 && jobDescription.trim().length < 50 && (
-                      <p className="text-[11px] text-amber-600 font-medium mt-2">
-                        Job description is too short ({jobDescription.trim().length}/50 characters). Please paste the full requirements.
-                      </p>
-                    )}
                   </div>
                 </div>
 
@@ -744,11 +739,11 @@ function CoverLetterContent() {
                   {/* Compact Generate Cover Letter Button */}
                   <Button
                     type="submit"
-                    disabled={generating || jobDescription.trim().length < 50 || (!isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit)}
+                    disabled={generating || !jobDescription.trim() || (!isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit)}
                     className={`w-full sm:w-auto h-10 px-6 font-bold text-xs rounded-md flex items-center justify-center gap-2 shadow-xs transition-all ${
                       !isOwnerUser && coverLetterUsage.used >= coverLetterUsage.limit
                         ? "bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300"
-                        : jobDescription.trim().length >= 50 && !generating
+                        : jobDescription.trim() && !generating
                         ? "bg-[#087F6E] hover:bg-[#065F53] text-white cursor-pointer"
                         : "bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300"
                     }`}
@@ -771,11 +766,9 @@ function CoverLetterContent() {
                     You have reached your {userPlan === "promax" ? "Pro Max (15/mo)" : userPlan === "premium" ? "Premium Pro (5/mo)" : "Free (1 sample)"} cover letter limit. Upgrade to unlock more!
                   </span>
                 )}
-                {(!isOwnerUser && coverLetterUsage.used < coverLetterUsage.limit || isOwnerUser) && jobDescription.trim().length < 50 && (
+                {(!isOwnerUser && coverLetterUsage.used < coverLetterUsage.limit || isOwnerUser) && !jobDescription.trim() && (
                   <span className="text-[11px] text-amber-600 font-medium text-center block">
-                    {jobDescription.trim().length === 0
-                      ? "Paste target job description above (min 50 chars) to generate letter"
-                      : `Need ${50 - jobDescription.trim().length} more characters to enable generator`}
+                    Paste target job description above to generate letter
                   </span>
                 )}
               </form>

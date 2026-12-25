@@ -239,7 +239,7 @@ export function parseLinkedInProfile(
         }
       }
 
-      // If company was combined on first line (e.g. "Generative AI Intern | TalentShine")
+      // If company was combined on first line (e.g. "Software Intern | Acme Corp")
       if (role.includes("|") || role.includes("—") || role.includes(" - ")) {
         const splitRole = role.split(/[|—\-]/).map(s => s.trim());
         role = splitRole[0];

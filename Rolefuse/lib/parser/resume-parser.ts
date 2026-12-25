@@ -927,7 +927,7 @@ export function parseResume(rawText: string | ResumeData, originalText?: string)
       if (i + 1 < expLines.length && !/^[•\-*\u2022]/.test(expLines[i + 1])) {
         const nextLine = expLines[i + 1];
 
-        // Format: "Company | Tech Stack" (e.g. "TalentShine | django, tensorflow, scikitlearn")
+        // Format: "Company | Tech Stack" (e.g. "Acme Corp | django, tensorflow, scikitlearn")
         const pipeMatch = nextLine.match(/^(.+?)\s*\|\s*(.+)$/);
         if (pipeMatch) {
           if (!currentExp.company) {

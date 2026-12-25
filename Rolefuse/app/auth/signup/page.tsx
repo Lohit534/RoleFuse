@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { DashboardSkeleton } from "@/components/SkeletonShimmer";
+import { LinkedInIcon } from "@/components/icons/LinkedInIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,44 @@ function SignupFormContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [linkedinLoading, setLinkedinLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
 
   useEffect(() => {
+    const resetAuthLoaders = () => {
+      setLoading(false);
+      setLinkedinLoading(false);
+    };
+
+    const handlePageShow = () => resetAuthLoaders();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && !isRedirecting) {
+        resetAuthLoaders();
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    const errorParam = searchParams.get("error");
+    const hashParams =
+      typeof window !== "undefined" && window.location.hash.startsWith("#")
+        ? new URLSearchParams(window.location.hash.slice(1))
+        : null;
+    const hashError = hashParams?.get("error");
+
+    if (errorParam || hashError) {
+      resetAuthLoaders();
+      const rawErr = (errorParam || hashError || "").toLowerCase();
+      if (rawErr === "access_denied") {
+        setError("Sign-up was cancelled. Please try again when you're ready.");
+      } else if (rawErr === "auth-code-error") {
+        setError("Authentication link expired or could not be verified. Please try again.");
+      } else {
+        setError("Sign-up could not be completed. Please try again.");
+      }
+    }
+
     if (searchParams.get("sample") !== "true" && localStorage.getItem("fastHire_pendingSample") !== "true") {
       localStorage.removeItem("fastHire_pendingSample");
       localStorage.removeItem("fastHire_sampleResume");
@@ -58,9 +93,11 @@ function SignupFormContent() {
     });
 
     return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      document.removeEventListener("visibilitychange", handleVisibility);
       subscription.unsubscribe();
     };
-  }, [searchParams, router]);
+  }, [searchParams, router, isRedirecting]);
 
   const handleGoogleSignup = async () => {
     setLoading(true);
@@ -87,11 +124,52 @@ function SignupFormContent() {
       if (authError) {
         throw authError;
       }
+
+      setTimeout(() => {
+        setLoading(false);
+      }, 12000);
     } catch (err: any) {
-      const msg = err.message || "Google sign-up failed. Please try again.";
+      const msg = err.message || "Google sign-up could not be completed. Please try again.";
       setError(msg);
       toast.error(msg);
       setLoading(false);
+    }
+  };
+
+  const handleLinkedInSignup = async () => {
+    setLinkedinLoading(true);
+    setError(null);
+    try {
+      const isSample = searchParams.get("sample") === "true" || localStorage.getItem("fastHire_pendingSample") === "true";
+      const nextParam = searchParams.get("next") || searchParams.get("redirect");
+      const nextPath = nextParam || (isSample ? "/dashboard?sample=true" : "/dashboard");
+
+      const origin = typeof window !== "undefined"
+        ? window.location.origin
+            .replace("0.0.0.0", "localhost")
+            .replace("127.0.0.1", "localhost")
+            .replace("https://localhost", "http://localhost")
+        : "";
+
+      const { error: authError } = await supabase.auth.signInWithOAuth({
+        provider: "linkedin_oidc",
+        options: {
+          redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        },
+      });
+
+      if (authError) {
+        throw authError;
+      }
+
+      setTimeout(() => {
+        setLinkedinLoading(false);
+      }, 12000);
+    } catch (err: any) {
+      const msg = err.message || "LinkedIn sign-up could not be completed. Please try again.";
+      setError(msg);
+      toast.error(msg);
+      setLinkedinLoading(false);
     }
   };
 
@@ -208,12 +286,12 @@ function SignupFormContent() {
             </div>
           )}
 
-          {/* Card with Google Button */}
-          <div className="bg-white border border-[#DCE7E9] rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
+          {/* Card with Google & LinkedIn Buttons */}
+          <div className="bg-white border border-[#DCE7E9] rounded-2xl p-6 sm:p-8 shadow-xs space-y-3.5">
             <button
               type="button"
               onClick={handleGoogleSignup}
-              disabled={loading}
+              disabled={loading || linkedinLoading}
               className="w-full h-12 bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-800 font-bold text-sm flex items-center justify-center gap-3 rounded-xl shadow-xs hover:shadow-sm transition-all cursor-pointer disabled:opacity-60"
             >
               {loading ? (
@@ -230,6 +308,25 @@ function SignupFormContent() {
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                   </svg>
                   <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLinkedInSignup}
+              disabled={loading || linkedinLoading}
+              className="w-full h-12 bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-800 font-bold text-sm flex items-center justify-center gap-3 rounded-xl shadow-xs hover:shadow-sm transition-all cursor-pointer disabled:opacity-60"
+            >
+              {linkedinLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0A66C2]" />
+                  <span>Connecting to LinkedIn...</span>
+                </>
+              ) : (
+                <>
+                  <LinkedInIcon className="h-5 w-5 shrink-0 text-[#0A66C2]" />
+                  <span>Continue with LinkedIn</span>
                 </>
               )}
             </button>

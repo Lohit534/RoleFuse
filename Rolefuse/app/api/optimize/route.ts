@@ -109,7 +109,7 @@ function extractPlaceholders(
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MIN_RESUME_CHARS = 100;
-const MIN_JD_CHARS = 50;
+const MIN_JD_CHARS = 1;
 
 export async function POST(request: NextRequest) {
   const encoder = new TextEncoder();

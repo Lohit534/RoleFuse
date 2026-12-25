@@ -502,7 +502,123 @@ export default function LinkedInOptimizerPage() {
   const [isSavedResumesOpen, setIsSavedResumesOpen] = useState(false);
   const [resumeText, setResumeText] = useState("");
   const [showUrlGuide, setShowUrlGuide] = useState(true);
-  const [showProfileText, setShowProfileText] = useState(false);
+  const [showProfileText, setShowProfileText] = useState(true);
+  const [step1Mode, setStep1Mode] = useState<"pdf" | "connect">("pdf");
+
+  // Official LinkedIn OpenID Connect (server-side tokens only)
+  const [liOAuthLoading, setLiOAuthLoading] = useState(false);
+  const [liDisconnecting, setLiDisconnecting] = useState(false);
+  const [liOAuthStatus, setLiOAuthStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    expired?: boolean;
+    idTokenVerified?: boolean;
+    profile?: { name: string; email?: string; picture?: string; locale?: string };
+    availableFields?: string[];
+    unavailableFields?: string[];
+    notice?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadLiStatus = async () => {
+      setLiOAuthLoading(true);
+      try {
+        const res = await fetch("/api/linkedin/status", { cache: "no-store" });
+        if (res.ok && active) {
+          const data = await res.json();
+          setLiOAuthStatus(data);
+        }
+      } catch {}
+      finally {
+        if (active) setLiOAuthLoading(false);
+      }
+    };
+    loadLiStatus();
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const connected = params.get("linkedin_connected");
+      const err = params.get("linkedin_error");
+      if (connected === "1") {
+        toast.success("LinkedIn account connected via OpenID Connect.");
+        params.delete("linkedin_connected");
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+        window.history.replaceState({}, "", nextUrl);
+      } else if (err) {
+        const msgMap: Record<string, string> = {
+          not_configured: "LinkedIn OAuth is not configured yet. Add LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on the server.",
+          invalid_state: "LinkedIn security check failed. Please try connecting again.",
+          token_exchange_failed: "Could not complete LinkedIn authorization. Please try again.",
+          invalid_id_token: "LinkedIn ID token verification failed.",
+          userinfo_failed: "Connected to LinkedIn, but could not fetch profile details.",
+          access_denied: "LinkedIn connection was cancelled.",
+        };
+        toast.error(msgMap[err] || `LinkedIn connection error: ${err}`);
+        params.delete("linkedin_error");
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    }
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleConnectLinkedIn = async () => {
+    if (liOAuthStatus?.connected) {
+      toast("Your LinkedIn account is already linked.");
+      return;
+    }
+    setLiOAuthLoading(true);
+    try {
+      const origin = typeof window !== "undefined"
+        ? window.location.origin
+            .replace("0.0.0.0", "localhost")
+            .replace("127.0.0.1", "localhost")
+            .replace("https://localhost", "http://localhost")
+        : "";
+      const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent("/dashboard/linkedin-optimizer?linkedin_connected=1")}`;
+
+      // Link identity to the ALREADY authenticated Supabase user without replacing their session
+      const { error: linkError } = await supabase.auth.linkIdentity({
+        provider: "linkedin_oidc",
+        options: { redirectTo },
+      });
+
+      if (linkError) {
+        const msg = linkError.message || "";
+        if (/already|exists|linked/i.test(msg)) {
+          toast.error("This LinkedIn account is already linked to another RoleFuse account.");
+        } else {
+          toast.error(msg || "Could not start LinkedIn account linking.");
+        }
+        setLiOAuthLoading(false);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to connect LinkedIn account.");
+      setLiOAuthLoading(false);
+    }
+  };
+
+  const handleDisconnectLinkedIn = async () => {
+    setLiDisconnecting(true);
+    try {
+      const res = await fetch("/api/linkedin/disconnect", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setLiOAuthStatus((prev) => (prev ? { ...prev, connected: false, profile: undefined } : { configured: true, connected: false }));
+        toast.success("LinkedIn account disconnected.");
+      } else {
+        toast.error(data.error || "Failed to disconnect LinkedIn account.");
+      }
+    } catch {
+      toast.error("Network error while disconnecting LinkedIn.");
+    } finally {
+      setLiDisconnecting(false);
+    }
+  };
 
   // Step 2: Job Targeting
   const [targetRole, setTargetRole] = useState("");
@@ -533,7 +649,7 @@ export default function LinkedInOptimizerPage() {
 
   const displayHistory = linkedinHistory;
 
-  const MIN_JD_CHARS = 50;
+  const MIN_JD_CHARS = 1;
   const isJdValid = jobDescription.trim().length >= MIN_JD_CHARS;
 
   // Step 1 validation
@@ -549,7 +665,7 @@ export default function LinkedInOptimizerPage() {
 
   const isStep1Valid =
     inputMethod === "url"
-      ? isLinkedinUrlValid
+      ? Boolean(resumeText.trim().length >= 20 || liOAuthStatus?.connected || isLinkedinUrlValid)
       : inputMethod === "resume"
         ? Boolean(selectedResumeId)
         : resumeText.trim().length >= 20;
@@ -593,13 +709,8 @@ export default function LinkedInOptimizerPage() {
           const data = await res.json();
           const list = Array.isArray(data) ? data : (data.resumes || []);
           setSavedResumes(list);
-          if (list.length > 0) {
-            const first = list[0];
-            const text = first.content || first.optimizedText || first.originalText || "";
-            setResumeText(text);
-            if (first.company) setTargetCompany(first.company);
-            if (first.jobTitle) setTargetRole(first.jobTitle);
-          }
+          // Do NOT auto-fill a saved resume into the LinkedIn Optimizer input;
+          // users upload their LinkedIn PDF / paste text (or click "Saved resumes" explicitly).
         }
         // Pre-fill optimized resume & JD when opened from result page Career Accelerators
         try {
@@ -695,17 +806,14 @@ export default function LinkedInOptimizerPage() {
       return;
     }
 
-    const activeResumeInput =
-      inputMethod === "paste"
-        ? resumeText
-        : savedResumes[0]?.content || savedResumes[0]?.optimizedText || savedResumes[0]?.originalText || "";
+    const activeResumeInput = resumeText;
     const inputCheck = validateResumeAndJdInputs(activeResumeInput, jobDescription, {
       requireResume: false,
       requireJd: true,
     });
     if (!inputCheck.valid) {
       toast.error(inputCheck.error || "Please check your background and Job Description inputs.");
-      if (inputCheck.resumeError) setCurrentStep(1);
+      if (inputCheck.resumeError) setCurrentStep(2);
       else if (inputCheck.jdError) setCurrentStep(2);
       return;
     }
@@ -713,12 +821,7 @@ export default function LinkedInOptimizerPage() {
     setGenerating(true);
     const startedAt = Date.now();
     try {
-      const activeResume =
-        resumeText ||
-        savedResumes[0]?.content ||
-        savedResumes[0]?.optimizedText ||
-        savedResumes[0]?.originalText ||
-        undefined;
+      const activeResume = resumeText.trim() || undefined;
 
       const res = await fetch("/api/linkedin/optimize", {
         method: "POST",
@@ -1089,152 +1192,55 @@ export default function LinkedInOptimizerPage() {
           </div>
 
           <CardContent className="p-4 sm:p-8 space-y-5 sm:space-y-6">
-            {/* STEP 1: ADD LINKEDIN PROFILE URL */}
+            {/* STEP 1: HOW TO EXPORT YOUR LINKEDIN PDF */}
             {currentStep === 1 && (
               <div className="space-y-5 sm:space-y-6 max-w-3xl mx-auto">
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-[#111827] flex items-center gap-1.5">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4 text-xs sm:text-sm">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-extrabold text-[#111827] flex items-center gap-2 text-sm sm:text-base">
                       <LinkedInIcon className="h-4 w-4 text-[#0A66C2]" />
-                      <span>Add LinkedIn Profile URL <span className="text-rose-500">*</span></span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-3 text-xs font-bold text-slate-400 select-none">
-                        https://
-                      </span>
-                      <Input
-                        placeholder="www.linkedin.com/in/your-name"
-                        value={linkedinUrl.replace(/^https?:\/\//i, "")}
-                        onChange={(e) => {
-                          const val = e.target.value.trim();
-                          if (!val) {
-                            setLinkedinUrl("");
-                          } else {
-                            setLinkedinUrl(val.startsWith("http") ? val : `https://${val}`);
-                          }
-                        }}
-                        autoComplete="off"
-                        autoCorrect="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        data-lpignore="true"
-                        className="pl-20 text-xs sm:text-sm bg-white border-slate-200 focus:border-[#0A66C2] focus:ring-1 focus:ring-[#0A66C2] rounded-md h-11"
-                      />
-                    </div>
-                    {/* Real-time URL validation indicator */}
-                    <div className="pt-1 flex items-center justify-between gap-2 flex-wrap">
-                      <div>
-                        {cleanedUrl.length === 0 ? (
-                          <p className="text-[11px] text-slate-500">
-                            Enter your public profile URL (e.g. linkedin.com/in/your-name) to unlock Step 2.
-                          </p>
-                        ) : !isLinkedinUrlValid ? (
-                          <p className="text-[11px] text-amber-600 font-medium">
-                            Please enter a complete LinkedIn URL containing your username (e.g. linkedin.com/in/username).
-                          </p>
-                        ) : (
-                          <p className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
-                            <Check className="h-3 w-3" />
-                            Valid LinkedIn profile URL
-                          </p>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setShowProfileText(!showProfileText)}
-                        className="text-[11px] text-[#0A66C2] hover:underline cursor-pointer font-semibold"
-                      >
-                        {showProfileText ? "− Hide profile text" : "+ Paste profile text (optional)"}
-                      </button>
-                    </div>
-
-                    {showProfileText && (
-                      <div className="pt-2 space-y-2 animate-in fade-in duration-200 bg-white border border-slate-200 hover:border-teal-300 rounded-2xl p-4">
-                        <label className="text-[11px] font-bold text-slate-700 block">
-                          Paste LinkedIn Profile Text or Export (Optional)
-                        </label>
-                        <ResumeInput
-                          value={resumeText}
-                          onChange={setResumeText}
-                          disabled={generating}
-                        />
-                        <p className="text-[10px] text-slate-400">
-                          Our parser extracts your exact headline, experience, skills, and contact info from this text or your saved profile.
-                        </p>
-                      </div>
-                    )}
+                      <span>How to Get Your LinkedIn Profile PDF</span>
+                    </h3>
                   </div>
 
-                  {/* How to Get Your LinkedIn URL Guide (Jobscan exact instructions) */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 sm:p-5 space-y-3 text-xs">
-                    <div className="flex items-center justify-between cursor-pointer" onClick={() => setShowUrlGuide(!showUrlGuide)}>
-                      <h3 className="font-extrabold text-[#111827] flex items-center gap-2">
-                        <HelpCircle className="h-4 w-4 text-[#0A66C2]" />
-                        How to Get Your LinkedIn URL
-                      </h3>
-                      {showUrlGuide ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+                  <div className="space-y-3 pt-2 border-t border-slate-200/80 text-slate-700 leading-relaxed">
+                    <div className="flex items-start gap-2.5">
+                      <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+                      <p><span className="font-bold text-[#111827]">Open your LinkedIn profile</span> (click the <span className="font-bold text-[#111827]">Me</span> icon → <span className="font-bold text-[#111827]">View Profile</span>).</p>
                     </div>
 
-                    {showUrlGuide && (
-                      <div className="space-y-3 pt-2 border-t border-slate-200/80 text-slate-700 leading-relaxed">
-                        <div className="flex items-start gap-2.5">
-                          <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0">1</span>
-                          <p><span className="font-bold text-[#111827]">Log into LinkedIn.</span></p>
-                        </div>
+                    <div className="flex items-start gap-2.5">
+                      <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+                      <p>
+                        Click the <span className="font-bold text-[#111827]">More</span> button (next to <em>Open to</em> / <em>Add profile section</em>).
+                      </p>
+                    </div>
 
-                        <div className="flex items-start gap-2.5">
-                          <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0">2</span>
-                          <p>
-                            Click the <span className="font-bold text-[#111827]">Me</span> icon at the top of your LinkedIn homepage.
-                          </p>
-                        </div>
+                    <div className="flex items-start gap-2.5">
+                      <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">3</span>
+                      <p>
+                        Select <span className="font-bold text-[#111827]">Save to PDF</span> — LinkedIn will download your official profile PDF directly.
+                      </p>
+                    </div>
 
-                        <div className="flex items-start gap-2.5">
-                          <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0">3</span>
-                          <div>
-                            <p>Copy the URL from your browser’s address bar.</p>
-                            <code className="text-[11px] font-mono text-[#0A66C2] bg-blue-50 px-2 py-0.5 rounded border border-blue-200 mt-1 inline-block">
-                              e.g. https://www.linkedin.com/in/your-name
-                            </code>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-2.5">
-                          <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0">4</span>
-                          <p>Paste the URL into the URL profile field above.</p>
-                        </div>
-                      </div>
-                    )}
+                    <div className="flex items-start gap-2.5">
+                      <span className="h-5 w-5 rounded-full bg-slate-200 text-[#111827] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">4</span>
+                      <p>Click <span className="font-bold text-[#111827]">Next: Upload Profile &amp; JD</span> below to upload your LinkedIn PDF (or paste text) and target job description.</p>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                  {!isStep1Valid ? (
-                    <p className="text-xs text-amber-600 font-medium">
-                      Enter your LinkedIn URL above to unlock Step 2.
-                    </p>
-                  ) : (
-                    <p className="text-xs text-emerald-600 font-medium flex items-center gap-1.5">
-                      <Check className="h-4 w-4" />
-                      Step 1 complete — ready to add target jobs
-                    </p>
-                  )}
-
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <p className="text-xs text-slate-500">
+                    Ready with your LinkedIn PDF or profile text? Continue to Step 2.
+                  </p>
                   <div className="ml-auto">
                     <Button
                       type="button"
-                      disabled={!isStep1Valid}
-                      onClick={() => {
-                        if (!isStep1Valid) {
-                          toast.error("Please enter your LinkedIn profile URL first.");
-                          return;
-                        }
-                        setCurrentStep(2);
-                      }}
-                      className="h-10 px-6 bg-[#0A66C2] hover:bg-[#084e96] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-xs rounded-md flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all"
+                      onClick={() => setCurrentStep(2)}
+                      className="h-10 px-6 bg-[#0A66C2] hover:bg-[#084e96] text-white font-bold text-xs rounded-md flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all"
                     >
-                      <span>Add Target Jobs</span>
+                      <span>Next: Upload Profile &amp; JD</span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
