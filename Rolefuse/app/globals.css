@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans), 'Inter', sans-serif;
-  --font-heading: var(--font-sans), 'Inter', sans-serif;
-  --font-mono: var(--font-sans), 'Inter', monospace;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Inter', ui-monospace, monospace;
 
   --color-surface: #f8fafc;
   --color-surface-dim: #f1f5f9;

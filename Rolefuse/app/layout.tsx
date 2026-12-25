@@ -1,6 +1,5 @@
 import React from "react";
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
 import SiteBackground from "@/components/SiteBackground";
 import HomescreenPrompt from "@/components/HomescreenPrompt";
 import OfferAnnouncementBar from "@/components/OfferAnnouncementBar";
@@ -12,13 +11,6 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
 };
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://rolefuse.in"),
@@ -239,8 +231,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`h-full ${inter.variable}`}>
+    <html lang="en" className="h-full">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+        />
         <meta name="norton-safeweb-site-verification" content="I-HR2IAX7LA75LSGHTF8HPWDV28BSRGRULI27TR9XPREBA5T1EATLMP0WBUJBBV10BLANWC0A0G19NAAVWX67VTPWYDCXOPBS4PK-3P1YLV36CX0BPKEJB5-YP6TKYE5" />
         <meta name="theme-color" content="#FFFFFF" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
