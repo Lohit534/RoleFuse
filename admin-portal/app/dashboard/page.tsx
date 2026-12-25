@@ -27,6 +27,7 @@ interface UserRecord {
   planSource?: string;
   freeUsed: number;
   paidCredits: number;
+  scansUsed?: number;
 }
 
 interface Ticket {
@@ -346,7 +347,7 @@ export default function AdminDashboard() {
         toast.success(`Plan updated to ${planId}`);
         setUsers(prev => prev.map(u =>
           u.id === targetUserId
-            ? { ...u, plan: planId, paidCredits: planId === "premium" ? 20 : planId === "promax" ? 90 : 0 }
+            ? { ...u, plan: planId, paidCredits: planId === "premium" ? 20 : planId === "promax" ? 60 : 0 }
             : u
         ));
       } else {
@@ -840,8 +841,33 @@ export default function AdminDashboard() {
                 )}
               </div>
 
-              {/* Visual Analytics Suite: Donut Chart + 7-Day Signups Trend + Conversion Funnel */}
-              {!usersLoading && (() => {
+              {/* Visual Analytics Suite: Shimmer while loading */}
+              {usersLoading ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-4 admin-card p-6 space-y-4">
+                    <div className="skeleton h-4 w-32" />
+                    <div className="skeleton h-36 w-36 rounded-full mx-auto" />
+                    <div className="space-y-2">
+                      <div className="skeleton h-3 w-full" />
+                      <div className="skeleton h-3 w-4/5" />
+                    </div>
+                  </div>
+                  <div className="lg:col-span-5 admin-card p-6 space-y-4">
+                    <div className="skeleton h-4 w-44" />
+                    <div className="skeleton h-44 w-full rounded-xl" />
+                    <div className="skeleton h-3 w-2/3" />
+                  </div>
+                  <div className="lg:col-span-3 admin-card p-6 space-y-4">
+                    <div className="skeleton h-4 w-32" />
+                    <div className="space-y-3">
+                      <div className="skeleton h-3 w-full" />
+                      <div className="skeleton h-3 w-5/6" />
+                      <div className="skeleton h-3 w-2/3" />
+                    </div>
+                    <div className="skeleton h-16 w-full rounded-xl" />
+                  </div>
+                </div>
+              ) : (() => {
                 // 1. Donut chart geometry (radius 52, circumference ~326.73)
                 const donutR = 52;
                 const donutC = 2 * Math.PI * donutR;
@@ -1181,6 +1207,58 @@ export default function AdminDashboard() {
                 );
               })()}
 
+              {/* Offer Claims Tracker */}
+              <div className="admin-card p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <Tag className="h-4 w-4 text-amber-600" />
+                      Winter Sale Offer Claims
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Logged-in users who clicked the Claim button (fulfill within 24 hrs)</p>
+                  </div>
+                  <span className="text-xs font-black px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 tabular-nums">
+                    {usersLoading ? "—" : `${analytics.offerClaimCount ?? (analytics.offerClaims?.length || 0)} claimed`}
+                  </span>
+                </div>
+                {usersLoading ? (
+                  <div className="space-y-2.5">
+                    {[0, 1, 2].map(i => (
+                      <div key={i} className="flex items-center justify-between p-3 rounded-xl border border-slate-100">
+                        <div className="space-y-1.5">
+                          <div className="skeleton h-3 w-36" />
+                          <div className="skeleton h-2.5 w-48" />
+                        </div>
+                        <div className="skeleton h-5 w-20 rounded-full" />
+                      </div>
+                    ))}
+                  </div>
+                ) : !analytics.offerClaims || analytics.offerClaims.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-slate-400">
+                    No offer claims recorded yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                    {analytics.offerClaims.map((claim: any) => (
+                      <div key={claim.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{claim.name || "User"}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{claim.email}</p>
+                        </div>
+                        <div className="text-right shrink-0 space-y-0.5">
+                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+                            Claimed
+                          </span>
+                          <p className="text-[10px] text-slate-400 tabular-nums">
+                            {new Date(claim.claimedAt).toLocaleString()}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Analytics Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Plan distribution */}
@@ -1491,13 +1569,23 @@ export default function AdminDashboard() {
                               <span className="text-slate-800 font-semibold">{new Date(u.createdAt).toLocaleDateString()}</span>
                             </div>
                             <div className="flex justify-between">
+                              <span>Total scans used:</span>
+                              <span className="text-slate-800 font-semibold">{u.scansUsed ?? 0}</span>
+                            </div>
+                            <div className="flex justify-between">
                               <span>Free scans used:</span>
                               <span className="text-slate-800 font-semibold">{u.freeUsed}</span>
                             </div>
                             <div className="flex justify-between">
-                              <span>Paid credits:</span>
+                              <span>Credits remaining:</span>
                               <span className="text-[#0d6e5a] font-bold">
-                                {u.plan === "owner" || u.paidCredits > 9999 ? "Unlimited" : `${u.paidCredits}`}
+                                {u.plan === "owner" || u.paidCredits > 9999
+                                  ? "Unlimited"
+                                  : u.plan === "promax"
+                                  ? `${u.paidCredits} / 60`
+                                  : u.plan === "premium"
+                                  ? `${u.paidCredits} / 20`
+                                  : `${u.paidCredits}`}
                               </span>
                             </div>
                           </div>

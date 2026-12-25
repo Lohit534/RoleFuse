@@ -212,6 +212,12 @@ export default function PricingPage() {
     }
     if (winterClaimLoading) return;
     setWinterClaimLoading(true);
+    // Record offer claim for Admin Portal visibility (non-blocking)
+    fetch("/api/offer/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ offerId: offer.id }),
+    }).catch(() => {});
     setTimeout(() => {
       setWinterClaimLoading(false);
       setWinterClaimedOpen(true);
@@ -263,11 +269,14 @@ export default function PricingPage() {
         setUserId(activeUser.id);
         if (activeUser.email) setUserEmail(activeUser.email);
 
-        // Pre-load cached plan immediately; keep default "monthly" unless ?billing=yearly is in URL
+        // Pre-load cached plan immediately and show plans without waiting for /api/credits roundtrip
         const cachedPlan = localStorage.getItem(`fastHire_plan_${activeUser.id}`);
         if (cachedPlan) {
           setCurrentPlan(cachedPlan);
+        } else {
+          setCurrentPlan("free");
         }
+        setAuthLoading(false);
 
         try {
           const res = await fetch("/api/credits");
@@ -290,16 +299,10 @@ export default function PricingPage() {
             
             localStorage.setItem(`fastHire_plan_${activeUser.id}`, plan);
             setCurrentPlan(plan);
-          } else {
-            const plan = cachedPlan || "free";
-            setCurrentPlan(plan);
           }
         } catch (e) {
-          const plan = cachedPlan || "free";
-          setCurrentPlan(plan);
+          // Keep cached plan displayed if background refresh fails
         }
-
-        setAuthLoading(false);
       } catch (err) {
         setAuthLoading(false);
       }

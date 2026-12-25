@@ -212,11 +212,11 @@ export async function GET(request: NextRequest) {
       } else if (
         isAdminPromax ||
         (isActivePaidPayment && userPayment?.planId === "promax") ||
-        (rawPaidCredits >= 90 && rawPaidCredits < 900000) ||
+        (rawPaidCredits >= 60 && rawPaidCredits < 900000) ||
         planId === "promax"
       ) {
         plan = "promax";
-        displayPaidCredits = rawPaidCredits >= 90 ? rawPaidCredits : 90;
+        displayPaidCredits = rawPaidCredits >= 60 ? rawPaidCredits : 60;
         planSource = isAdminPromax ? "Admin" : isActivePaidPayment ? "Paid" : "Active";
       } else if (
         isAdminPremium ||
@@ -253,16 +253,25 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // 6. Fetch platform analytics
+    // 6. Fetch platform analytics, per-user scans count & offer claims
     let totalOptimizations = 0;
     let totalTickets = 0;
+    const scansByUser: Record<string, number> = {};
+    let offerClaims: Array<{ id: string; userId: string; email: string; name: string; offerId: string; claimedAt: string }> = [];
 
     try {
-      const { count: optCount } = await adminClient
+      const { data: optRows, count: optCount } = await adminClient
         .from("Resume")
-        .select("id", { count: "exact", head: true })
-        .not("jobTitle", "in", '("SUPPORT_TICKET","USER_FEEDBACK","ADMIN_BROADCAST")');
-      totalOptimizations = optCount || 0;
+        .select("userId", { count: "exact" })
+        .not("jobTitle", "in", '("SUPPORT_TICKET","USER_FEEDBACK","ADMIN_BROADCAST","OFFER_CLAIM")');
+      totalOptimizations = optCount || (Array.isArray(optRows) ? optRows.length : 0);
+      if (Array.isArray(optRows)) {
+        for (const row of optRows) {
+          if (row?.userId) {
+            scansByUser[row.userId] = (scansByUser[row.userId] || 0) + 1;
+          }
+        }
+      }
     } catch { }
 
     try {
@@ -272,6 +281,36 @@ export async function GET(request: NextRequest) {
         .eq("jobTitle", "SUPPORT_TICKET");
       totalTickets = tickCount || 0;
     } catch { }
+
+    try {
+      const { data: claimRows } = await adminClient
+        .from("Resume")
+        .select("id, userId, originalText, jobDescription, createdAt")
+        .eq("jobTitle", "OFFER_CLAIM")
+        .order("createdAt", { ascending: false });
+      if (Array.isArray(claimRows)) {
+        offerClaims = claimRows.map((row: any) => {
+          let parsed: any = {};
+          try {
+            parsed = JSON.parse(row.originalText || "{}");
+          } catch {}
+          const userMatch = mergedUsers.find((mu: any) => mu.id === row.userId || mu.authId === row.userId);
+          return {
+            id: row.id,
+            userId: row.userId,
+            email: parsed.email || userMatch?.email || "Unknown",
+            name: parsed.name || userMatch?.name || "User",
+            offerId: parsed.offerId || row.jobDescription || "christmas-newyear-2026",
+            claimedAt: parsed.claimedAt || row.createdAt,
+          };
+        });
+      }
+    } catch { }
+
+    const enrichedWithScans = enriched.map((u: any) => ({
+      ...u,
+      scansUsed: (scansByUser[u.id] || 0) + (u.authId && u.authId !== u.id ? (scansByUser[u.authId] || 0) : 0),
+    }));
 
     // Revenue & Paid Users Analytics (with Razorpay 2% fee + 18% GST on fee = 2.36% deduction, plus 5% plan GST)
     const totalRevenue = dbPaymentLogs.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
@@ -310,10 +349,12 @@ export async function GET(request: NextRequest) {
       netBalance,
       paidCount,
       recentPayments,
+      offerClaims,
+      offerClaimCount: offerClaims.length,
     };
 
     return NextResponse.json(
-      { users: enriched, analytics },
+      { users: enrichedWithScans, analytics },
       {
         headers: {
           "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -374,7 +415,7 @@ export async function POST(request: NextRequest) {
 
     if (customCredits !== undefined && Number(customCredits) >= 0) {
       paidCredits = Number(customCredits);
-      billingCycle = paidCredits >= 90 ? "admin_promax" : paidCredits > 0 ? "admin_premium" : "admin_free";
+      billingCycle = paidCredits >= 60 ? "admin_promax" : paidCredits > 0 ? "admin_premium" : "admin_free";
       expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
     } else if (planId === "free") {
       paidCredits = 0;
@@ -385,7 +426,7 @@ export async function POST(request: NextRequest) {
       billingCycle = "admin_premium";
       expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
     } else if (planId === "promax") {
-      paidCredits = 90;
+      paidCredits = 60;
       billingCycle = "admin_promax";
       expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
     }
