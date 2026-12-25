@@ -196,6 +196,27 @@ export default function PricingPage() {
   // FAQ open/close index state — first one open by default
   const [openFAQIndex, setOpenFAQIndex] = useState<number | null>(0);
   const [winterClaimedOpen, setWinterClaimedOpen] = useState(false);
+  const [winterClaimLoading, setWinterClaimLoading] = useState(false);
+
+  const handleWinterClaimClick = async () => {
+    let activeUid = userId;
+    if (!activeUid) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        activeUid = data?.session?.user?.id || null;
+      } catch {}
+    }
+    if (!activeUid) {
+      router.push("/auth/login?redirect=/dashboard/pricing");
+      return;
+    }
+    if (winterClaimLoading) return;
+    setWinterClaimLoading(true);
+    setTimeout(() => {
+      setWinterClaimLoading(false);
+      setWinterClaimedOpen(true);
+    }, 2000);
+  };
 
   // Festive Offer state (client-only after mount, auto-updates every 1s)
   const { mounted: offerMounted, status: offerStatus, msLeft: offerMsLeft, offer } = useOffer();
@@ -634,17 +655,25 @@ export default function PricingPage() {
                     </div>
                     <p className="text-xs sm:text-sm text-slate-300 font-normal">
                       {offerStatus === "active"
-                        ? "Sign up between Dec 25 & Jan 1 to unlock 1 Month of Pro Max completely free."
-                        : "Winter sale starts on Dec 25. New signups from Dec 25 – Jan 1 get 1 Month Pro Max free."}
+                        ? "Authorized users can log in between Dec 25 & Jan 1 to claim 1 Month of Pro Max free."
+                        : "Winter sale starts on Dec 25. Authorized users can claim 1 Month Pro Max free from Dec 25 – Jan 1."}
                     </p>
                     <div className="pt-1">
                       {offerStatus === "active" ? (
                         <button
                           type="button"
-                          onClick={() => setWinterClaimedOpen(true)}
-                          className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm"
+                          disabled={winterClaimLoading}
+                          onClick={handleWinterClaimClick}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] disabled:opacity-80 disabled:cursor-wait text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm min-w-[96px]"
                         >
-                          Claim
+                          {winterClaimLoading ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span>Claiming...</span>
+                            </>
+                          ) : (
+                            <span>{userId ? "Claim" : "Sign in to Claim"}</span>
+                          )}
                         </button>
                       ) : (
                         <button
