@@ -4,7 +4,7 @@ import React, { useCallback, useState, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
 import { Textarea } from "@/components/ui/textarea";
 import { countWords } from "@/lib/utils";
-import { FileText, Loader2, UploadCloud, X, AlertCircle } from "lucide-react";
+import { FileText, Loader2, UploadCloud, X, AlertCircle, Check } from "lucide-react";
 import { showSiteMessage } from "@/store/useSiteMessageStore";
 
 interface ResumeInputProps {
@@ -16,6 +16,13 @@ interface ResumeInputProps {
   compact?: boolean;
 }
 
+const UPLOAD_STEPS = [
+  { pct: 25, label: "Reading your resume..." },
+  { pct: 55, label: "Extracting links & contacts..." },
+  { pct: 82, label: "Parsing skills & experience..." },
+  { pct: 100, label: "Resume parsed successfully" },
+];
+
 export default function ResumeInput({
   value,
   onChange,
@@ -26,8 +33,20 @@ export default function ResumeInput({
 }: ResumeInputProps) {
   const [activeTab, setActiveTab] = useState<"upload" | "paste">("upload");
   const [loading, setLoading] = useState(false);
+  const [uploadStepIdx, setUploadStepIdx] = useState(0);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!loading) {
+      setUploadStepIdx(0);
+      return;
+    }
+    const t = setInterval(() => {
+      setUploadStepIdx((prev) => (prev < UPLOAD_STEPS.length - 1 ? prev + 1 : prev));
+    }, 450);
+    return () => clearInterval(t);
+  }, [loading]);
 
   // Automatically switch to "paste" tab whenever resume text is loaded or changed
   useEffect(() => {
@@ -56,7 +75,9 @@ export default function ResumeInput({
       if (acceptedFiles.length === 0) return;
       const file = acceptedFiles[0];
       setFileName(file.name);
+      setUploadStepIdx(0);
       setLoading(true);
+      const startedAt = Date.now();
 
       try {
         const formData = new FormData();
@@ -76,6 +97,14 @@ export default function ResumeInput({
 
         const data = await res.json();
         if (data.text) {
+          // Ensure progress bar smoothly reaches 100% before revealing parsed resume
+          const elapsed = Date.now() - startedAt;
+          const remaining = Math.max(0, 1500 - elapsed);
+          if (remaining > 0) {
+            await new Promise((resolve) => setTimeout(resolve, remaining));
+          }
+          setUploadStepIdx(UPLOAD_STEPS.length - 1);
+          await new Promise((resolve) => setTimeout(resolve, 350));
           onChange(data.text);
           setActiveTab("paste");
         } else {
@@ -175,10 +204,23 @@ export default function ResumeInput({
       {activeTab === "upload" && (
         <div className="flex-1 flex flex-col justify-center">
           {loading ? (
-            <div className={`border-2 border-dashed border-[#DCE7E9] rounded-2xl ${compact ? "p-4 min-h-[115px]" : "p-8 min-h-[290px]"} text-center bg-[#F9FBFC] flex flex-col items-center justify-center animate-pulse`}>
-              <Loader2 className={`${compact ? "h-6 w-6 mb-1.5" : "h-8 w-8 mb-2.5"} text-[#087F6E] animate-spin`} />
-              <p className="text-sm font-bold text-[#111827]">Extracting resume text...</p>
-              <p className="text-xs text-[#526176] mt-1">This will only take a moment</p>
+            <div className={`border-2 border-dashed border-teal-300 rounded-2xl ${compact ? "p-5 min-h-[115px]" : "p-8 min-h-[290px]"} bg-teal-50/20 flex flex-col items-center justify-center`}>
+              <div className="w-full max-w-sm space-y-2.5 text-center">
+                <p className="text-xs font-bold text-slate-900">
+                  {UPLOAD_STEPS[uploadStepIdx].label}{" "}
+                  <span className="font-mono text-[11px] font-bold text-[#087F6E] tabular-nums ml-1">
+                    {UPLOAD_STEPS[uploadStepIdx].pct}%
+                  </span>
+                </p>
+
+                {/* Horizontal Progress Line Only */}
+                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#087F6E] transition-all duration-300 ease-out"
+                    style={{ width: `${UPLOAD_STEPS[uploadStepIdx].pct}%` }}
+                  />
+                </div>
+              </div>
             </div>
           ) : (
             <div

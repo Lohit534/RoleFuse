@@ -216,26 +216,13 @@ export default function JobDescriptionInput({
             autoComplete="off"
             spellCheck={false}
             data-lpignore="true"
-            className={`flex-1 ${compact ? "min-h-[115px] h-[115px]" : "min-h-[290px] h-full"} overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed bg-white text-slate-900 placeholder:text-slate-400 rounded-xl resize-y p-3 pr-4 transition-colors ${
-              isOverLimit
-                ? "border-rose-400 focus:border-rose-500"
-                : "border border-[#DCE7E9] focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20"
-            }`}
+            className={`flex-1 ${compact ? "min-h-[115px] h-[115px]" : "min-h-[290px] h-full"} overflow-y-auto font-sans text-xs sm:text-sm leading-relaxed bg-white text-slate-900 placeholder:text-slate-400 rounded-xl resize-y p-3 pr-4 transition-colors border border-[#DCE7E9] focus:border-[#087F6E] focus:ring-2 focus:ring-[#087F6E]/20`}
           />
 
           <div className="flex items-center justify-between mt-2 text-[11px] text-[#526176]">
             <span>{charCount} characters</span>
             <span className="font-mono">{wordCount} words</span>
           </div>
-        </div>
-      )}
-
-      {isOverLimit && (
-        <div className="flex items-center gap-2 p-2.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>
-            Warning: {charCount} characters — exceeds 6000 char limit and may be truncated.
-          </span>
         </div>
       )}
     </div>

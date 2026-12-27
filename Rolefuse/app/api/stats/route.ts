@@ -19,11 +19,11 @@ export async function GET() {
       console.error("[api/stats] user count error:", userErr.message);
     }
 
-    // Count total optimizations done (exclude support tickets)
+    // Count total optimizations done (exclude system records)
     const { count: optimizationCount, error: optErr } = await admin
       .from("Resume")
       .select("id", { count: "exact", head: true })
-      .neq("jobTitle", "SUPPORT_TICKET");
+      .not("jobTitle", "in", '("SUPPORT_TICKET","USER_FEEDBACK","ADMIN_BROADCAST","OFFER_CLAIM")');
 
     if (optErr) {
       console.error("[api/stats] optimization count error:", optErr.message);

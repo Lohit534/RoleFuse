@@ -81,6 +81,7 @@ export async function GET(request: NextRequest) {
                 r.jobTitle !== "SUPPORT_TICKET" &&
                 r.jobTitle !== "USER_FEEDBACK" &&
                 r.jobTitle !== "ADMIN_BROADCAST" &&
+                r.jobTitle !== "OFFER_CLAIM" &&
                 !r.jobTitle?.startsWith("ADMIN_BROADCAST") &&
                 (!r.id || !String(r.id).startsWith("bc_"))
               ) {
@@ -118,6 +119,7 @@ export async function GET(request: NextRequest) {
                 r.jobTitle !== "SUPPORT_TICKET" &&
                 r.jobTitle !== "USER_FEEDBACK" &&
                 r.jobTitle !== "ADMIN_BROADCAST" &&
+                r.jobTitle !== "OFFER_CLAIM" &&
                 !r.jobTitle?.startsWith("ADMIN_BROADCAST") &&
                 (!r.id || !String(r.id).startsWith("bc_"))
               ) {
@@ -143,6 +145,7 @@ export async function GET(request: NextRequest) {
         (!r.jobDescription || r.jobDescription.trim() === "") &&
         r.jobTitle !== "SUPPORT_TICKET" &&
         r.jobTitle !== "USER_FEEDBACK" &&
+        r.jobTitle !== "OFFER_CLAIM" &&
         !r.jobTitle?.startsWith("ADMIN_BROADCAST")
     );
 

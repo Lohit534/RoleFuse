@@ -64,6 +64,7 @@ import {
 import { LinkedInIcon } from "@/components/icons/LinkedInIcon";
 import { toast } from "react-hot-toast";
 import { LinkedInOptimizerSkeleton } from "@/components/SkeletonShimmer";
+import CircleGauge from "@/components/CircleGauge";
 import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 import { isOwnerEmail } from "@/types";
 
@@ -790,13 +791,9 @@ export default function LinkedInOptimizerPage() {
       return;
     }
 
-    if (inputMethod === "url" && !linkedinUrl.trim()) {
-      toast.error("Please enter your LinkedIn profile URL.");
-      return;
-    }
-
-    if (inputMethod === "paste" && !resumeText.trim()) {
-      toast.error("Please paste your profile or resume background text.");
+    if (!resumeText.trim()) {
+      toast.error("Please upload your LinkedIn profile PDF or paste your profile text first.");
+      setCurrentStep(2);
       return;
     }
 
@@ -1241,7 +1238,6 @@ export default function LinkedInOptimizerPage() {
                       className="h-10 px-6 bg-[#0A66C2] hover:bg-[#084e96] text-white font-bold text-xs rounded-md flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all"
                     >
                       <span>Next: Upload Profile &amp; JD</span>
-                      <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -1550,23 +1546,14 @@ export default function LinkedInOptimizerPage() {
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pt-1">
-                    {/* Score Gauge Circle */}
-                    <div className={`relative w-28 h-28 rounded-full flex flex-col items-center justify-center border-4 shrink-0 shadow-2xs ${
-                      pack.profileScore >= 75
-                        ? "border-emerald-500 bg-emerald-50/30"
-                        : pack.profileScore >= 50
-                        ? "border-amber-400 bg-amber-50/20"
-                        : "border-amber-500 bg-amber-50/20"
-                    }`}>
-                      <span className={`text-3xl font-black ${
-                        pack.profileScore >= 75
-                          ? "text-emerald-600"
-                          : pack.profileScore >= 50
-                          ? "text-amber-500"
-                          : "text-amber-600"
-                      }`}>
-                        {pack.profileScore}%
-                      </span>
+                    {/* Score Gauge Circle (same CircleGauge used across dashboard & landing) */}
+                    <div className="shrink-0">
+                      <CircleGauge
+                        value={pack.profileScore}
+                        label=""
+                        size={112}
+                        showPercent
+                      />
                     </div>
 
                     {/* Headline and Details */}

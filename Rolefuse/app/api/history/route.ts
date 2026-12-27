@@ -15,7 +15,7 @@ import { logger } from "@/lib/logger";
 import { isOwnerEmail } from "@/types";
 
 // Titles used for system/internal records — never show in user history
-const SYSTEM_TITLES = ["SUPPORT_TICKET", "USER_FEEDBACK", "ADMIN_BROADCAST"];
+const SYSTEM_TITLES = ["SUPPORT_TICKET", "USER_FEEDBACK", "ADMIN_BROADCAST", "OFFER_CLAIM"];
 
 export async function GET(request: NextRequest) {
   try {

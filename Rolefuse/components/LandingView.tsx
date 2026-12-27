@@ -416,22 +416,14 @@ export default function LandingView() {
     return <DashboardSkeleton />;
   }
 
-  const handleTrySample = async () => {
+  const handleTrySample = () => {
+    // Run the sample ATS scan strictly on the landing page — never carry sample data into login/dashboard
+    localStorage.removeItem("fastHire_pendingSample");
+    localStorage.removeItem("fastHire_sampleResume");
+    localStorage.removeItem("fastHire_sampleJD");
     setResumeText(SAMPLE_RESUME_TEXT);
     setJobDescription(SAMPLE_JD_TEXT);
-    localStorage.setItem("fastHire_pendingSample", "true");
-    localStorage.setItem("fastHire_sampleResume", SAMPLE_RESUME_TEXT);
-    localStorage.setItem("fastHire_sampleJD", SAMPLE_JD_TEXT);
 
-    try {
-      const { data } = await supabase.auth.getUser();
-      if (data?.user) {
-        router.push("/dashboard?sample=true");
-        return;
-      }
-    } catch {}
-
-    // Before login, stay on landing page and run the sample ATS scan live
     const scannerEl = document.getElementById("ats-scanner");
     if (scannerEl) {
       scannerEl.scrollIntoView({ behavior: "smooth", block: "center" });
