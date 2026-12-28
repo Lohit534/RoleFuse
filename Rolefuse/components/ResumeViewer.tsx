@@ -287,16 +287,27 @@ export default function ResumeViewer({
 
   const performDownloadPDF = async () => {
     setPdfLoading(true);
+    const filename = getCleanExportFilename(text, ".pdf", jobTitle);
     try {
       const entry = await generateOrReusePdfBlob();
       const link = document.createElement("a");
       link.href = entry.url;
-      link.download = getCleanExportFilename(text, ".pdf", jobTitle);
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } catch (err: any) {
-      toast.error(err.message || "Failed to generate and validate PDF.");
+      // Fallback: render PDF client-side so download still succeeds if server route returns 500
+      try {
+        await downloadTextAsPdf({
+          title: jobTitle || "Optimized Resume",
+          body: text,
+          filename,
+        });
+        toast.success("PDF downloaded!");
+      } catch (fallbackErr: any) {
+        toast.error(err?.message || fallbackErr?.message || "Failed to generate and download PDF.");
+      }
     } finally {
       setPdfLoading(false);
     }

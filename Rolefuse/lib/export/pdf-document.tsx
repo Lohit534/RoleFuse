@@ -579,8 +579,62 @@ export async function generatePDF(
     const buffer = await renderToBuffer(docElement);
     logger.info("PDF generation completed successfully.");
     return buffer;
-  } catch (error) {
-    logger.error("Failed to generate PDF with @react-pdf/renderer:", error);
-    throw error;
+  } catch (error: any) {
+    console.error("[pdf-document] Full template failed, using safe fallback:", error?.name, error?.message);
+    logger.error("Failed to generate PDF with @react-pdf/renderer full template, trying safe plain-text fallback:", error);
+    try {
+      const fallbackData = resumeInput as any;
+      const plainText =
+        typeof resumeInput === "string"
+          ? safePdfText(resumeInput)
+          : safePdfText(
+              [
+                fallbackData?.name || fallbackData?.header?.name,
+                fallbackData?.summary,
+                ...(Array.isArray(fallbackData?.experience) ? fallbackData.experience : []).flatMap((e: any) => [
+                  `${e?.title || e?.role || ""} - ${e?.company || ""}`,
+                  ...(Array.isArray(e?.bullets) ? e.bullets : []),
+                ]),
+                ...(Array.isArray(fallbackData?.projects) ? fallbackData.projects : []).flatMap((p: any) => [
+                  p?.name || "",
+                  ...(Array.isArray(p?.bullets) ? p.bullets : []),
+                ]),
+                ...(Array.isArray(fallbackData?.education) ? fallbackData.education : []).map(
+                  (ed: any) => `${ed?.degree || ""} - ${ed?.institution || ""}`
+                ),
+              ]
+                .filter(Boolean)
+                .join("\n\n")
+            );
+
+      const lines = (plainText || "Resume")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      const fallbackDoc = (
+        <Document>
+          <Page size="A4" style={styles.page}>
+            {watermarked && (
+              <Text style={styles.watermark}>ROLEFUSE AI</Text>
+            )}
+            {lines.map((line, i) => (
+              <Text
+                key={i}
+                style={{ fontFamily: "Helvetica", fontSize: 10, lineHeight: 1.35, marginBottom: 4, color: "#000000" }}
+              >
+                {line}
+              </Text>
+            ))}
+          </Page>
+        </Document>
+      );
+      const fallbackBuffer = await renderToBuffer(fallbackDoc);
+      logger.info("Safe plain-text fallback PDF generation succeeded.");
+      return fallbackBuffer;
+    } catch (fallbackErr) {
+      logger.error("Fallback PDF generation also failed:", fallbackErr);
+      throw fallbackErr;
+    }
   }
 }

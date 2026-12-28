@@ -44,28 +44,30 @@ export async function validateGeneratedPDF(
   let pageCount = pageMatches ? pageMatches.length : 1;
   let extractedLength = (sourceText || "").trim().length;
 
-  // Best-effort deep text extraction with pdf-parse (warning-only if serverless bundle lacks worker)
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const pdfParse = require("pdf-parse");
-    const data = await pdfParse(pdfBuffer);
-    const extracted = (data?.text || "").trim();
-    if (typeof data?.numpages === "number" && data.numpages >= 1) {
-      pageCount = data.numpages;
-    }
-    if (extracted.length > 0) {
-      extractedLength = extracted.length;
-    }
-
-    const parsed = parseResume(sourceText, originalText);
-    if (parsed.name && parsed.name.length > 2 && extracted.length > 0) {
-      const firstToken = parsed.name.split(/\s+/)[0]?.toLowerCase() || "";
-      if (firstToken.length >= 2 && !extracted.toLowerCase().includes(firstToken)) {
-        warnings.push(`Candidate name "${parsed.name}" was not clearly found in extracted PDF text.`);
+  // Best-effort deep text extraction with pdf-parse (local/non-Vercel only; warning-only if unavailable)
+  if (!process.env.VERCEL) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const pdfParse = require("pdf-parse");
+      const data = await pdfParse(pdfBuffer);
+      const extracted = (data?.text || "").trim();
+      if (typeof data?.numpages === "number" && data.numpages >= 1) {
+        pageCount = data.numpages;
       }
+      if (extracted.length > 0) {
+        extractedLength = extracted.length;
+      }
+
+      const parsed = parseResume(sourceText, originalText);
+      if (parsed.name && parsed.name.length > 2 && extracted.length > 0) {
+        const firstToken = parsed.name.split(/\s+/)[0]?.toLowerCase() || "";
+        if (firstToken.length >= 2 && !extracted.toLowerCase().includes(firstToken)) {
+          warnings.push(`Candidate name "${parsed.name}" was not clearly found in extracted PDF text.`);
+        }
+      }
+    } catch (err: any) {
+      warnings.push(`Deep PDF text extraction skipped: ${err?.message || "runtime unavailable"}`);
     }
-  } catch (err: any) {
-    warnings.push(`Deep PDF text extraction skipped: ${err?.message || "runtime unavailable"}`);
   }
 
   return {

@@ -2,14 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generatePDF } from "@/lib/export/pdf";
-import { generatePDFFromJSON } from "@/lib/export/render-resume";
 import { getCleanExportFilename } from "@/lib/export/pdf-document";
 import { validateGeneratedPDF } from "@/lib/export/pdf-validator";
 import { logger } from "@/lib/logger";
-import { isOwnerEmail } from "@/types";
-import type { ResumeJSON } from "@/types/resume";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   try {
@@ -120,12 +118,14 @@ export async function POST(request: NextRequest) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Length": String(pdfBuffer.length),
         "Cache-Control": "no-store, max-age=0",
         "X-PDF-Pages": String(validation.pageCount),
         "X-PDF-Validated": "true",
       },
     });
   } catch (error: any) {
+    console.error("[api/export/pdf] Error:", error?.name, error?.message, error?.stack?.split("\n").slice(0, 4).join(" | "));
     logger.error("Failed to export PDF resume file:", error);
     return NextResponse.json(
       { error: error?.message || "Internal server error during PDF generation." },
