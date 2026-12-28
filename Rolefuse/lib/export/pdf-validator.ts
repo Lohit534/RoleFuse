@@ -47,7 +47,6 @@ export async function validateGeneratedPDF(
   // Best-effort deep text extraction with pdf-parse (local/non-Vercel only; warning-only if unavailable)
   if (!process.env.VERCEL) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const pdfParse = require("pdf-parse");
       const data = await pdfParse(pdfBuffer);
       const extracted = (data?.text || "").trim();

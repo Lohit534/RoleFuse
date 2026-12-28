@@ -9,7 +9,7 @@ const styles = StyleSheet.create({
     paddingTop: 42,
     paddingBottom: 42,
     paddingHorizontal: 46,
-    fontFamily: "Helvetica",
+    fontFamily: "Times-Roman",
     fontSize: 10.5,
     lineHeight: 1.5,
     color: "#111827",
@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "Times-Bold",
     color: "#0F172A",
   },
   subtitle: {

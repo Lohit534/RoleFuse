@@ -166,7 +166,7 @@ export async function resolveUserPlan(user: {
   return {
     planId,
     isOwner: false,
-    isFirst50: isFirst50 && !isPaidProMax && !isExpired,
+    isFirst50: isFirst50 && planId !== "promax" && !isExpired,
     isExpired,
     activeUserId,
     creditRow,

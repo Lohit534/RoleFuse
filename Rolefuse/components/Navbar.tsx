@@ -223,7 +223,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
           if (userId) {
             if (data.isOwner) {
               localStorage.setItem(`fastHire_plan_${userId}`, "owner");
-            } else if (data.planId === "promax" && !data.isFirst50) {
+            } else if (data.planId === "promax") {
               localStorage.setItem(`fastHire_plan_${userId}`, "promax");
             } else if (data.planId === "premium" || data.isFirst50) {
               localStorage.setItem(`fastHire_plan_${userId}`, "premium");
@@ -369,7 +369,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
 
   // Calculations for credit percentage and plan
   const isOwner = credits?.isOwner;
-  const isProMax = !isOwner && credits?.planId === "promax" && !credits?.isFirst50;
+  const isProMax = !isOwner && credits?.planId === "promax";
   const isPremium =
     !isOwner && !isProMax && (credits?.planId === "premium" || credits?.isFirst50 || (credits?.paidCredits ?? 0) > 0);
   const isPaid = isOwner || isProMax || isPremium;

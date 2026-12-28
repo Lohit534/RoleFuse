@@ -32,6 +32,7 @@ export interface FactValidationResult {
   missingContacts: string[];
   unverifiedMetrics: string[];
   unverifiedSkills: string[];
+  crossSectionMetricLeaks?: string[];
   warnings: string[];
 }
 
@@ -125,24 +126,45 @@ export function buildUserConfirmedFacts(
   return facts;
 }
 
+function extractSectionSlice(text: string, headerRegex: RegExp): string {
+  const m = (text || "").match(
+    new RegExp(
+      `(?:^|\\n)\\s*(?:#+\\s*)?(?:${headerRegex.source})\\s*:?\\s*\\n([\\s\\S]*?)(?=\\n\\s*(?:#+\\s*)?(?:summary|skills|technical\\s+skills|experience|work\\s+experience|projects|education|certifications?|awards?|achievements?|languages?)\\s*:?\\s*(?:\\n|$)|$)`,
+      "i"
+    )
+  );
+  return m ? m[1] : "";
+}
+
 /**
- * Validates an optimized resume against the original Candidate Fact Store.
- * Flags any dropped contact info, newly invented numerical metrics, or unverified skills.
+ * Validates an optimized resume against the original Candidate Fact Store
+ * (and optional confirmed user answers from the AI Questions Box).
+ * Flags dropped contact info, newly invented numerical metrics, unverified skills,
+ * and cross-section metric leakage (e.g. project metrics moved into internships).
  */
 export function validateOptimizedFacts(
   originalText: string,
-  optimizedText: string
+  optimizedText: string,
+  userAnswers?: Record<string, string>
 ): FactValidationResult {
-  const store = buildCandidateFactStore(originalText);
+  const confirmedText = userAnswers
+    ? Object.values(userAnswers)
+        .filter((v) => typeof v === "string" && isConfirmedUserAnswer(v))
+        .join("\n")
+    : "";
+  const combinedSource = confirmedText ? `${originalText}\n${confirmedText}` : originalText;
+
+  const store = buildCandidateFactStore(combinedSource);
   const optLower = (optimizedText || "").toLowerCase();
   const warnings: string[] = [];
 
   const missingContacts: string[] = [];
-  for (const email of store.emails) {
+  const origContactsStore = buildCandidateFactStore(originalText);
+  for (const email of origContactsStore.emails) {
     if (!optLower.includes(email)) missingContacts.push(email);
   }
   const optDigits = (optimizedText || "").replace(/\D/g, "");
-  for (const phone of store.phones) {
+  for (const phone of origContactsStore.phones) {
     if (phone.length >= 7 && !optDigits.includes(phone.slice(-7))) {
       missingContacts.push(phone);
     }
@@ -152,7 +174,7 @@ export function validateOptimizedFacts(
     warnings.push(`Missing original contact details in optimized resume: ${missingContacts.join(", ")}`);
   }
 
-  // Flag newly invented percentage / multiplier / scale metrics not in originalText
+  // Flag newly invented percentage / multiplier / scale metrics not in originalText or confirmed answers
   const origMetricSet = new Set(store.metrics);
   const optMetrics = (optimizedText || "").match(/\b\d+(?:\.\d+)?\s*(?:%|x|\+)(?![a-z0-9])/gi) || [];
   const unverifiedMetrics = Array.from(
@@ -163,10 +185,10 @@ export function validateOptimizedFacts(
     )
   );
   if (unverifiedMetrics.length > 0) {
-    warnings.push(`Unverified numerical metrics not found in source resume: ${unverifiedMetrics.join(", ")}`);
+    warnings.push(`Unverified numerical metrics not found in source resume or confirmed answers: ${unverifiedMetrics.join(", ")}`);
   }
 
-  // Flag newly introduced technical skills not in originalText
+  // Flag newly introduced technical skills not in originalText or confirmed answers
   const origSkillKeys = new Set(store.skills.map((s) => normSkillKey(s)));
   const optSkills = extractTechTerms(optimizedText || "");
   const unverifiedSkills = optSkills.filter((s) => !origSkillKeys.has(normSkillKey(s)));
@@ -174,12 +196,30 @@ export function validateOptimizedFacts(
     warnings.push(`Skills in optimized output not explicitly found in source resume: ${unverifiedSkills.join(", ")}`);
   }
 
+  // Detect project metrics wrongly transferred into Work Experience / Internship section
+  const origProjMetrics = new Set(extractMetrics(extractSectionSlice(originalText, /projects?|academic\s+projects?|personal\s+projects?/)));
+  const origExpMetrics = new Set(extractMetrics(extractSectionSlice(originalText, /experience|work\s+experience|internships?/)));
+  const optExpMetrics = extractMetrics(extractSectionSlice(optimizedText, /experience|work\s+experience|internships?/));
+  const crossSectionMetricLeaks = optExpMetrics.filter(
+    (m) => origProjMetrics.has(m) && !origExpMetrics.has(m)
+  );
+  if (crossSectionMetricLeaks.length > 0) {
+    warnings.push(
+      `Possible cross-section transfer: metric(s) ${crossSectionMetricLeaks.join(", ")} appeared in Projects originally but were moved into Experience/Internship.`
+    );
+  }
+
   return {
-    isFactuallyConsistent: preservedContacts && unverifiedMetrics.length === 0 && unverifiedSkills.length === 0,
+    isFactuallyConsistent:
+      preservedContacts &&
+      unverifiedMetrics.length === 0 &&
+      unverifiedSkills.length === 0 &&
+      crossSectionMetricLeaks.length === 0,
     preservedContacts,
     missingContacts,
     unverifiedMetrics,
     unverifiedSkills,
+    crossSectionMetricLeaks,
     warnings,
   };
 }

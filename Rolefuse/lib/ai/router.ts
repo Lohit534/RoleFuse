@@ -845,6 +845,22 @@ export async function callAI(
   return result;
 }
 
+export type AITaskType = "generation" | "analysis" | "lightweight";
+
+export interface CallAITextOptions {
+  task?: AITaskType;
+  jsonMode?: boolean;
+  temperature?: number;
+  timeoutMs?: number;
+}
+
+const APPROVED_GROQ_MODELS = new Set<string>([
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
+  "allam-2-7b",
+]);
+
 const GROQ_MODELS = [
   process.env.GROQ_MODEL,
   "openai/gpt-oss-120b",  // Primary 120B OpenAI GPT-OSS model (confirmed 200 OK)
@@ -853,8 +869,23 @@ const GROQ_MODELS = [
   "allam-2-7b",           // Last-resort chat fallback (confirmed 200 OK)
 ].filter(Boolean) as string[];
 
+const GROQ_LIGHTWEIGHT_MODELS = [
+  process.env.GROQ_LIGHTWEIGHT_MODEL,
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
+  "allam-2-7b",
+  "openai/gpt-oss-120b",
+].filter(Boolean) as string[];
+
 let cachedDiscoveredGroqModels: { models: string[]; fetchedAt: number } | null = null;
 const NON_CHAT_GROQ_PATTERN = /whisper|orpheus|prompt-guard|safeguard|tts|guard/i;
+
+function parseRetryAfterMs(header: string | null): number {
+  if (!header) return 0;
+  const secs = Number(header);
+  if (Number.isFinite(secs) && secs > 0) return Math.min(3000, Math.round(secs * 1000));
+  return 0;
+}
 
 async function discoverGroqChatModels(apiKey: string): Promise<string[]> {
   if (
@@ -872,7 +903,12 @@ async function discoverGroqChatModels(apiKey: string): Promise<string[]> {
     const data = await res.json();
     const list: string[] = (data?.data || [])
       .map((m: any) => String(m?.id || ""))
-      .filter((id: string) => id && !NON_CHAT_GROQ_PATTERN.test(id));
+      .filter(
+        (id: string) =>
+          id &&
+          !NON_CHAT_GROQ_PATTERN.test(id) &&
+          (APPROVED_GROQ_MODELS.has(id) || id === process.env.GROQ_MODEL)
+      );
     cachedDiscoveredGroqModels = { models: list, fetchedAt: Date.now() };
     return list;
   } catch {
@@ -880,40 +916,58 @@ async function discoverGroqChatModels(apiKey: string): Promise<string[]> {
   }
 }
 
-export async function callAIText(prompt: string): Promise<string> {
-  const apiKeyGroq = (process.env.GROQ_API_KEY || "")
-    .replace(/^["']|["']$/g, "")
-    .trim();
-  const hasValidGroqKey =
-    !!apiKeyGroq && apiKeyGroq.startsWith("gsk_") && apiKeyGroq.length > 25 && !isGroqKeyInvalid;
-  if (hasValidGroqKey) {
+export async function callAIText(
+  prompt: string,
+  options: CallAITextOptions = {}
+): Promise<string> {
+  const task: AITaskType = options.task || "generation";
+  const temperature = options.temperature ?? (task === "analysis" ? 0.1 : 0.3);
+  const timeoutMs = options.timeoutMs ?? 15000;
+  const jsonMode = Boolean(options.jsonMode);
+  const startedAt = Date.now();
+
+  const tryGroq = async (): Promise<string | null> => {
+    const apiKeyGroq = (process.env.GROQ_API_KEY || "")
+      .replace(/^["']|["']$/g, "")
+      .trim();
+    const hasValidGroqKey =
+      !!apiKeyGroq && apiKeyGroq.startsWith("gsk_") && apiKeyGroq.length > 25 && !isGroqKeyInvalid;
+    if (!hasValidGroqKey) return null;
+
+    const modelList = task === "lightweight" ? GROQ_LIGHTWEIGHT_MODELS : GROQ_MODELS;
     const attemptedGroq = new Set<string>();
+
     const tryGroqTextModel = async (modelName: string): Promise<string | null> => {
       attemptedGroq.add(modelName);
-      logger.info(
-        `AI Router: Generating text response via Groq (${modelName})...`,
-      );
+      const bodyPayload: Record<string, any> = {
+        model: modelName,
+        messages: [{ role: "user", content: prompt }],
+        temperature,
+      };
+      if (jsonMode) {
+        bodyPayload.response_format = { type: "json_object" };
+      }
+
       const response = await fetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
           method: "POST",
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(timeoutMs),
           headers: {
             Authorization: `Bearer ${apiKeyGroq}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            model: modelName,
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0.3,
-          }),
+          body: JSON.stringify(bodyPayload),
         },
       );
 
       if (response.ok) {
         const json = await response.json();
         const content = json.choices?.[0]?.message?.content;
-        if (content) return content.trim();
+        if (content) {
+          logger.info(`[ai-router] ok provider=groq model=${modelName} task=${task} latencyMs=${Date.now() - startedAt}`);
+          return content.trim();
+        }
         return null;
       }
       if (response.status === 401 || response.status === 403) {
@@ -921,23 +975,24 @@ export async function callAIText(prompt: string): Promise<string> {
         logger.warn(`Groq text call: API key invalid (${response.status}), bypassing Groq.`);
         return null;
       }
+      if (response.status === 429) {
+        const waitMs = parseRetryAfterMs(response.headers.get("retry-after"));
+        if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+      }
       logger.warn(
         `AI Router: Groq text call with ${modelName} returned status ${response.status}, trying next...`,
       );
       return null;
     };
 
-    for (const modelName of GROQ_MODELS) {
+    for (const modelName of modelList) {
       try {
         const content = await tryGroqTextModel(modelName);
         if (content) return content;
         if (isGroqKeyInvalid) break;
       } catch (e) {
         if (isGroqKeyInvalid) break;
-        logger.warn(
-          `AI Router: Groq text call with ${modelName} failed, trying next...`,
-          e,
-        );
+        logger.warn(`AI Router: Groq text call with ${modelName} failed, trying next...`);
       }
     }
 
@@ -954,27 +1009,37 @@ export async function callAIText(prompt: string): Promise<string> {
         }
       }
     }
-  }
+    return null;
+  };
 
-  // Fallback to Gemini
-  const apiKeyGemini = (process.env.GEMINI_API_KEY || "")
-    .replace(/^["']|["']$/g, "")
-    .trim();
-  if (apiKeyGemini) {
+  const tryGemini = async (): Promise<string | null> => {
+    const apiKeyGemini = (process.env.GEMINI_API_KEY || "")
+      .replace(/^["']|["']$/g, "")
+      .trim();
+    if (!apiKeyGemini) return null;
+
     const { GEMINI_MODELS } = await import("./gemini");
     const { GoogleGenerativeAI } = await import("@google/generative-ai");
     const genAI = new GoogleGenerativeAI(apiKeyGemini);
+    const orderedModels = process.env.GEMINI_MODEL
+      ? [process.env.GEMINI_MODEL, ...GEMINI_MODELS.filter((m) => m !== process.env.GEMINI_MODEL)]
+      : GEMINI_MODELS;
 
-    for (const modelName of GEMINI_MODELS) {
+    for (const modelName of orderedModels) {
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          logger.info(
-            `AI Router: Generating text response via Gemini (${modelName}) attempt ${attempt}...`,
-          );
-          const model = genAI.getGenerativeModel({ model: modelName });
+          const genConfig: Record<string, any> = { temperature };
+          if (jsonMode) genConfig.responseMimeType = "application/json";
+          const model = genAI.getGenerativeModel({
+            model: modelName,
+            generationConfig: genConfig,
+          });
           const result = await model.generateContent(prompt);
           const text = result.response.text();
-          if (text) return text.trim();
+          if (text) {
+            logger.info(`[ai-router] ok provider=gemini model=${modelName} task=${task} latencyMs=${Date.now() - startedAt}`);
+            return text.trim();
+          }
         } catch (e: any) {
           const errMsg = e?.message || "";
           logger.warn(
@@ -994,7 +1059,19 @@ export async function callAIText(prompt: string): Promise<string> {
         }
       }
     }
-  }
+    return null;
+  };
+
+  // Task-specific routing:
+  // - "analysis" prefers Gemini first (JD/domain/evidence understanding), falls back to Groq.
+  // - "generation" and "lightweight" prefer Groq first (speed + quality), fall back to Gemini.
+  const first = task === "analysis" ? tryGemini : tryGroq;
+  const second = task === "analysis" ? tryGroq : tryGemini;
+
+  const primaryOut = await first();
+  if (primaryOut) return primaryOut;
+  const fallbackOut = await second();
+  if (fallbackOut) return fallbackOut;
 
   throw new Error("AI service unavailable for text generation.");
 }

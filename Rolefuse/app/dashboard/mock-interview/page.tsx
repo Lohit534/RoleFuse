@@ -133,7 +133,7 @@ export default function MockInterviewPage() {
           const credRes = await fetch("/api/credits");
           if (credRes.ok) {
             const credData = await credRes.json();
-            allowed = credData.isOwner || (credData.planId === "promax" && !credData.isFirst50);
+            allowed = credData.isOwner || credData.planId === "promax";
           }
         } catch (e) {}
 

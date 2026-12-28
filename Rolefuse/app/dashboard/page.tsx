@@ -357,7 +357,7 @@ export default function DashboardPage() {
         let plan = "free";
         if (creditsData.isOwner) {
           plan = "owner";
-        } else if (creditsData.planId === "promax" && !creditsData.isFirst50) {
+        } else if (creditsData.planId === "promax") {
           plan = "promax";
         } else if (creditsData.planId === "premium" || creditsData.isFirst50 || creditsData.paidCredits > 0) {
           plan = "premium";

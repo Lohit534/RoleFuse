@@ -312,7 +312,7 @@ export default function PricingPage() {
             let plan = "free";
             if (apiCredits.isOwner) {
               plan = apiCredits.planId || "premium";
-            } else if (apiCredits.planId === "promax" && !apiCredits.isFirst50) {
+            } else if (apiCredits.planId === "promax") {
               plan = "promax";
             } else if (apiCredits.planId === "premium" || apiCredits.isFirst50 || apiCredits.paidCredits > 0) {
               plan = "premium";

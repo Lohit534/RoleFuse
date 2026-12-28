@@ -324,20 +324,102 @@ export function getCleanExportFilename(text: string, ext = ".pdf", jobTitle?: st
   return `${candidateName}${ext}`;
 }
 
+function estimateExperienceMonthsFromText(text: string): number {
+  if (!text) return 0;
+  // Prefer analyzing only the EXPERIENCE section to avoid counting education/graduation dates
+  const expSectionMatch = text.match(
+    /(?:^|\n)\s*(?:#+\s*)?(?:work\s+experience|professional\s+experience|experience|employment\s+history|career\s+history)\s*:?\s*\n([\s\S]*?)(?=\n\s*(?:#+\s*)?(?:education|projects|skills|technical\s+skills|certifications?|awards?|achievements?|languages?|summary|interests|publications)\s*:?\s*(?:\n|$)|$)/i
+  );
+  const scope = expSectionMatch ? expSectionMatch[1] : "";
+  if (!scope.trim()) return 0;
+
+  const monthMap: Record<string, number> = {
+    jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+    jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+  };
+  const now = new Date();
+  const nowIdx = now.getFullYear() * 12 + now.getMonth();
+  const rangeRegex =
+    /(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?((?:19|20)\d{2})\s*[-–—to]+\s*(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?((?:19|20)\d{2}|present|current|ongoing)/gi;
+
+  const intervals: Array<[number, number]> = [];
+  let m: RegExpExecArray | null;
+  while ((m = rangeRegex.exec(scope)) !== null) {
+    const startYear = parseInt(m[2], 10);
+    const startMonth = m[1] ? (monthMap[m[1].toLowerCase().slice(0, 3)] ?? 0) : 0;
+    const startIdx = startYear * 12 + startMonth;
+
+    let endIdx = nowIdx;
+    if (!/^(present|current|ongoing)$/i.test(m[4])) {
+      const endYear = parseInt(m[4], 10);
+      const endMonth = m[3] ? (monthMap[m[3].toLowerCase().slice(0, 3)] ?? 11) : 11;
+      endIdx = endYear * 12 + endMonth;
+    }
+    if (endIdx >= startIdx && endIdx - startIdx <= 600) {
+      intervals.push([startIdx, Math.min(endIdx + 1, nowIdx + 1)]);
+    }
+  }
+  if (intervals.length === 0) return 0;
+
+  // Merge overlapping employment periods so months are never double-counted
+  intervals.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [intervals[0]];
+  for (let i = 1; i < intervals.length; i++) {
+    const last = merged[merged.length - 1];
+    if (intervals[i][0] <= last[1]) {
+      last[1] = Math.max(last[1], intervals[i][1]);
+    } else {
+      merged.push(intervals[i]);
+    }
+  }
+  return merged.reduce((sum, [s, e]) => sum + Math.max(0, e - s), 0);
+}
+
 export function isFresherResume(text: string): boolean {
   if (!text) return true;
+  const totalMonths = estimateExperienceMonthsFromText(text);
+  // Real work experience >= 12 months overrides degree/student keyword heuristics
+  if (totalMonths >= 12) return false;
   const lower = text.toLowerCase();
-  if (lower.includes("bachelor of technology") || lower.includes("b.tech") || lower.includes("undergraduate") || lower.includes("fresher")) {
+  if (
+    /\b(fresher|entry[\s-]?level|recent\s+graduate|undergraduate|final\s+year\s+student)\b/.test(lower)
+  ) {
     return true;
   }
-  return false;
+  if (totalMonths > 0 && totalMonths < 12) return true;
+  return /\b(bachelor\s+of\s+technology|b\.?tech|b\.?e\.?|bca|bsc)\b/.test(lower) || totalMonths === 0;
 }
 
-export function getMaxPages(_text: string): 1 | 2 {
-  return 1;
+export function getMaxPages(text: string): 1 | 2 | 3 {
+  if (!text) return 1;
+  if (isFresherResume(text)) return 1;
+  const totalMonths = estimateExperienceMonthsFromText(text);
+  if (totalMonths >= 120) return 3; // 10+ years of experience
+  return 2; // 1–9 years of experience
 }
 
-export function computeDensityScale(_text: string, _blocks?: any[]): number {
+export function computeDensityScale(text: string, _blocks?: any[]): number {
+  if (!text) return 1.0;
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const chars = text.length;
+  const isFresher = isFresherResume(text);
+  // Target readable A4 fill density: ~48–62 effective lines per page
+  const estLines = lines.reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / 95)), 0);
+
+  if (isFresher) {
+    // Strictly aim for 1 balanced A4 page without excessive bottom whitespace or clipping
+    if (estLines > 66 || chars > 4600) return 0.88;
+    if (estLines > 56 || chars > 3900) return 0.92;
+    if (estLines > 48 || chars > 3300) return 0.96;
+    if (estLines < 32 && chars < 2000) return 1.05;
+    return 1.0;
+  }
+
+  // Experienced candidates: comfortable serif reading size across 2+ pages
+  const maxPages = getMaxPages(text);
+  const perPageLoad = estLines / maxPages;
+  if (perPageLoad > 60) return 0.92;
+  if (perPageLoad > 50) return 0.96;
   return 1.0;
 }
 

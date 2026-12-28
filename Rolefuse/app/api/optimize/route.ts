@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { validateOptimizedFacts } from "@/lib/resume/fact-validator";
+import { runAIContextualAnalysis } from "@/lib/ats/ai-contextual-analyzer";
 import { logger } from "@/lib/logger";
 import { buildOptimizationPrompt } from "@/lib/ai/prompts";
 import { callAI, callAIText, sanitizeJobDescription } from "@/lib/ai/router";
@@ -598,7 +599,9 @@ export async function POST(request: NextRequest) {
               preparedResumeText = ensureUserAnswersInResume(preparedResumeText, effectiveUserAnswers);
             }
 
-            const scoreBefore = await scoreResume(preparedResumeText, jobDescription);
+            // Compute scoreBefore on the EXACT unmodified original resumeText + sanitized JD
+            // so it always matches /api/score (ATS Checker) identically!
+            const scoreBefore = await scoreResume(resumeText, jobDescription);
             scoreBefore.missingKeywords = (scoreBefore.missingKeywords || []).filter(isTechnicalKeyword);
             scoreBefore.foundKeywords = (scoreBefore.foundKeywords || []).filter(isTechnicalKeyword);
             await send(3, 'done');
@@ -944,8 +947,9 @@ export async function POST(request: NextRequest) {
             let finalSummary = aiResult.summary;
             if (!finalSummary || finalSummary === "Optimized." || finalSummary.trim().length < 15) {
               const kwCount = mergedKeywordsAdded.length;
-              const scoreGain = Math.max(0, scoreAfter.overall - scoreBefore.overall);
-              finalSummary = `Injected ${kwCount > 0 ? kwCount : "key"} target JD keywords, upgraded action verbs, and strengthened bullet points with quantifiable metrics (+${scoreGain} pts match score).`;
+              const scoreGain = scoreAfter.overall - scoreBefore.overall;
+              const gainLabel = scoreGain >= 0 ? `+${scoreGain}` : `${scoreGain}`;
+              finalSummary = `Updated wording and structure across ${kwCount > 0 ? kwCount : "key"} matched JD terms (${gainLabel} pts match score delta under ${scoreAfter.scoringVersion}).`;
             }
 
             // Credit deduction is handled once after resume save (see below)
@@ -1167,7 +1171,31 @@ export async function POST(request: NextRequest) {
               logger.warn("[optimize] Training sample insert failed (non-fatal):", trainErr?.message);
             }
 
-            const factAudit = validateOptimizedFacts(preparedResumeText, aiResult.resume);
+            const factAudit = validateOptimizedFacts(
+              resumeText,
+              aiResult.resume,
+              userAnswers && typeof userAnswers === "object" ? userAnswers : undefined
+            );
+            const verifiedBaselineScore = await scoreResume(enrichedResumeText, jobDescription);
+            const factContribution = verifiedBaselineScore.overall - scoreBefore.overall;
+            const writingContribution = scoreAfter.overall - verifiedBaselineScore.overall;
+            const totalImprovement = scoreAfter.overall - scoreBefore.overall;
+            const contextualAnalysis = await runAIContextualAnalysis(
+              aiResult.resume,
+              jobDescription,
+              user.id
+            ).catch(() => ({
+              status: "fallback" as const,
+              mode: "deterministic-only" as const,
+              scoringVersion: scoreAfter.scoringVersion,
+              promptVersion: "ctx-v1.0",
+              cached: false,
+              requirements: [],
+              missingDomainRequirements: [],
+              contradictions: [],
+              unsupportedClaims: [],
+              summary: "Contextual AI analysis unavailable; deterministic evidence-based scoring remains authoritative.",
+            }));
 
             await send(6, 'done', {
               result: {
@@ -1182,6 +1210,18 @@ export async function POST(request: NextRequest) {
                 summary: finalSummary,
                 jobTitle: finalJobTitle,
                 factAudit,
+                contextualAnalysis,
+                scoringVersion: scoreAfter.scoringVersion,
+                totalImprovement,
+                factContribution,
+                writingContribution,
+                verifiedBaselineScore: {
+                  overall: verifiedBaselineScore.overall,
+                  semanticMatch: verifiedBaselineScore.semanticMatch,
+                  keywordMatch: verifiedBaselineScore.keywordMatch,
+                  impactBullets: verifiedBaselineScore.impactBullets,
+                  formatting: verifiedBaselineScore.formatting,
+                },
                 company: finalCompany,
                 jobDescription: jobDescription,
                 scoreBefore: {
@@ -1196,6 +1236,11 @@ export async function POST(request: NextRequest) {
                   quantifiedCount: scoreBefore.quantifiedCount || 0,
                   totalBulletsCount: scoreBefore.totalBulletsCount || 0,
                   metricCoveragePercent: scoreBefore.metricCoveragePercent || 0,
+                  scoringVersion: scoreBefore.scoringVersion,
+                  eligibilityStatus: scoreBefore.eligibilityStatus,
+                  matchCategory: scoreBefore.matchCategory,
+                  evidenceCoverage: scoreBefore.evidenceCoverage,
+                  parsingQuality: scoreBefore.parsingQuality,
                 },
                 scoreAfter: {
                   overall: scoreAfter.overall,
@@ -1209,6 +1254,15 @@ export async function POST(request: NextRequest) {
                   quantifiedCount: scoreAfter.quantifiedCount || 0,
                   totalBulletsCount: scoreAfter.totalBulletsCount || 0,
                   metricCoveragePercent: scoreAfter.metricCoveragePercent || 0,
+                  scoringVersion: scoreAfter.scoringVersion,
+                  eligibilityStatus: scoreAfter.eligibilityStatus,
+                  matchCategory: scoreAfter.matchCategory,
+                  evidenceCoverage: scoreAfter.evidenceCoverage,
+                  parsingQuality: scoreAfter.parsingQuality,
+                  suggestions: scoreAfter.suggestions,
+                  keywordStuffingWarnings: scoreAfter.keywordStuffingWarnings,
+                  partialKeywords: scoreAfter.partialKeywords,
+                  negativeContextSkills: scoreAfter.negativeContextSkills,
                 },
                 placeholders: aiResult.placeholders || [],
                 hasPlaceholders: (aiResult.placeholders?.length ?? 0) > 0,

@@ -96,6 +96,10 @@ const TECH_TERMS = [
   "SSH", "Telnet", "SNMP", "Nagios", "Zabbix", "Splunk", "Network Configuration", "System Administration",
 
 
+  // Risk, Regulatory & Financial Analytics
+  "SAS", "IFRS 9", "Credit Risk", "Credit Risk Modelling", "Data Quality Management", "SOP Documentation",
+  "PD", "LGD", "EAD", "CCF", "Financial Modeling", "Stakeholder Management", "Requirements Gathering",
+
   // Blockchain
   "Ethereum", "Web3.js", "Hardhat", "Truffle", "IPFS",
 ];

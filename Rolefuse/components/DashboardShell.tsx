@@ -181,7 +181,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   }
 
   const isOwner = credits?.isOwner;
-  const isProMax = !isOwner && credits?.planId === "promax" && !credits?.isFirst50;
+  const isProMax = !isOwner && credits?.planId === "promax";
   const isPremium =
     !isOwner &&
     !isProMax &&

@@ -10,6 +10,20 @@ const nextConfig: NextConfig = {
   // bundled by Turbopack/webpack. They are loaded at runtime via require() inside
   // serverless functions where Node.js is available.
   serverExternalPackages: ["pdf-parse", "mammoth", "@react-pdf/renderer"],
+  // Ensure dynamically required pdfkit standard font assets (.cjs / .afm) are
+  // always traced into Vercel serverless functions (for both Bun .bun/ and npm layouts).
+  outputFileTracingIncludes: {
+    "/api/export/**": [
+      "./node_modules/pdfkit/js/standard-fonts/**/*",
+      "./node_modules/pdfkit/js/data/**/*",
+      "./node_modules/.bun/pdfkit@*/node_modules/pdfkit/js/standard-fonts/**/*",
+      "./node_modules/.bun/pdfkit@*/node_modules/pdfkit/js/data/**/*",
+      "./node_modules/@react-pdf/pdfkit/lib/**/*",
+      "./node_modules/.bun/@react-pdf+pdfkit@*/node_modules/@react-pdf/pdfkit/lib/**/*",
+      "./node_modules/@react-pdf/font/lib/**/*",
+      "./node_modules/.bun/@react-pdf+font@*/node_modules/@react-pdf/font/lib/**/*",
+    ],
+  },
   async redirects() {
     return [
       // 1. Force 301 Permanent Redirect from any *.vercel.app domain to canonical https://rolefuse.in

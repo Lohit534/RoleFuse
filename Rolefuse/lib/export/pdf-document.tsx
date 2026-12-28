@@ -292,10 +292,31 @@ export const ResumePDFDocument: React.FC<ResumePDFProps> = ({ text, watermarked 
   const safeOrig = typeof originalText === "string" ? safePdfText(originalText) : originalText;
   const parsed = parseResume(safeInput, safeOrig);
   const docTitle = typeof safeInput === "string" ? getCleanExportFilename(safeInput, ".pdf") : `${parsed.name || "Resume"}_Optimized.pdf`;
+  const plainForDensity =
+    typeof safeInput === "string"
+      ? safeInput
+      : [
+          parsed.name,
+          parsed.summary,
+          ...parsed.experience.flatMap((e) => [`${e.title} ${e.dateRange}`, ...e.bullets]),
+          ...parsed.projects.flatMap((p) => [`${p.name} ${p.year}`, ...p.bullets]),
+          ...parsed.education.map((ed) => `${ed.degree} ${ed.institution} ${ed.yearOrDates}`),
+        ]
+          .filter(Boolean)
+          .join("\n");
+  const density = computeDensityScale(plainForDensity);
+  const dynamicPageStyle = {
+    ...styles.page,
+    fontSize: Number((10 * density).toFixed(2)),
+    lineHeight: Number((1.28 * Math.max(0.95, density)).toFixed(2)),
+    paddingTop: Math.round(Math.max(20, Math.min(34, 24 * density))),
+    paddingBottom: Math.round(Math.max(20, Math.min(34, 24 * density))),
+    paddingHorizontal: Math.round(Math.max(28, Math.min(40, 36 * density))),
+  };
 
   return (
     <Document title={docTitle} author={parsed.name}>
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={dynamicPageStyle}>
         {/* Free Tier Watermark */}
         {watermarked && (
           <Text style={styles.watermark}>
@@ -621,7 +642,7 @@ export async function generatePDF(
             {lines.map((line, i) => (
               <Text
                 key={i}
-                style={{ fontFamily: "Helvetica", fontSize: 10, lineHeight: 1.35, marginBottom: 4, color: "#000000" }}
+                style={{ fontFamily: "Times-Roman", fontSize: 10, lineHeight: 1.32, marginBottom: 3.5, color: "#000000" }}
               >
                 {line}
               </Text>

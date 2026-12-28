@@ -262,12 +262,12 @@ function SignupFormContent() {
             <img src="/logo.svg" alt="RoleFuse" className="h-[18px] w-[18px] object-contain" />
             <span className="font-extrabold text-lg text-[#111827]">RoleFuse</span>
           </Link>
-          <a
+          <Link
             href="/"
             className="inline-flex items-center min-h-[36px] px-2.5 py-1.5 -mr-2 text-xs font-semibold text-[#526176] hover:text-[#111827] rounded-lg active:bg-slate-100 transition-colors"
           >
             ← Back to home
-          </a>
+          </Link>
         </div>
 
         {/* Centered Auth Box */}
@@ -368,12 +368,12 @@ function SignupFormContent() {
 
           {/* Back to home */}
           <div className="text-center pt-2">
-            <a
+            <Link
               href="/"
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#526176] hover:text-[#087F6E] transition-colors"
             >
               <span>← Back to home</span>
-            </a>
+            </Link>
           </div>
         </div>
 

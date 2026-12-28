@@ -8,7 +8,111 @@ import { estimateYearsOfExperience } from "../resume-format";
 
 export { hasQuantifiedMetric };
 
-export const SCORING_VERSION = "ats-v2.2-deterministic";
+export const SCORING_VERSION = "ats-v3.0-evidence-based";
+
+/**
+ * Boundary-aware technical term matcher.
+ * Handles special tokens (C++, C#, .NET, Node.js, CI/CD, Power BI, scikit-learn)
+ * and prevents false substring matches (Java != JavaScript, React != React Native,
+ * SQL != NoSQL, SAS != SaaS, Go != good, AI != detail).
+ */
+function matchesSkillBoundary(text: string, term: string): boolean {
+  if (!text || !term) return false;
+  const t = term.trim().toLowerCase();
+  if (!t) return false;
+  const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rx = new RegExp(`(?<![a-z0-9_+#.])${escaped}(?![a-z0-9_+#])`, "i");
+  if (!rx.test(text)) return false;
+
+  // Guard specific multi-word tech collisions
+  if (t === "java" && !/(?<![a-z0-9])java(?!script\b|\s*script\b)(?![a-z0-9])/i.test(text)) {
+    return false;
+  }
+  if ((t === "react" || t === "react.js") && !/(?<![a-z0-9])react(?:\.js|js)?(?!\s+native\b)(?![a-z0-9])/i.test(text)) {
+    return false;
+  }
+  if (t === "sql" && !/(?<![a-z0-9])(?<!no)sql(?![a-z0-9])/i.test(text)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Detects duplicate skills, duplicate skill categories, repeated bullets/lines,
+ * and unfinished template placeholders (Duration, [ADD], [INSERT], XXXX, MM/YYYY, etc.).
+ */
+function detectDuplicatesAndPlaceholders(
+  resumeText: string,
+  sections: Record<string, string>
+): string[] {
+  const warnings: string[] = [];
+
+  // 1. Unfinished template placeholders
+  const placeholderMatches = (resumeText || "").match(
+    /(\[\s*(?:ADD|INSERT|TODO|PLACEHOLDER|YOUR\s+NAME|COMPANY\s+NAME|DURATION|DATE|METRIC)\s*\]|\bMM\/YYYY\b|\bXXXX\b|\bLorem\s+ipsum\b|\|\s*Duration\s*(?:\||$))/gim
+  );
+  if (placeholderMatches && placeholderMatches.length > 0) {
+    warnings.push(
+      `Unresolved placeholder(s) detected: ${Array.from(new Set(placeholderMatches.map((p) => p.trim()))).slice(0, 4).join(", ")}.`
+    );
+  }
+
+  // 2. Duplicate skill categories (e.g. "Tools:" and "Developer Tools:")
+  const skillLines = (sections.skills || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const categoryValues = new Map<string, string>();
+  const seenSkillItems = new Map<string, number>();
+  for (const line of skillLines) {
+    const colonIdx = line.indexOf(":");
+    const rawItems = colonIdx > 0 ? line.slice(colonIdx + 1) : line;
+    if (colonIdx > 0) {
+      const label = line.slice(0, colonIdx).trim();
+      const normalizedVals = rawItems
+        .toLowerCase()
+        .split(/[,|]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .sort()
+        .join(",");
+      if (normalizedVals.length > 4) {
+        if (categoryValues.has(normalizedVals)) {
+          warnings.push(
+            `Duplicate skill categories detected: "${categoryValues.get(normalizedVals)}" and "${label}" list the same skills.`
+          );
+        } else {
+          categoryValues.set(normalizedVals, label);
+        }
+      }
+    }
+    for (const item of rawItems.split(/[,|]+/)) {
+      const cleaned = item.trim();
+      if (cleaned.length < 2) continue;
+      const key = normSkillKey(cleaned);
+      seenSkillItems.set(key, (seenSkillItems.get(key) || 0) + 1);
+    }
+  }
+  const dupSkills = Array.from(seenSkillItems.entries())
+    .filter(([, count]) => count >= 2)
+    .map(([k]) => k);
+  if (dupSkills.length > 0) {
+    warnings.push(`Duplicate skill(s) listed multiple times: ${dupSkills.slice(0, 5).join(", ")}.`);
+  }
+
+  // 3. Repeated employer names on the same line (e.g. "TalentShine | TalentShine")
+  const expLines = (sections.experience || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  for (const line of expLines) {
+    const segs = line.split(/\s*[|•–—-]\s*/).map((s) => s.trim().toLowerCase()).filter((s) => s.length >= 3);
+    const seenSeg = new Set<string>();
+    for (const s of segs) {
+      if (seenSeg.has(s) && !/^\d{4}$/.test(s)) {
+        warnings.push(`Repeated employer or label detected in experience line: "${s}".`);
+        break;
+      }
+      seenSeg.add(s);
+    }
+  }
+
+  return Array.from(new Set(warnings));
+}
 
 function computeInputHash(input: string): string {
   const norm = (input || "").trim().replace(/\s+/g, " ");
@@ -162,91 +266,66 @@ function normalizeWord(word: string): string {
     .trim();
 }
 
-// Common tech synonyms/aliases for robust matching
+// True exact synonyms / abbreviations ONLY (never conflate distinct technologies!)
 const TECH_SYNONYMS: Record<string, string[]> = {
   "react": ["react.js", "reactjs"],
+  "react.js": ["react", "reactjs"],
   "node": ["node.js", "nodejs"],
+  "node.js": ["node", "nodejs"],
   "next": ["next.js", "nextjs"],
+  "next.js": ["next", "nextjs"],
   "vue": ["vue.js", "vuejs"],
+  "vue.js": ["vue", "vuejs"],
   "typescript": ["ts"],
   "javascript": ["js"],
   "postgresql": ["postgres", "psql"],
+  "postgres": ["postgresql", "psql"],
   "kubernetes": ["k8s"],
-  "docker": ["containerization", "containers"],
   "aws": ["amazon web services"],
   "gcp": ["google cloud", "google cloud platform"],
   "golang": ["go"],
-  "rest": ["restful", "rest api", "restful apis", "rest apis"],
-  "rest api": ["rest", "restful", "rest apis", "restful apis"],
-  "rest apis": ["rest", "rest api", "restful", "restful apis"],
+  "rest api": ["restful api", "rest apis", "restful apis"],
+  "rest apis": ["rest api", "restful api", "restful apis"],
   "ci/cd": ["cicd", "continuous integration", "continuous deployment"],
   "mongodb": ["mongo"],
   "scikit-learn": ["scikitlearn", "sklearn"],
   "scikitlearn": ["scikit-learn", "sklearn"],
-  "llm": ["llms", "large language models", "large language model", "generative ai"],
-  "llms": ["llm", "large language models", "large language model", "generative ai"],
+  "llm": ["llms", "large language model", "large language models"],
+  "llms": ["llm", "large language model", "large language models"],
   "large language models": ["llm", "llms", "large language model"],
-  "generative ai": ["genai", "gen ai", "llms", "llm", "large language models"],
-  "prompt engineering": ["prompt optimization", "prompts", "prompt design"],
-  "neural network": ["neural networks", "ann", "cnn", "rnn", "lstm", "deep learning"],
-  "neural networks": ["neural network", "ann", "cnn", "rnn", "lstm", "deep learning"],
-  "django rest framework": ["drf", "django rest", "django"],
-  "version control": ["git", "github", "gitlab"],
-  "data structures": ["dsa", "algorithms", "leetcode"],
+  "generative ai": ["genai", "gen ai"],
+  "machine learning": ["ml"],
+  "natural language processing": ["nlp"],
+  "exploratory data analysis": ["eda"],
+  "object-oriented programming": ["oop"],
+  "django rest framework": ["drf", "django rest"],
+  "data structures": ["dsa"],
+  "power bi": ["powerbi"],
 };
 
-/** Closely related skills that earn PARTIAL (0.5) credit for a JD skill. */
+/**
+ * Strictly controlled related/transferable skills (0.25 partial credit).
+ * NEVER equates distinct technologies:
+ * - Java != JavaScript
+ * - React != React Native
+ * - AWS != Azure != GCP
+ * - MySQL != MongoDB
+ * - Docker != Kubernetes
+ * - SQL != NoSQL
+ * - Python != PySpark
+ * - Machine Learning != Deep Learning
+ * - SAS != SaaS
+ */
 const RELATED_SKILLS: Record<string, string[]> = {
-  "typescript": ["javascript"],
-  "javascript": ["typescript"],
-  "react": ["javascript", "angular", "vue", "next.js", "react native"],
-  "react.js": ["javascript", "angular", "vue"],
-  "angular": ["react", "vue", "typescript"],
-  "vue": ["react", "angular"],
-  "next.js": ["react"],
-  "node.js": ["javascript", "express"],
-  "node": ["javascript", "express"],
+  "next.js": ["react", "react.js"],
   "express": ["node.js", "node"],
-  "postgresql": ["mysql", "sql", "oracle", "sql server", "sqlite"],
-  "mysql": ["postgresql", "sql", "oracle", "sqlite"],
-  "sql": ["mysql", "postgresql", "oracle", "sqlite"],
-  "mongodb": ["nosql", "firebase", "dynamodb"],
-  "redis": ["memcached", "caching"],
-  "aws": ["azure", "gcp", "cloud"],
-  "azure": ["aws", "gcp", "cloud"],
-  "gcp": ["aws", "azure", "cloud"],
-  "docker": ["kubernetes", "containers"],
-  "kubernetes": ["docker"],
-  "ci/cd": ["jenkins", "github actions", "gitlab"],
-  "jenkins": ["ci/cd", "github actions"],
-  "rest": ["api", "apis", "graphql"],
-  "rest api": ["api", "apis", "restful", "rest apis"],
-  "rest apis": ["api", "apis", "restful", "rest api"],
-  "graphql": ["rest", "api"],
-  "microservices": ["api", "backend", "distributed"],
-  "jest": ["testing", "unit test", "mocha", "junit", "pytest"],
-  "java": ["kotlin", "spring", "spring boot"],
-  "spring boot": ["java", "spring", "spring mvc"],
-  "spring mvc": ["spring", "spring boot", "java"],
-  "python": ["django", "flask", "pandas", "numpy"],
-  "django": ["python", "flask", "django rest framework"],
-  "django rest framework": ["django", "python", "rest api", "rest apis"],
-  "flask": ["python", "django", "fastapi"],
-  "fastapi": ["python", "flask"],
-  "tensorflow": ["pytorch", "keras", "machine learning", "deep learning"],
-  "pytorch": ["tensorflow", "keras", "machine learning", "deep learning"],
-  "machine learning": ["deep learning", "scikit-learn", "tensorflow", "pytorch", "supervised learning"],
-  "deep learning": ["neural networks", "tensorflow", "pytorch", "keras", "cnn", "lstm", "ann"],
-  "generative ai": ["llm", "llms", "prompt engineering", "rag", "deep learning", "machine learning", "nlp"],
-  "prompt engineering": ["llm", "llms", "generative ai", "rag"],
-  "rag": ["retrieval-augmented generation", "vector databases", "embeddings", "llm", "generative ai"],
-  "scikit-learn": ["machine learning", "pandas", "numpy", "supervised learning", "classification"],
-  "data structures": ["algorithms", "leetcode", "dsa", "problem solving"],
-  "algorithms": ["data structures", "leetcode", "dsa", "problem solving"],
-  "html": ["css"],
-  "css": ["html", "tailwind", "bootstrap"],
-  "tailwind": ["css", "bootstrap"],
-  "agile": ["scrum", "jira"],
+  "django rest framework": ["django"],
+  "fastapi": ["flask", "django"],
+  "flask": ["fastapi", "django"],
+  "data structures": ["algorithms"],
+  "algorithms": ["data structures"],
+  "agile": ["scrum"],
+  "scrum": ["agile"],
   "git": ["github", "gitlab"],
 };
 
@@ -273,9 +352,11 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
   const allTargetKeywords = Array.from(new Set([...jdTechTerms, ...jdKeywords]))
     .filter(k => k.length > 2 && !/^\d+$/.test(k));
 
+  const sections = splitResumeSections(resumeText);
+  const demonstratedText = `${sections.experience}\n${sections.projects}`;
+
   for (const targetKw of allTargetKeywords) {
     const kwLower = targetKw.toLowerCase();
-    const cleanKw = kwLower.replace(/[^a-z0-9]/g, "");
     let isMatched = false;
 
     // Never award a match if the term is explicitly negated (e.g., "no experience with Kubernetes")
@@ -285,22 +366,17 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
       continue;
     }
 
-    if (resumeKeywords.has(targetKw) || resumeLower.includes(kwLower) || (cleanKw.length > 2 && resumeCleanAlpha.includes(cleanKw))) {
+    if (matchesSkillBoundary(resumeText, targetKw)) {
       isMatched = true;
     } else {
-      // Check stemming & aliases
+      // Check stemming & exact aliases only
       const normTarget = normalizeWord(kwLower);
-      if ([...resumeKeywords].some(rk => normalizeWord(rk) === normTarget)) {
+      if ([...resumeKeywords].some(rk => normalizeWord(rk) === normTarget && matchesSkillBoundary(resumeText, rk))) {
         isMatched = true;
       } else {
-        // Check known tech synonyms
         const synonyms = TECH_SYNONYMS[kwLower] || [];
         for (const syn of synonyms) {
-          const synClean = syn.replace(/[^a-z0-9]/g, "");
-          if (
-            !hasNegativeContext(resumeText, syn) &&
-            (resumeLower.includes(syn) || (synClean.length > 2 && resumeCleanAlpha.includes(synClean)))
-          ) {
+          if (!hasNegativeContext(resumeText, syn) && matchesSkillBoundary(resumeText, syn)) {
             isMatched = true;
             break;
           }
@@ -311,7 +387,6 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     if (isMatched) {
       foundKeywordsSet.add(targetKw);
     } else {
-      // Prioritize substantial technical keywords and domain phrases
       const isTech = jdTechTerms.includes(targetKw);
       const isPhrase = kwLower.includes(" ") || targetKw.length > 3;
       if (isTech || isPhrase) {
@@ -330,6 +405,10 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
   let keywordMatch: number;
   let effectiveTechTerms: string[] = [];
   let techCredit = 0;
+  let weightedTechDenom = 0;
+  const jdAnalysis = isStandaloneResume ? undefined : analyzeJobDescription(jobDescription);
+  const reqSkillKeys = new Set((jdAnalysis?.requiredSkills || []).map((s) => normSkillKey(s)));
+  const prefSkillKeys = new Set((jdAnalysis?.preferredSkills || []).map((s) => normSkillKey(s)));
 
   if (isStandaloneResume) {
     const standaloneTechRatio = Math.min(1.0, resumeTechTerms.length / 8);
@@ -355,30 +434,39 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
 
     for (const t of effectiveTechTerms) {
       const tl = t.toLowerCase();
+      const key = normSkillKey(t);
+      // Weight required skills higher (1.5) and preferred skills lower (0.5) than generic terms (1.0)
+      const reqWeight = reqSkillKeys.has(key) ? 1.5 : prefSkillKeys.has(key) ? 0.5 : 1.0;
+      weightedTechDenom += reqWeight;
       if (negativeContextSet.has(t)) {
         continue;
       }
-      if (foundKeywordsSet.has(t) || resumeLower.includes(tl)) {
-        techCredit += 1;
+      const exactSynonyms = [t, ...(TECH_SYNONYMS[tl] || [])];
+      const matchedInResume = foundKeywordsSet.has(t) || exactSynonyms.some((s) => matchesSkillBoundary(resumeText, s));
+      if (matchedInResume) {
+        // Evidence-based credit:
+        // - Demonstrated in Work Experience or Projects: 1.00
+        // - Explicit listing only (Skills / Summary / Certifications): 0.65
+        const demonstrated = exactSynonyms.some((s) => matchesSkillBoundary(demonstratedText, s));
+        techCredit += reqWeight * (demonstrated ? 1.0 : 0.65);
       } else {
         const matchedRelated = (RELATED_SKILLS[tl] || []).find(
-          (r) =>
-            !hasNegativeContext(resumeText, r) &&
-            new RegExp(`(^|[^a-z])${r.replace(/[.+#]/g, "\\$&")}([^a-z]|$)`, "i").test(resumeLower)
+          (r) => !hasNegativeContext(resumeText, r) && matchesSkillBoundary(resumeText, r)
         );
         if (matchedRelated) {
-          techCredit += 0.5;
+          techCredit += reqWeight * 0.25;
           partialKeywords.push({ target: t, matchedVia: matchedRelated });
         }
       }
     }
-    const techCoverage = effectiveTechTerms.length > 0 ? Math.min(1, techCredit / effectiveTechTerms.length) : 0;
+    const techCoverage = weightedTechDenom > 0 ? Math.min(1, techCredit / weightedTechDenom) : 0;
     const generalDenominator = foundKeywords.length + missingKeywords.length;
     const generalCoverage = generalDenominator > 0 ? foundKeywords.length / generalDenominator : 0;
     const keywordRatio = effectiveTechTerms.length >= 3
-      ? techCoverage * 0.7 + generalCoverage * 0.3
+      ? techCoverage * 0.75 + generalCoverage * 0.25
       : generalCoverage > 0 ? generalCoverage : techCoverage;
-    keywordMatch = Math.min(98, Math.max(5, Math.round(Math.pow(keywordRatio, 0.72) * 100)));
+    // Honest linear keyword match (no concave Math.pow inflation, no artificial floor)
+    keywordMatch = Math.min(100, Math.max(0, Math.round(keywordRatio * 100)));
   }
 
   // ── 2. DYNAMIC SEMANTIC & ROLE ALIGNMENT ────────────────────────────────
@@ -401,7 +489,7 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     // Check target job titles against candidate resume headline/summary
     // Multi-word specific titles matched first to avoid generic single-word false matches
     const sortedTitles = [...COMMON_TITLES].sort((a, b) => b.length - a.length);
-    let titleScore = 5;
+    let titleScore = 0;
     for (const title of sortedTitles) {
       if (new RegExp(`\\b${title}\\b`, "i").test(jdLower)) {
         if (new RegExp(`\\b${title}\\b`, "i").test(resumeLower)) {
@@ -463,29 +551,19 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
       }
     }
 
-    // Tech stack domain overlap
-    const targetTechCount = Math.max(3, Math.min(10, effectiveTechTerms.length));
-    const techMatches = effectiveTechTerms.filter(t => {
-      const tl = t.toLowerCase();
-      const tClean = tl.replace(/[^a-z0-9]/g, "");
-      return resumeLower.includes(tl) || (tClean.length > 2 && resumeCleanAlpha.includes(tClean));
-    }).length;
-    const techRatio = targetTechCount > 0 ? Math.min(1.0, (techCredit || techMatches) / targetTechCount) : 0;
-    const techScore = Math.round(Math.pow(techRatio, 0.75) * 55);
+    // Tech stack domain overlap (strict linear ratio against weighted denominator — no concave inflation)
+    const targetTechDenom = weightedTechDenom > 0 ? weightedTechDenom : Math.max(1, Math.min(12, effectiveTechTerms.length));
+    const techRatio = targetTechDenom > 0 ? Math.min(1.0, techCredit / targetTechDenom) : 0;
+    const techScore = Math.round(techRatio * 55);
 
     // Summary & narrative alignment
     const hasSummary = /\b(summary|objective|profile|about me)\b/i.test(resumeText);
     const summaryMatch = resumeText.match(/(?:(?:professional\s+)?summary|career\s+objective|objective|profile|about me)[^\n]*\n([\s\S]{0,800}?)(?:\n\s*\n|\n[A-Z][A-Z &]{3,}\n|$)/i);
     const summaryText = (summaryMatch?.[1] || "").toLowerCase();
-    const summaryClean = summaryText.replace(/[^a-z0-9]/g, "");
-    const summaryJdTerms = effectiveTechTerms.filter(t => {
-      const tl = t.toLowerCase();
-      const tClean = tl.replace(/[^a-z0-9]/g, "");
-      return summaryText.includes(tl) || (tClean.length > 2 && summaryClean.includes(tClean));
-    }).length;
-    const summaryScore = !hasSummary ? 0 : summaryJdTerms >= 2 ? 20 : summaryJdTerms >= 1 ? 16 : 12;
+    const summaryJdTerms = effectiveTechTerms.filter(t => matchesSkillBoundary(summaryText, t)).length;
+    const summaryScore = !hasSummary ? 0 : summaryJdTerms >= 2 ? 20 : summaryJdTerms >= 1 ? 14 : 8;
 
-    semanticMatch = Math.min(97, Math.max(10, Math.round(titleScore + techScore + summaryScore)));
+    semanticMatch = Math.min(100, Math.max(0, Math.round(titleScore + techScore + summaryScore)));
   }
 
   // ── 3. DYNAMIC IMPACT BULLETS & MISSING METRICS DETECTION ──────────────
@@ -512,17 +590,17 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
       // Any bullet that fails EITHER check is highlighted (same rule as Bullet Improver)
       missingMetrics.push(cleanBullet);
       if (hasMetric) scoreSum += 80;      // Quantified but weak/no action verb
-      else if (hasVerb) scoreSum += 70;   // Action verb but no measurable outcome (solid active work)
-      else scoreSum += 40;                // Describes real work, but lacks both
+      else if (hasVerb) scoreSum += 65;   // Action verb but no measurable outcome
+      else scoreSum += 25;                // Passive bullet lacking both verb and metric
     }
   }
 
   const totalBulletsCount = Math.max(1, bulletLines.length);
   const metricCoveragePercent = Math.round((quantifiedBulletsCount / totalBulletsCount) * 100);
-  // A resume with no detectable impact bullets cannot earn a strong impact score
+  // No artificial floor when bullets are missing or unquantified
   const impactBullets = bulletLines.length === 0
-    ? 15
-    : Math.min(100, Math.max(5, Math.round(scoreSum / totalBulletsCount)));
+    ? 0
+    : Math.min(100, Math.max(0, Math.round(scoreSum / totalBulletsCount)));
 
   // ── 4. DYNAMIC FORMATTING & STRUCTURE ───────────────────────────────────
   let formatting = 0;
@@ -549,16 +627,17 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
   else if (wordCount >= 150) formatting += 4;
   formatting = Math.min(100, formatting);
 
-  // ── 5. PURE DYNAMIC OVERALL SCORE ────────────────────────────────────────
-  // Standard ATS weighted composite:
-  // - Technical Keywords Match : 40%
-  // - Semantic Role Alignment  : 25%
-  // - Measurable Impact Bullets: 25%
-  // - Resume ATS Formatting    : 10%
-  //
-  // Follows evaluation criteria (Accuracy, Consistency, Fairness):
-  // Honest calculation based on actual keyword matches and content quality,
-  // avoiding artificial downscaling or wild single-digit crashes.
+  // ── 5. PURE LINEAR, EVIDENCE-BASED OVERALL SCORE (ats-v3.0) ──────────────
+  // - Technical Keywords Match (evidence-weighted): 40%
+  // - Semantic Role Alignment                     : 25%
+  // - Measurable Impact Bullets                   : 25%
+  // - Resume ATS Formatting                       : 10%
+  // Deduplicate/placeholder issues reduce formatting honestly without artificial floors.
+  const duplicateAndPlaceholderWarnings = detectDuplicatesAndPlaceholders(resumeText, sections);
+  if (duplicateAndPlaceholderWarnings.length > 0) {
+    formatting = Math.max(0, formatting - Math.min(20, duplicateAndPlaceholderWarnings.length * 5));
+  }
+
   const rawComposite = (
     keywordMatch    * 0.40 +
     semanticMatch   * 0.25 +
@@ -566,7 +645,8 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
     formatting      * 0.10
   );
 
-  const overall = Math.min(MAX_ATS_SCORE, Math.max(15, Math.round(rawComposite)));
+  // Legitimate mathematical bounds 0..100 only (no artificial floor or cap)
+  const overall = Math.min(MAX_ATS_SCORE, Math.max(0, Math.round(rawComposite)));
 
   const extractedSkills = Array.from(new Set([...resumeTechTerms, ...foundKeywords]));
   const extractedTitles: string[] = [];
@@ -575,9 +655,10 @@ export function localScore(resumeText: string, jobDescription: string): ATSScore
   }
 
   // ── 6. EVIDENCE-BASED ATTRIBUTION, PARSING AUDIT & EXPLAINABILITY ───────
-  const sections = splitResumeSections(resumeText);
   const parsingQuality = auditResumeParsingQuality(resumeText, sections);
-  const jdAnalysis = isStandaloneResume ? undefined : analyzeJobDescription(jobDescription);
+  if (duplicateAndPlaceholderWarnings.length > 0) {
+    parsingQuality.warnings.push(...duplicateAndPlaceholderWarnings);
+  }
 
   const skillEvidence = foundKeywords.slice(0, 30).map((skill) => {
     const escaped = skill.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
