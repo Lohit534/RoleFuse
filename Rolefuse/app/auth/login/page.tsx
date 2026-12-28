@@ -259,13 +259,16 @@ function LoginFormContent() {
       <div className="flex flex-col justify-between w-full lg:w-[48%] p-8 sm:p-12 min-h-screen bg-white">
         {/* Mobile Brand Bar */}
         <div className="flex lg:hidden justify-between items-center w-full mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 select-none">
+          <Link href="/" className="inline-flex items-center gap-2 select-none py-1">
             <img src="/logo.svg" alt="RoleFuse" className="h-[18px] w-[18px] object-contain" />
             <span className="font-extrabold text-lg text-[#111827]">RoleFuse</span>
           </Link>
-          <Link href="/" className="text-xs font-semibold text-[#526176] hover:text-[#111827]">
+          <a
+            href="/"
+            className="inline-flex items-center min-h-[36px] px-2.5 py-1.5 -mr-2 text-xs font-semibold text-[#526176] hover:text-[#111827] rounded-lg active:bg-slate-100 transition-colors"
+          >
             ← Back to home
-          </Link>
+          </a>
         </div>
 
         {/* Centered Auth Box */}
@@ -366,12 +369,12 @@ function LoginFormContent() {
 
           {/* Back to home */}
           <div className="text-center pt-2">
-            <Link
+            <a
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#526176] hover:text-[#087F6E] transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#526176] hover:text-[#087F6E] transition-colors"
             >
               <span>← Back to home</span>
-            </Link>
+            </a>
           </div>
         </div>
 

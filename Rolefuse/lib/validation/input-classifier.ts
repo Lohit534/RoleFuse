@@ -7,18 +7,20 @@ export interface InputClassificationResult {
 
 const JD_STRONG_PATTERNS: RegExp[] = [
   /\bjob\s+description\b/i,
+  /\bjob\s+(title|role|summary|overview|location|type|posting)\b/i,
   /\babout\s+the\s+(role|job|position|company|team)\b/i,
-  /\b(key\s+|job\s+)?responsibilities\b/i,
-  /\bwhat\s+you(?:'ll|\s+will)\s+do\b/i,
+  /\b(key\s+|job\s+|core\s+)?responsibilities\b/i,
+  /\bwhat\s+you(?:'ll|\s+will)\s+(do|bring|build|own|need)\b/i,
   /\b(minimum|preferred|basic|required)\s+qualifications\b/i,
-  /\bwhat\s+we\s+offer\b/i,
-  /\bwe\s+are\s+(looking|hiring|seeking)\s+(for|a)\b/i,
-  /\bis\s+looking\s+for\s+(a|an)\b/i,
+  /\bwhat\s+we\s+(offer|are\s+looking\s+for|need)\b/i,
+  /\bwe\s+are\s+(looking|hiring|seeking)\s+(for|a|an)\b/i,
+  /\bis\s+(looking|hiring|seeking)\s+(for|a|an)\b/i,
+  /\bjoin\s+our\s+team\b/i,
   /\bselected\s+candidate\b/i,
   /\bequal\s+opportunity\s+employer\b/i,
   /\bapply\s+now\b/i,
   /\bwork\s+model\b/i,
-  /\b(full[-\s]?time|part[-\s]?time|on[-\s]?site|hybrid|remote)\s+(role|position|contract|opportunity)\b/i,
+  /\b(full[-\s]?time|part[-\s]?time|on[-\s]?site|hybrid|remote)\s+(role|position|contract|opportunity|job)\b/i,
   /\breports\s+to\b/i,
   /\bcompensation\s*(and|&)\s*benefits\b/i,
 ];
@@ -29,13 +31,23 @@ const JD_MEDIUM_PATTERNS: RegExp[] = [
   /\bbenefits\b/i,
   /\bperks\b/i,
   /\bsalary\b/i,
+  /\bstipend\b/i,
   /\bmust\s+have\b/i,
   /\bgood\s+to\s+have\b/i,
   /\bnice\s+to\s+have\b/i,
   /\bideal\s+candidate\b/i,
   /\brole\s+overview\b/i,
   /\bjob\s+summary\b/i,
-  /\byou\s+will\s+(be|work|collaborate|build|design|lead|develop)\b/i,
+  /\bhiring\b/i,
+  /\bposition\b/i,
+  /\bvacancy\b/i,
+  /\bcandidate\b/i,
+  /\bapplicant\b/i,
+  /\blocation\s*:/i,
+  /\brole\s*:/i,
+  /\byou\s+will\s+(be|work|collaborate|build|design|lead|develop|help|manage|support|drive)\b/i,
+  /\byou\s+have\b/i,
+  /\byears?\s+of\s+(?:relevant\s+)?experience\b/i,
 ];
 
 const RESUME_SECTION_HEADER_PATTERNS: RegExp[] = [
@@ -100,6 +112,40 @@ export function classifyInputText(text: string): {
   return { kind: "other", resumeScore, jdScore };
 }
 
+function isObviouslyNotJdContent(text: string): boolean {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return true;
+
+  // Single URL pasted directly into the JD text box instead of fetching/pasting the JD
+  if (/^https?:\/\/\S+$/i.test(trimmed)) return true;
+
+  // Mostly numbers, punctuation, or symbols (e.g. "1234567890 !!! ???")
+  const alphaCount = (trimmed.match(/[a-zA-Z]/g) || []).length;
+  if (trimmed.length >= 20 && alphaCount / trimmed.length < 0.4) return true;
+
+  // Check for real word diversity only on longer inputs (>= 40 chars)
+  if (trimmed.length >= 40) {
+    const words = trimmed
+      .toLowerCase()
+      .split(/[^a-zA-Z0-9]+/)
+      .filter((w) => w.length >= 2);
+    const uniqueWords = new Set(words);
+    // Repeated single word/phrase spam like "test test test test test..."
+    if (words.length >= 6 && uniqueWords.size <= 2) return true;
+
+    // Keyboard smash / gibberish with no vowels in most words
+    if (words.length >= 5) {
+      const alphaWords = words.filter((w) => /^[a-z]+$/.test(w) && w.length >= 3);
+      if (alphaWords.length >= 5) {
+        const vowelWords = alphaWords.filter((w) => /[aeiou]/.test(w));
+        if (vowelWords.length / alphaWords.length < 0.35) return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 export function validateResumeAndJdInputs(
   resumeText?: string,
   jobDescription?: string,
@@ -126,13 +172,19 @@ export function validateResumeAndJdInputs(
   }
 
   if (jdStr) {
+    // Accept JDs from ANY career/industry (tech, healthcare, finance, sales, HR, teaching, legal, etc.).
+    // Only error when the input is unmistakably a personal resume or totally unrelated gibberish/non-JD text.
     const jdClass = classifyInputText(jdStr);
-    if (jdClass.kind === "resume" && jdClass.resumeScore >= 3) {
+    if (isObviouslyNotJdContent(jdStr)) {
       jdError = "It seems like it is not a job description. Please use a valid job description.";
-    } else if (jdClass.kind === "other" && jdClass.jdScore === 0 && jdStr.length >= 40) {
-      // Allow short/concise JDs that at least mention technical/role words
-      const hasRoleOrSkillWords = /\b(engineer|developer|analyst|manager|designer|intern|specialist|experience|skills|python|java|sql|react|communication|team|years|degree|remote|hybrid)\b/i.test(jdStr);
-      if (!hasRoleOrSkillWords) {
+    } else if (jdClass.kind === "resume" && jdClass.jdScore === 0 && jdClass.resumeScore >= 4) {
+      const hasPersonalContact =
+        /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(jdStr) ||
+        /linkedin\.com\/in\/[a-zA-Z0-9_-]+/i.test(jdStr) ||
+        /github\.com\/[a-zA-Z0-9_-]+/i.test(jdStr) ||
+        /\b(cgpa|gpa)\s*[:\-]?\s*\d+(\.\d+)?/i.test(jdStr);
+      const sectionHeaders = countMatches(jdStr, RESUME_SECTION_HEADER_PATTERNS);
+      if (hasPersonalContact && sectionHeaders >= 2) {
         jdError = "It seems like it is not a job description. Please use a valid job description.";
       }
     }

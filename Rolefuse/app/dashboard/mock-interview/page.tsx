@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import Navbar from "@/components/Navbar";
@@ -65,6 +65,14 @@ interface AnswerEvaluation {
   improvedVersion: string;
 }
 
+const INTERVIEW_GEN_STEPS = [
+  { pct: 20, label: "Reading your resume & target job description..." },
+  { pct: 48, label: "Mapping role-specific skills & competencies..." },
+  { pct: 76, label: "Generating behavioral, technical & situational questions..." },
+  { pct: 92, label: "Building STAR rubrics & sample answers..." },
+  { pct: 100, label: "Interview prep ready" },
+];
+
 export default function MockInterviewPage() {
   const router = useRouter();
   const [loadingUser, setLoadingUser] = useState(true);
@@ -85,9 +93,21 @@ export default function MockInterviewPage() {
 
   // Question generation states
   const [generatingQuestions, setGeneratingQuestions] = useState(false);
+  const [genStepIdx, setGenStepIdx] = useState(0);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [overview, setOverview] = useState("");
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<"all" | "behavioral" | "technical" | "situational">("all");
+
+  useEffect(() => {
+    if (!generatingQuestions) {
+      return;
+    }
+    const t = setInterval(() => {
+      setGenStepIdx((prev) => (prev < INTERVIEW_GEN_STEPS.length - 2 ? prev + 1 : prev));
+    }, 1200);
+    return () => clearInterval(t);
+  }, [generatingQuestions]);
 
   // Expanded views
   const [expandedModelAnswer, setExpandedModelAnswer] = useState<string | null>(null);
@@ -198,6 +218,7 @@ export default function MockInterviewPage() {
       return;
     }
 
+    setGenStepIdx(0);
     setGeneratingQuestions(true);
     try {
       const res = await fetch("/api/interview/generate", {
@@ -223,17 +244,25 @@ export default function MockInterviewPage() {
         throw new Error(resData.error || "Failed to generate interview questions");
       }
 
+      // Smoothly complete the horizontal progress bar to 100% before revealing results below
+      setGenStepIdx(INTERVIEW_GEN_STEPS.length - 1);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+
       setOverview(resData.data?.overview || "");
       setQuestions(resData.data?.questions || []);
-      setShowInputs(false);
+      setShowInputs(true);
       toast.success("Generated tailored interview loop! (2 credits deducted)");
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("credits-updated"));
       }
+      setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
     } catch (err: any) {
       toast.error(err.message || "Failed to generate questions.");
     } finally {
       setGeneratingQuestions(false);
+      setGenStepIdx(0);
     }
   };
 
@@ -380,46 +409,9 @@ export default function MockInterviewPage() {
               </Button>
             </div>
           </Card>
-        ) : generatingQuestions ? (
-          /* Prominent Generating Spinner at Top */
-          <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-4 animate-in fade-in duration-300">
-            <div className="h-12 w-12 rounded-full border-4 border-slate-100 border-t-[#087F6E] animate-spin mx-auto" />
-            <h2 className="text-xl font-bold text-slate-900">Generating Realistic Interview Loop...</h2>
-            <p className="text-xs text-slate-500">
-              Formulating target behavioral, technical, and situational STAR questions for <span className="font-semibold text-slate-800">{jobTitle || "your target role"}</span> {company ? `at ${company}` : ""}.
-            </p>
-          </div>
         ) : (
           <>
-            {/* When questions are generated, show Results Top Bar & Results AT THE TOP */}
-            {questions.length > 0 && !showInputs && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-[#087F6E] text-white text-[10px] font-bold border-none">
-                      {questions.length} Questions Ready
-                    </Badge>
-                    <span className="text-xs font-bold text-slate-900">
-                      {jobTitle || "Target Role"} {company ? `at ${company}` : ""}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Practice questions tailored to your job description with real-time STAR scoring.
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowInputs(true)}
-                  className="text-xs h-9 font-bold border-slate-200 text-slate-700 hover:bg-slate-50 rounded-md cursor-pointer shadow-xs flex items-center gap-1.5 self-start sm:self-center"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Change Target Role &amp; JD</span>
-                </Button>
-              </div>
-            )}
-
-            {/* Input Parameters Section - Shown when no questions or when editing inputs */}
+            {/* Input Parameters Section */}
             {(questions.length === 0 || showInputs) && (
               <Card className="bg-white border-slate-200 shadow-sm rounded-2xl overflow-hidden">
                 <CardContent className="p-5 sm:p-6 space-y-4">
@@ -581,14 +573,11 @@ export default function MockInterviewPage() {
                             : "bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300"
                         }`}
                       >
-                        {generatingQuestions ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin text-white mr-1" />
-                            <span>Generating Questions &amp; Rubrics...</span>
-                          </>
-                        ) : (
-                          <span>Generate Interview Questions &amp; Rubrics (2 credits)</span>
-                        )}
+                        <span>
+                          {generatingQuestions
+                            ? "Generating Questions & Rubrics..."
+                            : "Generate Interview Questions & Rubrics (2 credits)"}
+                        </span>
                       </Button>
                       {!jobDescription.trim() && (
                         <span className="text-[11px] text-amber-600 font-medium">
@@ -600,6 +589,47 @@ export default function MockInterviewPage() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Inline Horizontal Progress Bar (same clean line as CV/ATS scanner, no spinner) */}
+            {generatingQuestions && (
+              <div className="rounded-2xl border border-teal-200 bg-teal-50/30 p-4 sm:p-5 space-y-2.5 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="font-bold text-slate-800">
+                    {INTERVIEW_GEN_STEPS[genStepIdx].label}
+                  </span>
+                  <span className="font-mono font-bold text-[#087F6E] tabular-nums shrink-0">
+                    {INTERVIEW_GEN_STEPS[genStepIdx].pct}%
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#087F6E] transition-all duration-300 ease-out"
+                    style={{ width: `${INTERVIEW_GEN_STEPS[genStepIdx].pct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Results anchor (shown directly below inputs & progress bar) */}
+            <div ref={resultsRef} className="space-y-4 scroll-mt-20">
+              {questions.length > 0 && !generatingQuestions && (
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-[#087F6E] text-white text-[10px] font-bold border-none">
+                        {questions.length} Questions Ready
+                      </Badge>
+                      <span className="text-xs font-bold text-slate-900">
+                        {jobTitle || "Target Role"} {company ? `at ${company}` : ""}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Practice questions tailored to your job description with real-time STAR scoring.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
 
         {/* Overview Banner */}
         {overview && (

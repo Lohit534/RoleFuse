@@ -887,42 +887,71 @@ export async function callAIText(prompt: string): Promise<string> {
   const hasValidGroqKey =
     !!apiKeyGroq && apiKeyGroq.startsWith("gsk_") && apiKeyGroq.length > 25 && !isGroqKeyInvalid;
   if (hasValidGroqKey) {
+    const attemptedGroq = new Set<string>();
+    const tryGroqTextModel = async (modelName: string): Promise<string | null> => {
+      attemptedGroq.add(modelName);
+      logger.info(
+        `AI Router: Generating text response via Groq (${modelName})...`,
+      );
+      const response = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            Authorization: `Bearer ${apiKeyGroq}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: modelName,
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0.3,
+          }),
+        },
+      );
+
+      if (response.ok) {
+        const json = await response.json();
+        const content = json.choices?.[0]?.message?.content;
+        if (content) return content.trim();
+        return null;
+      }
+      if (response.status === 401 || response.status === 403) {
+        isGroqKeyInvalid = true;
+        logger.warn(`Groq text call: API key invalid (${response.status}), bypassing Groq.`);
+        return null;
+      }
+      logger.warn(
+        `AI Router: Groq text call with ${modelName} returned status ${response.status}, trying next...`,
+      );
+      return null;
+    };
+
     for (const modelName of GROQ_MODELS) {
       try {
-        logger.info(
-          `AI Router: Generating text response via Groq (${modelName})...`,
-        );
-        const response = await fetch(
-          "https://api.groq.com/openai/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${apiKeyGroq}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: modelName,
-              messages: [{ role: "user", content: prompt }],
-              temperature: 0.3,
-            }),
-          },
-        );
-
-        if (response.ok) {
-          const json = await response.json();
-          const content = json.choices?.[0]?.message?.content;
-          if (content) return content.trim();
-        } else if (response.status === 401 || response.status === 403) {
-          isGroqKeyInvalid = true;
-          logger.warn(`Groq text call: API key invalid (${response.status}), bypassing Groq.`);
-          break;
-        }
+        const content = await tryGroqTextModel(modelName);
+        if (content) return content;
+        if (isGroqKeyInvalid) break;
       } catch (e) {
         if (isGroqKeyInvalid) break;
         logger.warn(
           `AI Router: Groq text call with ${modelName} failed, trying next...`,
           e,
         );
+      }
+    }
+
+    if (!isGroqKeyInvalid) {
+      const discovered = await discoverGroqChatModels(apiKeyGroq);
+      for (const modelName of discovered) {
+        if (attemptedGroq.has(modelName)) continue;
+        try {
+          const content = await tryGroqTextModel(modelName);
+          if (content) return content;
+          if (isGroqKeyInvalid) break;
+        } catch {
+          if (isGroqKeyInvalid) break;
+        }
       }
     }
   }
@@ -937,7 +966,7 @@ export async function callAIText(prompt: string): Promise<string> {
     const genAI = new GoogleGenerativeAI(apiKeyGemini);
 
     for (const modelName of GEMINI_MODELS) {
-      for (let attempt = 1; attempt <= 3; attempt++) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
         try {
           logger.info(
             `AI Router: Generating text response via Gemini (${modelName}) attempt ${attempt}...`,
@@ -952,10 +981,14 @@ export async function callAIText(prompt: string): Promise<string> {
             `AI Router: Gemini text generation with ${modelName} attempt ${attempt} failed:`,
             errMsg.substring(0, 100),
           );
-          if (e?.status === 429 || /429|quota/i.test(errMsg)) {
+          if (
+            e?.status === 429 ||
+            e?.status === 404 ||
+            /429|quota|404|not\s+found|deprecated/i.test(errMsg)
+          ) {
             break;
           }
-          if (attempt < 3 && (/503|demand/i.test(errMsg) || e?.status === 503)) {
+          if (attempt < 2 && (/503|demand/i.test(errMsg) || e?.status === 503)) {
             await new Promise((r) => setTimeout(r, 800 * attempt));
           }
         }

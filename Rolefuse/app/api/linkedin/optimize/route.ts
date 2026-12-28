@@ -9,13 +9,30 @@ import { buildPersonalizationPromptHint, DEFAULT_USER_PREFERENCES } from "@/lib/
 import { validateLinkedInProfileUrl } from "@/lib/validation/safe-url";
 import { logger } from "@/lib/logger";
 
+export const maxDuration = 60;
+
 function extractJSON(text: string) {
+  let cleaned = (text || "").trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned
+      .replace(/^```(?:json)?\r?\n?/i, "")
+      .replace(/\r?\n?```$/i, "")
+      .trim();
+  }
   try {
-    return JSON.parse(text);
+    return JSON.parse(cleaned);
   } catch {
-    const match = text.match(/\{[\s\S]*\}/);
-    if (match) {
-      return JSON.parse(match[0]);
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      const sub = cleaned.slice(start, end + 1);
+      try {
+        return JSON.parse(sub);
+      } catch {
+        // Strip trailing commas before closing braces/brackets
+        const repaired = sub.replace(/,\s*([}\]])/g, "$1");
+        return JSON.parse(repaired);
+      }
     }
     throw new Error("Invalid AI LinkedIn JSON format");
   }

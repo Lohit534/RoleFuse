@@ -2464,7 +2464,7 @@ export default function DashboardPage() {
                       : (userCredits?.paidCredits ?? userCredits?.freeRemaining ?? 0)}
                   </strong>
                 </span>
-                {!isOwner && (
+                {!isOwner && userPlan !== "promax" && (
                   <button
                     type="button"
                     onClick={() => {
