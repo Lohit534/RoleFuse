@@ -330,7 +330,7 @@ function ResumesPageContent() {
           jobTitle: file.name,
           company: "Original Upload",
           originalText: parseData.text,
-          optimizedText: parseData.text,
+          optimizedText: "",
           jobDescription: "",
         }),
       });
@@ -342,7 +342,7 @@ function ResumesPageContent() {
           jobTitle: file.name,
           company: "Original Upload",
           originalText: parseData.text,
-          optimizedText: parseData.text,
+          optimizedText: "",
           jobDescription: "",
           createdAt: new Date().toISOString(),
         }),

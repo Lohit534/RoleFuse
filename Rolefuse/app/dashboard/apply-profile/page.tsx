@@ -642,15 +642,17 @@ export default function ApplyProfilePage() {
                 <Pencil className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                 {showFreshCard ? "Hide resume details" : "Edit profile"}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCopyExtensionSession}
-                className="text-xs font-semibold h-9 border-slate-300 cursor-pointer"
-              >
-                {copiedToken ? <Check className="h-3.5 w-3.5 mr-1.5 text-[#087F6E]" /> : <Copy className="h-3.5 w-3.5 mr-1.5" />}
-                {copiedToken ? "Token Copied" : "Connect Extension"}
-              </Button>
+              {process.env.NODE_ENV !== "production" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCopyExtensionSession}
+                  className="text-xs font-semibold h-9 border-slate-300 cursor-pointer"
+                >
+                  {copiedToken ? <Check className="h-3.5 w-3.5 mr-1.5 text-[#087F6E]" /> : <Copy className="h-3.5 w-3.5 mr-1.5" />}
+                  {copiedToken ? "Token Copied" : "Connect Extension"}
+                </Button>
+              )}
             </div>
           </div>
 

@@ -151,7 +151,11 @@ export async function GET(request: NextRequest) {
       scoreAfter: r.scoreAfter ?? null,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt || r.createdAt,
-      hasOptimized: Boolean(r.optimizedText),
+      hasOptimized:
+        Boolean(r.optimizedText && String(r.optimizedText).trim().length > 0) &&
+        r.company !== "Original Upload" &&
+        r.company !== "Uploaded Resume" &&
+        String(r.optimizedText || "").trim() !== String(r.originalText || "").trim(),
       hasJobDescription: Boolean(r.jobDescription && String(r.jobDescription).trim() !== ""),
       previewText: String(r.optimizedText || r.originalText || "").slice(0, 600),
     }));
