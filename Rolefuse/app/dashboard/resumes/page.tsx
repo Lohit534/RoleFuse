@@ -1816,10 +1816,6 @@ function ResumesPageContent() {
                             <div className="text-[11px] text-slate-500">
                               Used by RoleFuse AI Apply for job applications
                               {baseItem.createdAt ? ` · Uploaded ${formatDate(baseItem.createdAt)}` : ""}
-                              {" · "}
-                              <span className={extensionConnected ? "text-emerald-700 font-semibold" : "text-amber-700 font-medium"}>
-                                Extension {extensionConnected ? "Connected" : "Coming soon"}
-                              </span>
                             </div>
                           </div>
                         </div>

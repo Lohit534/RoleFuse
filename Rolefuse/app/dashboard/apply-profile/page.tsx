@@ -595,29 +595,45 @@ export default function ApplyProfilePage() {
               <div className="h-14 w-14 rounded-md bg-[#087F6E]/10 border border-[#087F6E]/20 flex items-center justify-center text-[#087F6E] font-extrabold text-lg shrink-0">
                 {initials || "U"}
               </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-                    {profile.fullName || "My Application Profile"}
-                  </h1>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                      extensionConnected
-                        ? "bg-emerald-50 text-[#065F53] border-emerald-200"
-                        : "bg-slate-100 text-slate-600 border-slate-200"
-                    }`}
-                    title={extensionLastAt ? `Last verified: ${new Date(extensionLastAt).toLocaleString()}` : "Extension not yet connected"}
-                  >
-                    {extensionConnected ? <CheckCircle2 className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
-                    {extensionConnected ? "Extension Connected" : "Extension Not Connected"}
-                  </span>
-                </div>
+              <div className="space-y-1.5 min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                  {profile.fullName || "My Application Profile"}
+                </h1>
                 <p className="text-xs sm:text-sm text-slate-600">
                   {profile.headline || "Add your target role below"} &bull; Experience:{" "}
                   <strong className="text-slate-800">{expSummary.formattedTotal}</strong>
                   {profile.jobPreferences.preferredWorkMode ? ` • ${profile.jobPreferences.preferredWorkMode}` : ""}
                   {profile.jobPreferences.noticePeriod ? ` • Notice: ${profile.jobPreferences.noticePeriod}` : ""}
                 </p>
+                {(() => {
+                  const toHref = (raw?: string) => {
+                    const v = String(raw || "").trim();
+                    if (!v) return "";
+                    return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+                  };
+                  const links = [
+                    { label: "LinkedIn", url: toHref(profile.linkedin) },
+                    { label: "GitHub", url: toHref(profile.github) },
+                    { label: "Portfolio", url: toHref(profile.portfolio || profile.website) },
+                  ].filter((l) => Boolean(l.url));
+                  if (links.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {links.map((l) => (
+                        <a
+                          key={l.label}
+                          href={l.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#087F6E] hover:underline"
+                        >
+                          <Link2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                          <span>{l.label}</span>
+                        </a>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 

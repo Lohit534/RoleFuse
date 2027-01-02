@@ -76,10 +76,25 @@ export async function GET(request: NextRequest) {
   try {
     const auth = await getAuthenticatedUser(request);
     if (!auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: applyCorsHeaders(request) });
     }
     const { user, viaBearer } = auth;
     const admin = getAdminClient() as any;
+
+    // Resolve all possible userId values (matches /api/resumes and /api/history for ALL users)
+    let activeUserId = user.id;
+    const userEmail = (user.email || "").toLowerCase().trim();
+    if (userEmail) {
+      const { data: existingUser } = await admin
+        .from("User")
+        .select("id")
+        .eq("email", userEmail)
+        .maybeSingle();
+      if (existingUser?.id) activeUserId = existingUser.id;
+    }
+    const userIds = Array.from(
+      new Set([activeUserId, user.id, user.email, userEmail].filter(Boolean))
+    ) as string[];
 
     // Record real verified Chrome extension connection timestamp only on authenticated extension requests
     let extensionLastConnectedAt = (user.user_metadata?.rolefuse_extension_connected_at as string) || null;
@@ -101,7 +116,7 @@ export async function GET(request: NextRequest) {
     const { data: allResumes } = await admin
       .from("Resume")
       .select("id, jobTitle, company, optimizedText, originalText, jobDescription, scoreBefore, scoreAfter, createdAt")
-      .eq("userId", user.id)
+      .in("userId", userIds)
       .order("createdAt", { ascending: false })
       .limit(queryLimit);
 
@@ -114,7 +129,7 @@ export async function GET(request: NextRequest) {
     if (requestedResumeId) {
       const target = (resumes || []).find((r: any) => r.id === requestedResumeId);
       if (!target) {
-        return NextResponse.json({ error: "Saved resume not found." }, { status: 404 });
+        return NextResponse.json({ error: "Saved resume not found." }, { status: 404, headers: applyCorsHeaders(request) });
       }
       if (request.nextUrl.searchParams.get("raw") === "1") {
         return NextResponse.json({
@@ -129,7 +144,7 @@ export async function GET(request: NextRequest) {
             scoreAfter: target.scoreAfter ?? 0,
             createdAt: target.createdAt,
           },
-        });
+        }, { headers: applyCorsHeaders(request) });
       }
       const sourceText = target.optimizedText || target.originalText || "";
       const rawTitle = (target.jobTitle || "Saved Resume").trim();
