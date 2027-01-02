@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>RoleFuse AI Apply</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Dark Forest-Teal Hero Header -->
+    <header class="hero">
+      <button id="avatarBtn" class="avatar-btn hidden" type="button" title="Account menu">--</button>
+
+      <!-- Floating Avatar Menu -->
+      <div id="avatarMenu" class="avatar-menu hidden">
+        <div class="menu-header">
+          <div id="menuName" class="menu-name">RoleFuse User</div>
+          <div id="menuEmail" class="menu-email"></div>
+        </div>
+        <button id="menuProfileBtn" class="menu-item" type="button">
+          <span class="mi-icon teal">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <span class="mi-text">My profile</span>
+          <span class="mi-arrow">&#8599;</span>
+        </button>
+        <button id="menuResumesBtn" class="menu-item" type="button">
+          <span class="mi-icon green">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          </span>
+          <span class="mi-text">My resumes</span>
+          <span class="mi-arrow">&#8599;</span>
+        </button>
+        <button id="menuJobsBtn" class="menu-item" type="button">
+          <span class="mi-icon amber">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12h.01"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M22 13a18.15 18.15 0 0 1-20 0"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg>
+          </span>
+          <span class="mi-text">Job Tracker</span>
+          <span class="mi-arrow">&#8599;</span>
+        </button>
+        <div class="menu-divider"></div>
+        <button id="signOutBtn" class="menu-item" type="button">
+          <span class="mi-icon gray">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </span>
+          <span class="mi-text">Sign out</span>
+        </button>
+      </div>
+
+      <div class="hero-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#087f6e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+      </div>
+      <h1 id="heroTitle" class="hero-title">Job application</h1>
+      <div id="heroHost" class="hero-host">RoleFuse AI Apply</div>
+      <div id="heroPill" class="hero-pill">Connect to autofill</div>
+
+      <!-- Segmented Completion Bar (green / blue / yellow / red / gray) -->
+      <div id="segBar" class="seg-bar hidden"></div>
+    </header>
+
+    <!-- Signed-Out View -->
+    <main id="authView" class="body-area">
+      <div class="info-card">
+        <p class="hint">
+          Open <strong>Dashboard &rarr; AI Apply Profile &rarr; Connect Extension</strong> on RoleFuse, copy your session token, and paste it below.
+        </p>
+        <input id="apiBaseInput" type="url" class="text-input" placeholder="http://localhost:3000 or https://rolefuse.in" />
+        <input id="tokenInput" type="password" class="text-input" placeholder="Paste RoleFuse session token" />
+        <button id="connectBtn" class="cta-btn" type="button">
+          <span class="cta-label">Sign in with RoleFuse</span>
+          <span class="cta-arrow">&rarr;</span>
+        </button>
+      </div>
+      <p id="authMsg" class="msg err"></p>
+    </main>
+
+    <!-- No Form Detected View -->
+    <main id="noFormView" class="body-area hidden">
+      <div class="no-form-card">
+        <div class="no-form-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#087f6e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="9" y1="15" x2="15" y2="15"/>
+          </svg>
+        </div>
+        <h2 class="no-form-title">Open the application form</h2>
+        <p class="no-form-sub">We&rsquo;ll be ready when you get there.</p>
+        <button id="checkAgainBtn" class="sec-btn no-form-btn" type="button">Check again</button>
+      </div>
+    </main>
+
+    <!-- Connected View -->
+    <main id="readyView" class="body-area hidden">
+      <!-- Previously Applied / Saved Banner -->
+      <div id="trackerBanner" class="tracker-banner hidden">
+        <span id="trackerBannerText"></span>
+      </div>
+
+      <!-- Primary Autofill Action -->
+      <button id="fillBtn" class="cta-btn" type="button">
+        <span class="cta-logo-box">
+          <img src="logo.svg" alt="" width="18" height="18" />
+        </span>
+        <span class="cta-label">Fill this form</span>
+        <span class="cta-arrow">&rarr;</span>
+      </button>
+
+      <!-- Secondary Quick Actions -->
+      <div class="quick-row">
+        <button id="analyzeJobBtn" class="sec-btn" type="button">Analyze Job</button>
+        <button id="checkAppBtn" class="sec-btn" type="button">Check Application</button>
+      </div>
+
+      <!-- Sources -->
+      <div class="section-heading">We&rsquo;ll fill it with</div>
+      <div class="source-row">
+        <div class="src-icon green">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#087f6e" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+        <div class="src-info">
+          <div id="resumeName" class="src-title">No resume selected</div>
+          <div class="src-sub">Your main resume</div>
+        </div>
+        <button id="changeResumeBtn" class="link-blue" type="button">Change &#8599;</button>
+      </div>
+      <select id="resumeSelect" class="resume-select hidden"></select>
+
+      <div class="source-row">
+        <div class="src-icon teal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#087f6e" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+        <div class="src-info">
+          <div class="src-title">Your RoleFuse account</div>
+          <div id="profileEmail" class="src-sub"></div>
+        </div>
+        <button id="refreshProfileBtn" class="link-muted" type="button" title="Refresh profile">&#8635;</button>
+      </div>
+
+      <p id="readyMsg" class="msg"></p>
+
+      <!-- Collapsible: Live ATS Match Score & Resume Recommendation -->
+      <details id="atsSection" class="panel-card">
+        <summary class="panel-summary">
+          <span>ATS Match Score</span>
+          <span id="atsSummaryPill" class="sum-pill">Not analyzed</span>
+        </summary>
+        <div class="panel-body">
+          <div id="atsJobMeta" class="meta-line">Click &ldquo;Analyze Job&rdquo; to inspect this posting.</div>
+
+          <!-- Circular Score Ring -->
+          <div id="atsScoreBox" class="score-box hidden">
+            <div class="ring-wrap">
+              <svg width="78" height="78" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="33" fill="none" stroke="#e2e8f0" stroke-width="7"/>
+                <circle id="scoreRingArc" cx="40" cy="40" r="33" fill="none" stroke="#087f6e" stroke-width="7" stroke-linecap="round"
+                  stroke-dasharray="207.35" stroke-dashoffset="207.35" transform="rotate(-90 40 40)"/>
+              </svg>
+              <div class="ring-label">
+                <span id="scoreRingVal">--</span>
+                <small>%</small>
+              </div>
+            </div>
+            <div class="score-meta">
+              <div class="score-version">ats-v3.0-evidence-based</div>
+              <div id="scoreSubLines" class="sub-lines"></div>
+            </div>
+          </div>
+
+          <div id="keywordBox" class="kw-box hidden">
+            <div id="matchedKws" class="kw-group"></div>
+            <div id="missingKws" class="kw-group"></div>
+          </div>
+
+          <!-- Manual JD paste fallback (when page has no readable JD) -->
+          <div id="manualJdWrap" class="hidden">
+            <label class="tiny-label" for="manualJdInput">Paste job description for exact score</label>
+            <textarea id="manualJdInput" class="text-area" rows="4" placeholder="Paste job description text here..."></textarea>
+            <button id="scoreManualJdBtn" class="sec-btn full" type="button">Score with pasted JD</button>
+          </div>
+
+          <!-- Recommended Resumes -->
+          <div id="recBox" class="rec-box hidden">
+            <div class="tiny-label">Recommended resumes</div>
+            <div id="recList" class="rec-list"></div>
+          </div>
+
+          <button id="optimizeBtn" class="sec-btn full accent" type="button">Optimize Resume in RoleFuse &#8599;</button>
+          <p class="tiny-note">Opens RoleFuse ATS Optimizer. Credits are only used after your confirmation.</p>
+        </div>
+      </details>
+
+      <!-- Collapsible: Pre-Submission Quality Check -->
+      <details id="qualitySection" class="panel-card">
+        <summary class="panel-summary">
+          <span>Pre-Submission Check</span>
+          <span id="qualityPill" class="sum-pill">Not run</span>
+        </summary>
+        <div class="panel-body">
+          <div id="qualityList" class="issue-list">
+            <p class="hint">Click &ldquo;Check Application&rdquo; to validate required fields, email/phone/URL formats, resume attachment, character limits, and placeholders.</p>
+          </div>
+        </div>
+      </details>
+
+      <!-- More tools (direct link to RoleFuse website) -->
+      <button id="moreToolsLinkBtn" class="sec-btn full" type="button">More tools on RoleFuse &#8599;</button>
+    </main>
+
+    <!-- Results View (After Fill) -->
+    <main id="resultView" class="body-area hidden">
+      <div class="result-intro">
+        <h2 class="result-title">One last step</h2>
+        <p class="result-sub">Check your answers, then press Submit on the form.</p>
+      </div>
+
+      <div class="result-bar">
+        <span id="filledHeading" class="result-count">Filled 0</span>
+        <div class="result-actions">
+          <button id="undoBtn" class="link-muted" type="button">Undo</button>
+          <button id="fillAgainBtn" class="link-blue" type="button">Fill remaining</button>
+          <button id="backReadyBtn" class="link-muted" type="button">Tools</button>
+        </div>
+      </div>
+
+      <div id="fieldsList" class="fields-list"></div>
+      <p id="resultMsg" class="msg"></p>
+    </main>
+
+    <!-- Sticky Footer -->
+    <footer id="footerBar" class="footer hidden">
+      <button id="saveLaterBtn" class="link-muted" type="button">Save for later</button>
+      <button id="markAppliedBtn" class="link-blue" type="button">Mark as applied</button>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

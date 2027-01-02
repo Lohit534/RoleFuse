@@ -244,6 +244,9 @@ function getNotifVisualThumb(notif: AppNotification): {
   };
 }
 
+const GRAIN_TEXTURE =
+  `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
+
 export function NotificationBell({ credits, userEmail, compact = false }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
@@ -487,107 +490,53 @@ export function NotificationBell({ credits, userEmail, compact = false }: Notifi
                   </div>
                 </div>
 
-                {allNotifications.map((notif) => {
-                  const isOffer = notif.type === "offer";
-                  const isUpdate = notif.type === "update";
-                  const isAlert = notif.type === "alert" || notif.type === "expiring";
-                  const thumb = getNotifVisualThumb(notif);
-
-                  return (
+                {allNotifications.map((notif) => (
                     <div
                       key={notif.id}
-                      className={`p-2.5 sm:p-3.5 rounded-xl border transition-all relative ${
-                        isOffer
-                          ? "bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-50/40 border-amber-300/80 shadow-2xs"
-                          : isUpdate
-                          ? "bg-gradient-to-br from-teal-50/90 via-emerald-50/40 to-teal-50/30 border-teal-300/80 shadow-2xs"
-                          : isAlert
-                          ? "bg-rose-50/70 border-rose-200/80 text-rose-950"
-                          : "bg-slate-50 border-slate-200 text-slate-900"
-                      }`}
+                      className="p-3.5 rounded-lg bg-white border border-slate-200 relative font-sans"
                     >
                       {/* Delete (X) button */}
                       <button
                         type="button"
                         onClick={(e) => handleDismiss(notif.id, e)}
                         aria-label="Delete message"
-                        className="absolute top-2 right-2 text-slate-400 hover:text-slate-700 p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer z-10"
+                        className="absolute top-2.5 right-2.5 text-slate-400 hover:text-black p-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
                       >
-                        <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        <X className="h-3.5 w-3.5" strokeWidth={1.75} />
                       </button>
 
-                      <div className="flex items-start justify-between gap-2.5 pr-5">
-                        <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
-                          {/* Header Tags & Highlight */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {notif.tag && (
-                              <span
-                                className={`text-[8px] sm:text-[10px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-md ${
-                                  isOffer
-                                    ? "bg-amber-200/80 text-amber-900"
-                                    : isUpdate
-                                    ? "bg-teal-100 text-[#087F6E]"
-                                    : "bg-slate-200 text-slate-800"
-                                }`}
-                              >
-                                {notif.tag}
-                              </span>
-                            )}
-                            {notif.highlightNumber && (
-                              <span className="text-[9px] sm:text-[11px] font-black text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded-md">
-                                {notif.highlightNumber}
-                              </span>
-                            )}
-                            {notif.dateStr && (
-                              <span className="text-[8px] sm:text-xs text-slate-400 font-semibold ml-auto">
-                                {notif.dateStr}
-                              </span>
-                            )}
+                      <div className="space-y-1.5 pr-6">
+                        {(notif.tag || notif.highlightNumber || notif.dateStr) && (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-slate-500">
+                            {notif.tag && <span className="text-black">{notif.tag}</span>}
+                            {notif.highlightNumber && <span>{notif.highlightNumber}</span>}
+                            {notif.dateStr && <span className="tabular-nums">{notif.dateStr}</span>}
                           </div>
+                        )}
 
-                          <div className="text-[11px] sm:text-[13px] font-black text-slate-900 leading-snug">
-                            {notif.title}
-                          </div>
-
-                          <p className="text-[10px] sm:text-xs text-slate-600 leading-relaxed font-normal">
-                            {notif.message}
-                          </p>
-
-                          {notif.actionText && notif.actionHref && (
-                            <div className="pt-1">
-                              <Link
-                                href={notif.actionHref}
-                                onClick={() => setIsOpen(false)}
-                                className={`inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg transition-all cursor-pointer ${
-                                  isOffer
-                                    ? "bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
-                                    : isUpdate
-                                    ? "bg-[#087F6E] hover:bg-[#065F53] text-white shadow-2xs"
-                                    : "bg-slate-900 hover:bg-slate-800 text-white"
-                                }`}
-                              >
-                                <span>{notif.actionText}</span>
-                                <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                              </Link>
-                            </div>
-                          )}
+                        <div className="text-[13px] font-semibold text-black leading-snug">
+                          {notif.title}
                         </div>
 
-                        {/* Right-side Resume-Based Visual Mini Box */}
-                        <div
-                          className={`w-[74px] h-[54px] sm:w-[88px] sm:h-[64px] rounded-lg bg-gradient-to-br ${thumb.gradient} shrink-0 flex flex-col items-center justify-center p-1.5 text-center text-white shadow-2xs mt-1`}
-                        >
-                          <span className="text-[7px] sm:text-[8px] font-semibold uppercase tracking-wider opacity-85 leading-none">
-                            {thumb.sublabel}
-                          </span>
-                          <span className="text-[9.5px] sm:text-[11px] font-extrabold leading-tight mt-0.5 drop-shadow-2xs">
-                            {thumb.label}
-                          </span>
-                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed font-normal">
+                          {notif.message}
+                        </p>
+
+                        {notif.actionText && notif.actionHref && (
+                          <div className="pt-1.5">
+                            <Link
+                              href={notif.actionHref}
+                              onClick={() => setIsOpen(false)}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-black hover:bg-neutral-800 text-white transition-colors cursor-pointer"
+                            >
+                              <span>{notif.actionText}</span>
+                              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            </Link>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  );
-                })}
+                  ))}
               </div>
             )}
           </div>
@@ -693,20 +642,20 @@ export function MonthlyNotificationModal({
   if (!showModal || !modalData) return null;
 
   return (
-    <div className="hidden sm:flex fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white border border-slate-200 p-6 rounded-2xl space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150 select-none relative">
+    <div className="hidden sm:flex fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-slate-200 p-6 rounded-xl space-y-4 shadow-xl animate-in fade-in zoom-in-95 duration-150 select-none relative font-sans">
         {/* Close (X) button */}
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close monthly notification"
-          className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 text-slate-400 hover:text-black p-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
 
         {/* Badge & Icon */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-start gap-3 pr-6">
           <div
             className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 border ${
               modalData.isExpiring
@@ -737,13 +686,13 @@ export function MonthlyNotificationModal({
         </div>
 
         {/* Description */}
-        <p className="text-xs text-slate-600 leading-relaxed font-medium">
+        <p className="relative z-[1] text-xs text-slate-700 leading-relaxed font-medium">
           {modalData.description}
         </p>
 
         {/* Feature Highlights for Free & Premiere Pro Users */}
         {!modalData.isExpiring && modalData.features && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs text-slate-700">
+          <div className="relative z-[1] bg-white/70 border border-slate-200/80 rounded-xl p-3 space-y-1.5 text-xs text-slate-700">
             {modalData.features.map((feature, i) => (
               <div key={i} className="flex items-center gap-2">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#0d6e5a] shrink-0" />
@@ -754,7 +703,7 @@ export function MonthlyNotificationModal({
         )}
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-2.5 pt-2">
+        <div className="relative z-[1] flex items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
             onClick={handleClose}

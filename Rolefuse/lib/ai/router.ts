@@ -1088,14 +1088,21 @@ async function callGroqRaw(prompt: string): Promise<string> {
 
   let lastError: any = null;
   const attempted = new Set<string>();
+  const groqStart = Date.now();
+  const GROQ_TOTAL_BUDGET_MS = 25000;
 
   const tryGroqModel = async (modelName: string): Promise<string | null> => {
     attempted.add(modelName);
+    const remainingMs = GROQ_TOTAL_BUDGET_MS - (Date.now() - groqStart);
+    if (remainingMs < 3000) {
+      throw new Error("Groq total time budget exhausted, falling back to Gemini.");
+    }
+    const perModelTimeout = Math.min(12000, remainingMs);
     const response = await fetch(
       "https://api.groq.com/openai/v1/chat/completions",
       {
         method: "POST",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(perModelTimeout),
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
@@ -1127,12 +1134,13 @@ async function callGroqRaw(prompt: string): Promise<string> {
   };
 
   for (const modelName of GROQ_MODELS) {
+    if (Date.now() - groqStart >= GROQ_TOTAL_BUDGET_MS) break;
     try {
       const content = await tryGroqModel(modelName);
       if (content) return content;
     } catch (err: any) {
       lastError = err;
-      if (isGroqKeyInvalid) break;
+      if (isGroqKeyInvalid || Date.now() - groqStart >= GROQ_TOTAL_BUDGET_MS) break;
       logger.warn(
         `Groq model ${modelName} failed, trying fallback model...`,
         err?.message,
@@ -1141,16 +1149,17 @@ async function callGroqRaw(prompt: string): Promise<string> {
   }
 
   // Future-proof fallback: if all static models failed (e.g. retired in future), auto-discover active chat models
-  if (!isGroqKeyInvalid) {
+  if (!isGroqKeyInvalid && Date.now() - groqStart < GROQ_TOTAL_BUDGET_MS) {
     const discovered = await discoverGroqChatModels(apiKey);
     for (const modelName of discovered) {
       if (attempted.has(modelName)) continue;
+      if (Date.now() - groqStart >= GROQ_TOTAL_BUDGET_MS) break;
       try {
         const content = await tryGroqModel(modelName);
         if (content) return content;
       } catch (err: any) {
         lastError = err;
-        if (isGroqKeyInvalid) break;
+        if (isGroqKeyInvalid || Date.now() - groqStart >= GROQ_TOTAL_BUDGET_MS) break;
       }
     }
   }

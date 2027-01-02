@@ -137,32 +137,32 @@ export default function FeedbackToast({ isOpen, onClose, userEmail, anchored = f
 
           {/* ── Compact Body ── */}
           <div className="p-2.5 sm:p-3.5 space-y-2 sm:space-y-3">
-            {/* Category chips with balanced padding matching submit */}
-            <div className="flex gap-1 sm:gap-1.5 flex-wrap">
+            {/* Category chips on a single horizontal line */}
+            <div className="flex gap-1 flex-nowrap items-center">
               {TYPE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setType(opt.id)}
-                  className={`flex items-center gap-1 text-[10px] sm:text-xs font-medium px-2 py-1 sm:px-3 sm:py-1.5 rounded-md sm:rounded-lg border transition-all cursor-pointer ${
+                  className={`flex-1 flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-medium px-1.5 py-1.5 rounded-md border whitespace-nowrap transition-all cursor-pointer ${
                     type === opt.id
                       ? "bg-[#087F6E] border-[#087F6E] text-white shadow-xs"
                       : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
                   }`}
                 >
-                  <span className="scale-90 sm:scale-100">{opt.icon}</span>
+                  <span className="scale-90 shrink-0">{opt.icon}</span>
                   <span>{opt.label}</span>
                 </button>
               ))}
             </div>
 
-            {/* Message textarea with dynamic placeholder based on category select */}
+            {/* Larger message textarea */}
             <textarea
-              rows={2}
+              rows={5}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={PLACEHOLDERS[type]}
-              className="w-full bg-slate-50 border border-slate-200 text-slate-900 text-[11px] sm:text-xs rounded-lg px-2.5 py-2 sm:px-3 sm:py-2.5 focus:outline-none focus:border-[#087F6E] focus:bg-white resize-none placeholder:text-slate-400 leading-relaxed transition-colors sm:rows-3"
+              className="w-full min-h-[110px] bg-slate-50 border border-slate-200 text-slate-900 text-xs rounded-lg px-3 py-2.5 focus:outline-none focus:border-[#087F6E] focus:bg-white resize-y placeholder:text-slate-400 leading-relaxed transition-colors"
             />
 
             {/* Bottom Row: Note on left + Black Submit button on right */}

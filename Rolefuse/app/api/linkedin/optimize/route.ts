@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildLinkedInOptimizerPrompt } from "@/lib/ai/prompts";
 import { callAIText, sanitizeJobDescription } from "@/lib/ai/router";
-import { validateResumeAndJdInputs } from "@/lib/validation/input-classifier";
+import { scoreResume, SCORING_VERSION } from "@/lib/ats/scorer";
 import { gatherAllMissingQuestions } from "@/lib/pre-check";
 import { validateLinkedInPackFacts } from "@/lib/resume/fact-validator";
 import { buildPersonalizationPromptHint, DEFAULT_USER_PREFERENCES } from "@/lib/preferences/personalization";
@@ -76,22 +76,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { resumeText, targetRole, industry, jobDescription, linkedinUrl } = body;
 
-    // Require non-empty job description (no minimum word/character count restriction)
-    if (!jobDescription || typeof jobDescription !== "string" || !jobDescription.trim()) {
+    // Accept any non-empty target job description or role input and optimize accordingly
+    const rawJd = typeof jobDescription === "string" ? jobDescription.trim() : "";
+    const effectiveJd = rawJd || (typeof targetRole === "string" ? targetRole.trim() : "");
+    if (!effectiveJd) {
       return NextResponse.json(
-        { error: "Target job description is required." },
-        { status: 400 }
-      );
-    }
-
-    const inputCheck = validateResumeAndJdInputs(
-      typeof resumeText === "string" ? resumeText : "",
-      jobDescription,
-      { requireResume: false, requireJd: true }
-    );
-    if (!inputCheck.valid) {
-      return NextResponse.json(
-        { error: inputCheck.error, resumeError: inputCheck.resumeError, jdError: inputCheck.jdError },
+        { error: "Target job description or target role is required." },
         { status: 400 }
       );
     }
@@ -112,7 +102,7 @@ export async function POST(request: NextRequest) {
     // Do NOT silently substitute a saved resume when a LinkedIn URL is given.
     const content = typeof resumeText === "string" ? resumeText.trim() : "";
 
-    const cleanJobDescription = sanitizeJobDescription(jobDescription);
+    const cleanJobDescription = sanitizeJobDescription(effectiveJd);
 
     // Validate LinkedIn URL format if provided
     let normalizedLinkedInUrl = linkedinUrl;
@@ -146,10 +136,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Exact LinkedIn profile parser & ATS metrics calculation
+    // Exact LinkedIn profile parser & shared ATS v3.0 resume optimizer scoring engine
     const { parseLinkedInProfile, calculateLinkedInProfileMetrics } = await import("@/lib/parser/linkedin-parser");
     const parsedProfile = parseLinkedInProfile(content, normalizedLinkedInUrl);
     const metrics = calculateLinkedInProfileMetrics(parsedProfile, cleanJobDescription, targetRole);
+    const atsBefore = await scoreResume(content, cleanJobDescription).catch(() => null);
 
     // Load user-isolated Data Preferences for personalization (optional, never leaks across accounts)
     let personalizationHint = "";
@@ -184,7 +175,11 @@ export async function POST(request: NextRequest) {
       prompt += `\n\n${personalizationHint}`;
     }
 
-    const rawResponse = await callAIText(prompt);
+    const rawResponse = await callAIText(prompt, {
+      task: "generation",
+      temperature: 0.25,
+      timeoutMs: 45000,
+    });
     const parsedData = extractJSON(rawResponse);
 
     // Enforce LinkedIn platform limits (Headline <= 220 chars, About <= 2600 chars)
@@ -201,30 +196,44 @@ export async function POST(request: NextRequest) {
       }));
     }
 
-    // Merge exact parsed profile, deterministic section scores, AI Questions, and fact-check audit
+    // Merge exact parsed profile, shared ATS v3.0 score, deterministic section scores, AI Questions, and fact-check audit
     parsedData.extractedProfile = parsedProfile;
     if (metrics.profileScore) {
       parsedData.profileScore = metrics.profileScore;
     }
     parsedData.sectionScores = metrics.sectionScores;
-    parsedData.scoringVersion = metrics.scoringVersion;
+    parsedData.scoringVersion = atsBefore ? SCORING_VERSION : metrics.scoringVersion;
     parsedData.roleFamily = metrics.roleFamily;
     parsedData.scoringDisclaimer = metrics.scoringDisclaimer;
+    if (atsBefore) {
+      parsedData.atsScore = atsBefore;
+      const topHeadline = parsedData.headlines?.[0]?.headline || "";
+      const topAbout = parsedData.aboutSummaries?.[0]?.content || "";
+      const optimizedCombined = [topHeadline, topAbout, content].filter(Boolean).join("\n\n");
+      const atsAfter = await scoreResume(optimizedCombined, cleanJobDescription).catch(() => null);
+      if (atsAfter) {
+        parsedData.atsScoreAfter = atsAfter;
+      }
+    }
     parsedData.suggestedQuestions = gatherAllMissingQuestions(content, cleanJobDescription);
     parsedData.factAudit = validateLinkedInPackFacts(content, parsedData);
 
+    const atsMissing = atsBefore?.missingKeywords || [];
+    const atsFound = atsBefore?.foundKeywords || [];
     if (!parsedData.skillGaps) {
       parsedData.skillGaps = {
-        missingSkills: metrics.missingSkills.slice(0, 20),
-        matchedSkills: metrics.matchedSkills,
+        missingSkills: Array.from(new Set([...atsMissing, ...metrics.missingSkills])).slice(0, 20),
+        matchedSkills: Array.from(new Set([...atsFound, ...metrics.matchedSkills])),
       };
     } else {
       parsedData.skillGaps.missingSkills = Array.from(new Set([
+        ...atsMissing.slice(0, 15),
         ...metrics.missingSkills.slice(0, 15),
         ...(parsedData.skillGaps.missingSkills || []),
       ])).slice(0, 20);
 
       parsedData.skillGaps.matchedSkills = Array.from(new Set([
+        ...atsFound,
         ...metrics.matchedSkills,
         ...(parsedData.skillGaps.matchedSkills || []),
       ]));

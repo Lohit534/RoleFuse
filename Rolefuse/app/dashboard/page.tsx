@@ -42,7 +42,7 @@ import {
   ArrowRight,
   Lock,
   GraduationCap,
-  Briefcase,
+  BriefcaseBusiness,
   X,
   ChevronDown,
   ChevronRight,
@@ -62,6 +62,7 @@ import {
   Smile,
   Search,
   MinusCircle,
+  MoreVertical,
 } from "lucide-react";
 import { showSiteMessage } from "@/store/useSiteMessageStore";
 import Link from "next/link";
@@ -254,6 +255,8 @@ function getScoreRingStyle(score: number) {
   };
 }
 
+let dashboardSessionBooted = false;
+
 export default function DashboardPage() {
   const router = useRouter();
 
@@ -265,7 +268,7 @@ export default function DashboardPage() {
     reset: resetStore,
   } = useResumeStore();
 
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(() => !dashboardSessionBooted);
   const [optimizing, setOptimizing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [loadingMessage, setLoadingMessage] = useState("");
@@ -283,6 +286,25 @@ export default function DashboardPage() {
 
   // Auto-detect Popover & Search State
   const [isAutoDetectOpen, setIsAutoDetectOpen] = useState(false);
+  const [resultActionsMenuOpen, setResultActionsMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!resultActionsMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("[data-result-actions-root]")) return;
+      setResultActionsMenuOpen(false);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setResultActionsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [resultActionsMenuOpen]);
   const [tagSearchQuery, setTagSearchQuery] = useState("");
   const autoDetectMenuRef = useRef<HTMLDivElement>(null);
 
@@ -799,6 +821,7 @@ export default function DashboardPage() {
 
         // Fetch plan/credits details safely before revealing dashboard UI
         await fetchUserCredits(data.user.id);
+        dashboardSessionBooted = true;
         setAuthLoading(false);
       } catch (err) {
         // silent — auth check failed, redirecting
@@ -1701,38 +1724,61 @@ export default function DashboardPage() {
                 Tailored to your target role with aligned keywords, structured formatting, and quantified impact bullets.
               </p>
             </div>
-            {/* Actions — clean rectangle buttons */}
-            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
-              <Button
-                onClick={() => {
-                  if (trackerAdded) {
-                    router.push("/dashboard/job-tracker");
-                  } else {
-                    handleAddToTracker();
-                  }
-                }}
-                size="sm"
-                className="flex-1 sm:flex-none bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold h-9 rounded-md px-3.5 transition-all cursor-pointer flex items-center justify-center"
+            {/* Actions — vertical 3-dots menu with existing result actions only */}
+            <div className="relative self-start lg:self-auto shrink-0" data-result-actions-root>
+              <button
+                type="button"
+                aria-label="More actions"
+                onClick={() => setResultActionsMenuOpen((open) => !open)}
+                className="h-9 w-9 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer inline-flex items-center justify-center"
               >
-                <span>{trackerAdded ? "In Tracker" : "Add to Tracker"}</span>
-              </Button>
+                <MoreVertical className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              </button>
 
-              <Button
-                onClick={handleOptimizeAnother}
-                size="sm"
-                className="flex-1 sm:flex-none bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold h-9 rounded-md px-3.5 transition-all cursor-pointer flex items-center justify-center"
-              >
-                <span>Start Over</span>
-              </Button>
-
-              <Link href="/dashboard/history" className="flex-1 sm:flex-none">
-                <Button
-                  size="sm"
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold h-9 rounded-md px-3.5 flex items-center justify-center cursor-pointer"
+              {resultActionsMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-11 z-50 w-44 bg-white border border-slate-200 rounded-md shadow-lg py-1 text-xs font-medium text-slate-800"
                 >
-                  History
-                </Button>
-              </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setResultActionsMenuOpen(false);
+                      if (trackerAdded) {
+                        router.push("/dashboard/job-tracker");
+                      } else {
+                        handleAddToTracker();
+                      }
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer"
+                  >
+                    {trackerAdded ? "In Tracker" : "Add to Tracker"}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setResultActionsMenuOpen(false);
+                      handleOptimizeAnother();
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Start Over
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setResultActionsMenuOpen(false);
+                      router.push("/dashboard/history");
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer"
+                  >
+                    History
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -2222,7 +2268,7 @@ export default function DashboardPage() {
                 },
                 {
                   label: "Job Tracker",
-                  icon: Briefcase,
+                  icon: BriefcaseBusiness,
                   href: "/dashboard/job-tracker",
                 },
                 {
@@ -2894,7 +2940,7 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="h-6 w-6 rounded-md bg-teal-50 border border-teal-200/60 flex items-center justify-center text-[#087F6E]">
-                          <Briefcase className="h-3.5 w-3.5" />
+                          <BriefcaseBusiness className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                         </div>
                         <h3 className="text-xs sm:text-sm font-bold text-[#111827]">
                           Job Tracker
@@ -2953,7 +2999,7 @@ export default function DashboardPage() {
                         </>
                       ) : jobTrackerStats.latestJob ? (
                         <>
-                          <Briefcase className="h-3.5 w-3.5 text-[#087F6E] shrink-0" />
+                          <BriefcaseBusiness className="h-3.5 w-3.5 text-[#087F6E] shrink-0" strokeWidth={1.75} />
                           <span className="truncate font-medium text-slate-700">{jobTrackerStats.latestJob}</span>
                         </>
                       ) : (

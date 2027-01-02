@@ -27,6 +27,8 @@ import {
   ChevronUp,
   User as UserIcon,
   Briefcase,
+  BriefcaseBusiness,
+  CircleCheck,
   BookOpen,
   FolderGit,
   Wrench,
@@ -34,7 +36,19 @@ import {
   AlertCircle,
   Award,
   Languages,
-  Trophy
+  Trophy,
+  MoreVertical,
+  MoreHorizontal,
+  Search,
+  UploadCloud,
+  Download,
+  Eye,
+  Copy,
+  Pencil,
+  LayoutGrid,
+  List,
+  SearchCode,
+  ArrowLeft
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
@@ -180,6 +194,324 @@ function ResumesPageContent() {
   const searchParams = useSearchParams();
   const templateParam = searchParams?.get("template");
 
+  // Unified My Resumes Library state (synced with AI Apply Base Resume & Chrome extension)
+  const [allLibraryResumes, setAllLibraryResumes] = useState<any[]>([]);
+  const [baseResumeId, setBaseResumeId] = useState<string>("");
+  const [baseResumeFilename, setBaseResumeFilename] = useState<string>("");
+  const [libraryTab, setLibraryTab] = useState<"optimized" | "original">("optimized");
+  const [librarySort, setLibrarySort] = useState<"newest" | "oldest" | "score" | "updated" | "name">("newest");
+  const [libraryView, setLibraryView] = useState<"grid" | "list">("grid");
+  const [visibleCount, setVisibleCount] = useState<number>(12);
+  const [extensionConnected, setExtensionConnected] = useState<boolean>(false);
+  const [isDraggingUpload, setIsDraggingUpload] = useState<boolean>(false);
+  const [librarySearch, setLibrarySearch] = useState<string>("");
+  const [openLibraryMenuId, setOpenLibraryMenuId] = useState<string | null>(null);
+  const [previewResumeItem, setPreviewResumeItem] = useState<any | null>(null);
+  const [previewMode, setPreviewMode] = useState<"html" | "pdf">("html");
+  const [previewZoom, setPreviewZoom] = useState<number>(100);
+  const [uploadingLibraryPdf, setUploadingLibraryPdf] = useState<boolean>(false);
+  const libraryFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const closeMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("[data-resume-menu-root]")) return;
+      setOpenLibraryMenuId(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenLibraryMenuId(null);
+        setPreviewResumeItem(null);
+      }
+    };
+    document.addEventListener("mousedown", closeMenu);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", closeMenu);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/apply/profile?limit=100", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.profile?.defaultResumeId) setBaseResumeId(d.profile.defaultResumeId);
+        if (d?.profile?.baseResumeFilename) setBaseResumeFilename(d.profile.baseResumeFilename);
+        if (Array.isArray(d?.resumes)) setAllLibraryResumes(d.resumes);
+        setExtensionConnected(Boolean(d?.extensionConnected));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSetBaseResume = async (item: any) => {
+    const rawTitle = String(item.jobTitle || "Resume").trim();
+    const displayName = /\.(pdf|docx?|txt)$/i.test(rawTitle) ? rawTitle : `${rawTitle}.pdf`;
+    setBaseResumeId(item.id);
+    setBaseResumeFilename(displayName);
+    setOpenLibraryMenuId(null);
+    try {
+      const [getRes, extractRes] = await Promise.all([
+        fetch("/api/apply/profile", { cache: "no-store" }),
+        fetch(`/api/apply/profile?resumeId=${encodeURIComponent(item.id)}`, { cache: "no-store" }),
+      ]);
+      const currentData = getRes.ok ? await getRes.json() : null;
+      const extractedData = extractRes.ok ? await extractRes.json() : null;
+      const prev = currentData?.profile || {};
+      const ext = extractedData?.extracted || {};
+      const sources = prev.fieldSources || {};
+      const pick = (_key: string, prevVal: any, nextVal: any) =>
+        (prevVal && String(prevVal).trim() !== "") ? prevVal : (nextVal || "");
+
+      const mergedProfile = {
+        ...prev,
+        fullName: pick("fullName", prev.fullName, ext.fullName),
+        firstName: pick("firstName", prev.firstName, ext.firstName),
+        lastName: pick("lastName", prev.lastName, ext.lastName),
+        headline: pick("headline", prev.headline, ext.headline),
+        position: pick("position", prev.position, ext.position),
+        email: pick("email", prev.email, ext.email),
+        phone: pick("phone", prev.phone, ext.phone),
+        countryCode: pick("countryCode", prev.countryCode, ext.countryCode),
+        location: pick("location", prev.location, ext.location),
+        linkedin: pick("linkedin", prev.linkedin, ext.linkedin),
+        github: pick("github", prev.github, ext.github),
+        portfolio: pick("portfolio", prev.portfolio, ext.portfolio),
+        summary: pick("summary", prev.summary, ext.summary),
+        skills: prev.skills?.length ? prev.skills : (ext.skills || []),
+        experience: prev.experience?.length ? prev.experience : (ext.experience || []),
+        education: prev.education?.length ? prev.education : (ext.education || []),
+        projects: prev.projects?.length ? prev.projects : (ext.projects || []),
+        certifications: prev.certifications?.length ? prev.certifications : (ext.certifications || []),
+        defaultResumeId: item.id,
+        baseResumeFilename: displayName,
+      };
+      const saveRes = await fetch("/api/apply/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: mergedProfile }),
+      });
+      if (!saveRes.ok) throw new Error("Failed to sync Base Resume");
+      toast.success(`Set "${displayName}" as Base Resume (synced with AI Apply & extension).`);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not update Base Resume.");
+    }
+  };
+
+  const handleUploadLibraryPdf = async (file: File) => {
+    if (!file) return;
+    if (!/\.(pdf|docx?)$/i.test(file.name)) {
+      toast.error("Please upload a PDF or DOCX resume file.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("File is too large. Maximum supported size is 10 MB.");
+      return;
+    }
+    const isDuplicate = allLibraryResumes.some(
+      (r) => String(r.jobTitle || "").trim().toLowerCase() === file.name.trim().toLowerCase()
+    );
+    if (isDuplicate && !window.confirm(`"${file.name}" already exists in My Resumes. Upload another copy?`)) {
+      return;
+    }
+    setUploadingLibraryPdf(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const parseRes = await fetch("/api/parse-pdf", { method: "POST", body: fd });
+      const parseData = await parseRes.json();
+      if (!parseRes.ok || !parseData?.text) throw new Error(parseData?.error || "Could not read resume text.");
+      const newId = `orig_${Date.now()}`;
+      const saveRes = await fetch("/api/resumes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: newId,
+          jobTitle: file.name,
+          company: "Original Upload",
+          originalText: parseData.text,
+          optimizedText: parseData.text,
+          jobDescription: "",
+        }),
+      });
+      const saved = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok) throw new Error(saved?.error || "Failed to save resume.");
+      const record = {
+        ...(saved?.resume || saved || {
+          id: newId,
+          jobTitle: file.name,
+          company: "Original Upload",
+          originalText: parseData.text,
+          optimizedText: parseData.text,
+          jobDescription: "",
+          createdAt: new Date().toISOString(),
+        }),
+        hasOptimized: false,
+        previewText: String(parseData.text || "").slice(0, 600),
+      };
+      setAllLibraryResumes((prev) => [record, ...prev]);
+      setResumes((prev) => [record as ResumeRecord, ...prev]);
+      setLibraryTab("original");
+      toast.success(`Uploaded "${file.name}" to Original uploads.`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload resume.");
+    } finally {
+      setUploadingLibraryPdf(false);
+    }
+  };
+
+  const handleRenameLibraryResume = async (item: any) => {
+    setOpenLibraryMenuId(null);
+    const nextName = window.prompt("Rename resume:", item.jobTitle || "Untitled Resume")?.trim();
+    if (!nextName || nextName === item.jobTitle) return;
+    try {
+      const res = await fetch("/api/resumes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, jobTitle: nextName }),
+      });
+      if (!res.ok) throw new Error("Failed to rename resume.");
+      setAllLibraryResumes((prev) => prev.map((r) => (r.id === item.id ? { ...r, jobTitle: nextName } : r)));
+      setResumes((prev) => prev.map((r) => (r.id === item.id ? { ...r, jobTitle: nextName } : r)));
+      if (item.id === baseResumeId) setBaseResumeFilename(nextName);
+      toast.success("Resume renamed.");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not rename resume.");
+    }
+  };
+
+  const handleDuplicateLibraryResume = async (item: any) => {
+    setOpenLibraryMenuId(null);
+    try {
+      const newId = `dup_${Date.now()}`;
+      const copyTitle = `${item.jobTitle || "Resume"} (Copy)`;
+      const res = await fetch("/api/resumes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: newId,
+          jobTitle: copyTitle,
+          company: item.company || "General Application",
+          originalText: item.originalText || item.previewText || "",
+          optimizedText: item.optimizedText || item.previewText || "",
+          jobDescription: item.jobDescription || "",
+          scoreBefore: item.scoreBefore ?? 0,
+          scoreAfter: item.scoreAfter ?? 0,
+        }),
+      });
+      const saved = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(saved?.error || "Failed to duplicate resume.");
+      const record = {
+        ...(saved?.resume || saved || { ...item, id: newId, jobTitle: copyTitle, createdAt: new Date().toISOString() }),
+        hasOptimized: Boolean(item.hasOptimized),
+        previewText: item.previewText || "",
+      };
+      setAllLibraryResumes((prev) => [record, ...prev]);
+      toast.success(`Duplicated as "${copyTitle}".`);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not duplicate resume.");
+    }
+  };
+
+  const handleDownloadLibraryDocx = async (item: any) => {
+    setOpenLibraryMenuId(null);
+    try {
+      const full = await fetchFullResumeItem(item);
+      const text = full.optimizedText || full.originalText || full.previewText || "";
+      if (!text.trim()) {
+        toast.error("No resume text available to export.");
+        return;
+      }
+      const rawTitle = String(full.jobTitle || "Resume").replace(/\.(pdf|docx?)$/i, "").trim();
+      const res = await fetch("/api/export/docx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, title: rawTitle }),
+      });
+      if (!res.ok) throw new Error("DOCX export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${rawTitle}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not download DOCX.");
+    }
+  };
+
+  const handleRequestDeleteLibraryResume = (item: any) => {
+    setOpenLibraryMenuId(null);
+    if (item.id === baseResumeId) {
+      if (!window.confirm(`"${item.jobTitle || "This resume"}" is currently your active Base Resume. Deleting it will clear it from AI Apply until you pick a replacement. Continue?`)) {
+        return;
+      }
+    }
+    setDeleteTargetResume(item as ResumeRecord);
+  };
+
+  const handleDownloadLibraryPdf = async (item: any) => {
+    setOpenLibraryMenuId(null);
+    try {
+      const res = await fetch(`/api/apply/resume-file?resumeId=${encodeURIComponent(item.id)}&download=1`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error || `PDF download failed (${res.status})`);
+      }
+      const filename =
+        res.headers.get("X-RoleFuse-Filename") ||
+        `${String(item.jobTitle || "Resume").replace(/\.(pdf|docx?)$/i, "").trim()}.pdf`;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not download PDF.");
+    }
+  };
+
+  const fetchFullResumeItem = async (item: any) => {
+    const localFull = resumes.find((r) => r.id === item.id);
+    if (localFull && (localFull.optimizedText || localFull.originalText)) {
+      return { ...item, ...localFull };
+    }
+    try {
+      const res = await fetch(`/api/apply/profile?resumeId=${encodeURIComponent(item.id)}&raw=1`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.resume) return { ...item, ...data.resume };
+      }
+    } catch {}
+    return item;
+  };
+
+  const handleViewLibraryPdf = async (item: any) => {
+    setOpenLibraryMenuId(null);
+    setPreviewMode("html");
+    setPreviewZoom(100);
+    setPreviewResumeItem(item);
+    const full = await fetchFullResumeItem(item);
+    setPreviewResumeItem((prev: any) => (prev?.id === item.id ? full : prev));
+  };
+
+  const handleEditLibraryResume = async (item: any) => {
+    setOpenLibraryMenuId(null);
+    const full = await fetchFullResumeItem(item);
+    handleOpenEditor({
+      ...full,
+      originalText: full.originalText || full.previewText || "",
+      optimizedText: full.optimizedText || full.previewText || "",
+    } as ResumeRecord);
+  };
+
   // Accordion collapsibles state in left column of Editor
   const [collapsibles, setCollapsibles] = useState({
     personal: true,
@@ -260,8 +592,9 @@ function ResumesPageContent() {
           logger.error("Failed to query resumes from Supabase", dbError);
           toast.error("Could not load resumes.");
         } else if (dbData) {
+          const allArr = Array.isArray(dbData) ? dbData : [];
           // Strictly standalone resumes (manually created or added to resumes library)
-          const cleanResumes = (Array.isArray(dbData) ? dbData : []).filter(
+          const cleanResumes = allArr.filter(
             (r: any) => !r.jobDescription || r.jobDescription.trim() === ""
           );
 
@@ -920,6 +1253,7 @@ function ResumesPageContent() {
         }
         return next;
       });
+      setAllLibraryResumes(prev => prev.filter(r => r.id !== recordId));
     } catch (err: any) {
       toast.error(err.message || "Failed to delete resume record.");
     } finally {
@@ -1368,7 +1702,7 @@ function ResumesPageContent() {
   const maxLimit = activePlan === "free" ? 2 : activePlan === "premium" ? 20 : activePlan === "promax" ? 40 : 40;
 
   return (
-    <div className="flex flex-col min-h-screen bg-transparent text-[#111827] font-sans select-text">
+    <div className="no-glow flex flex-col min-h-screen bg-transparent text-[#111827] font-sans select-text">
       
       {/* Dynamic View: LIST VIEW OR EDITOR VIEW */}
       {!editingResume ? (
@@ -1383,33 +1717,516 @@ function ResumesPageContent() {
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div className="max-w-2xl">
                   <h1 className="text-2xl sm:text-3xl font-semibold text-slate-800 tracking-[-0.02em] flex items-center gap-2 select-none">
-                    Resume Builder &amp; Saved Resumes
+                    My Resumes
                   </h1>
                   <p className="text-sm text-slate-500 font-normal mt-1 tabular-nums line-clamp-2">
-                    Build an ATS-ready resume from scratch or edit your saved versions. ({resumes.length} / {maxLimit})
+                    Manage your original resumes, AI-optimized versions, or create and edit resumes in one place. ({allLibraryResumes.length})
                   </p>
                 </div>
 
-                <Button
-                  onClick={() => handleCreateNewResume()}
-                  disabled={actionLoading === "create" || resumes.length >= maxLimit}
-                  className="bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white font-semibold h-10 text-xs rounded-xl px-5 flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  {actionLoading === "create" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  New Resume
-                </Button>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={libraryFileInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleUploadLibraryPdf(f);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={uploadingLibraryPdf}
+                    onClick={() => libraryFileInputRef.current?.click()}
+                    className="h-9 text-xs font-semibold rounded-md px-4 border-slate-300 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {uploadingLibraryPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-4 w-4 text-[#087F6E]" strokeWidth={1.75} />}
+                    Upload PDF
+                  </Button>
+                  <Button
+                    onClick={() => handleCreateNewResume()}
+                    disabled={actionLoading === "create" || resumes.length >= maxLimit}
+                    className="bg-gradient-to-r from-teal-700 via-teal-600 to-teal-500 hover:from-teal-800 hover:to-teal-600 text-white font-semibold h-9 text-xs rounded-md px-4 flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    {actionLoading === "create" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4" strokeWidth={1.75} />
+                    )}
+                    New Resume
+                  </Button>
+                </div>
               </div>
 
               <HeroOfferBanner variant="resumes" />
 
-              {/* Grid display options */}
+              {/* Unified My Resumes Library (exact same logic & UI/UX as AI Apply My Resumes) */}
+              {!loading && (() => {
+                const optimizedList = allLibraryResumes.filter((r: any) => Boolean(r.hasOptimized));
+                const originalList = allLibraryResumes.filter((r: any) => !r.hasOptimized);
+                const sourceList = libraryTab === "optimized" ? optimizedList : originalList;
+                const sortedList = sourceList
+                  .filter((r: any) => {
+                    if (!librarySearch.trim()) return true;
+                    const q = librarySearch.toLowerCase();
+                    return (
+                      String(r.jobTitle || "").toLowerCase().includes(q) ||
+                      String(r.company || "").toLowerCase().includes(q)
+                    );
+                  })
+                  .sort((a: any, b: any) => {
+                    if (librarySort === "score") return (b.scoreAfter || 0) - (a.scoreAfter || 0);
+                    if (librarySort === "oldest") return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+                    if (librarySort === "updated") return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+                    if (librarySort === "name") return String(a.jobTitle || "").localeCompare(String(b.jobTitle || ""));
+                    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+                  });
+                const activeList = sortedList.slice(0, visibleCount);
+                const hasMore = sortedList.length > visibleCount;
+                const baseItem = allLibraryResumes.find((r: any) => r.id === baseResumeId) || originalList[0] || optimizedList[0];
+
+                return (
+                  <div className="space-y-4">
+                    {/* Base Resume Rectangle Box */}
+                    {baseItem && (() => {
+                      const baseFileLabel = baseResumeFilename || baseItem.jobTitle || "Resume.pdf";
+                      const isBaseDocx = /\.docx?$/i.test(String(baseFileLabel));
+                      const baseMenuOpen = openLibraryMenuId === "__base__";
+                      return (
+                      <div className="relative bg-white border !border-slate-200 rounded-md px-4 py-3 flex items-center justify-between gap-3 overflow-visible">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-11 w-9 rounded-sm bg-white border border-slate-200 flex items-center justify-center relative shrink-0">
+                            <FileText className="h-5 w-5 text-slate-500" strokeWidth={1.75} />
+                            <span
+                              className={`absolute -bottom-1 -left-1 px-1 rounded-sm text-white font-bold leading-tight ${
+                                isBaseDocx ? "bg-sky-700 text-[7px]" : "bg-red-600 text-[8px]"
+                              }`}
+                            >
+                              {isBaseDocx ? "DOCX" : "PDF"}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#087F6E]">Base Resume</div>
+                            <div className="text-sm font-bold text-slate-900 truncate">
+                              {baseFileLabel}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Used by RoleFuse AI Apply for job applications
+                              {baseItem.createdAt ? ` · Uploaded ${formatDate(baseItem.createdAt)}` : ""}
+                              {" · "}
+                              <span className={extensionConnected ? "text-emerald-700 font-semibold" : "text-amber-700 font-medium"}>
+                                Extension {extensionConnected ? "Connected" : "Coming soon"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="relative shrink-0" data-resume-menu-root>
+                          <button
+                            type="button"
+                            aria-label="Base resume actions"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenLibraryMenuId(baseMenuOpen ? null : "__base__");
+                            }}
+                            className="h-8 w-8 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                          </button>
+
+                          {baseMenuOpen && (
+                            <div
+                              role="menu"
+                              className="absolute right-0 top-10 z-50 w-44 bg-white border border-slate-200 rounded-md shadow-lg py-1 text-xs font-medium text-slate-800"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenLibraryMenuId(null);
+                                  handleViewLibraryPdf(baseItem);
+                                }}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer flex items-center gap-2"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500 shrink-0" strokeWidth={1.75} />
+                                <span>Preview</span>
+                              </button>
+                              <Link
+                                href="/dashboard"
+                                role="menuitem"
+                                onClick={() => setOpenLibraryMenuId(null)}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer flex items-center gap-2"
+                              >
+                                <BriefcaseBusiness className="h-3.5 w-3.5 text-[#087F6E] shrink-0" strokeWidth={1.75} />
+                                <span>Optimize for Job</span>
+                              </Link>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenLibraryMenuId(null);
+                                  handleOpenEditor(baseItem as ResumeRecord);
+                                }}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer flex items-center gap-2"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 text-slate-500 shrink-0" strokeWidth={1.75} />
+                                <span>Edit</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      );
+                    })()}
+
+                    {/* 2 Tabs: Optimized resumes & Original uploads (matches screenshot) */}
+                    <div className="flex flex-wrap items-center gap-6 border-b border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setLibraryTab("optimized")}
+                        className={`pb-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+                          libraryTab === "optimized"
+                            ? "border-[#087F6E] text-[#087F6E]"
+                            : "border-transparent text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        Optimized resumes
+                        <span className="ml-1.5 px-1.5 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600">
+                          {optimizedList.length}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLibraryTab("original")}
+                        className={`pb-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+                          libraryTab === "original"
+                            ? "border-[#087F6E] text-[#087F6E]"
+                            : "border-transparent text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        Original uploads
+                        <span className="ml-1.5 px-1.5 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600">
+                          {originalList.length}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Search Bar + Sort Dropdown */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-between gap-2.5">
+                      <div className="relative w-full sm:w-80 md:w-96">
+                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={librarySearch}
+                          onChange={(e) => setLibrarySearch(e.target.value)}
+                          placeholder={
+                            libraryTab === "original"
+                              ? "Search by file name"
+                              : "Search by job title, company or resume"
+                          }
+                          className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <select
+                          value={librarySort}
+                          onChange={(e) => setLibrarySort(e.target.value as any)}
+                          className="h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+                          aria-label="Sort resumes"
+                        >
+                          <option value="newest">Newest first</option>
+                          <option value="oldest">Oldest first</option>
+                          <option value="score">Highest ATS match</option>
+                          <option value="updated">Recently updated</option>
+                          <option value="name">Name A–Z</option>
+                        </select>
+                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setLibraryView("grid")}
+                            className={`h-8 w-8 rounded-md flex items-center justify-center cursor-pointer ${libraryView === "grid" ? "bg-teal-50 text-[#087F6E]" : "text-slate-500"}`}
+                            aria-label="Grid view"
+                          >
+                            <LayoutGrid className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLibraryView("list")}
+                            className={`h-8 w-8 rounded-md flex items-center justify-center cursor-pointer ${libraryView === "list" ? "bg-teal-50 text-[#087F6E]" : "text-slate-500"}`}
+                            aria-label="List view"
+                          >
+                            <List className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 4-boxes (Grid) = Resume preview cards | 3-lines (List) = Horizontal PDF rows */}
+                    {libraryView === "grid" ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-visible">
+                        {activeList.map((item: any) => {
+                          const isBase = item.id === baseResumeId;
+                          const menuOpen = openLibraryMenuId === item.id;
+                          const previewText = String(item.previewText || item.optimizedText || item.originalText || "").slice(0, 500);
+                          return (
+                            <div
+                              key={item.id}
+                              className="relative flex flex-col justify-between bg-white border !border-slate-200 rounded-xl p-4 overflow-visible"
+                            >
+                              <div
+                                className="rounded-lg bg-slate-50 border border-slate-100 h-36 p-3 mb-3 overflow-hidden cursor-pointer flex items-start justify-center"
+                                onClick={() => handleViewLibraryPdf(item)}
+                              >
+                                <div className="w-[72%] bg-white border border-slate-200 rounded-xs p-2 text-[5.5px] leading-[1.35] text-slate-600 whitespace-pre-wrap overflow-hidden h-full">
+                                  {previewText || "Optimized Resume Preview"}
+                                </div>
+                              </div>
+
+                              <div className="flex items-start justify-between gap-2">
+                                <div
+                                  className="min-w-0 flex-1 cursor-pointer"
+                                  onClick={() => handleViewLibraryPdf(item)}
+                                >
+                                  <h3
+                                    className="text-sm font-semibold text-slate-900 line-clamp-2 leading-snug"
+                                    title={item.jobTitle || "Optimized Resume"}
+                                  >
+                                    {item.jobTitle || "Optimized Resume"}
+                                  </h3>
+                                  <p
+                                    className="text-xs text-slate-500 truncate mt-0.5"
+                                    title={item.company || "Tailored for job"}
+                                  >
+                                    {item.company || "Tailored for job"}
+                                  </p>
+                                </div>
+
+                                <div className="relative shrink-0" data-resume-menu-root>
+                                  <button
+                                    type="button"
+                                    aria-label="Resume actions"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setOpenLibraryMenuId(menuOpen ? null : item.id);
+                                    }}
+                                    className="h-7 w-7 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                                  >
+                                    <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                                  </button>
+
+                                  {menuOpen && (
+                                    <div
+                                      role="menu"
+                                      className="absolute right-0 top-10 z-50 w-44 bg-white border border-slate-200 rounded-md shadow-xl py-1 text-xs font-medium text-slate-800"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <button type="button" onClick={() => handleViewLibraryPdf(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">View</button>
+                                      <button type="button" onClick={() => handleEditLibraryResume(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">Edit</button>
+                                      <button type="button" onClick={() => handleSetBaseResume(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">Set as Base Resume</button>
+                                      <button type="button" onClick={() => handleDownloadLibraryPdf(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">Download PDF</button>
+                                      <button type="button" onClick={() => handleRequestDeleteLibraryResume(item)} className="w-full text-left px-3 py-2 text-red-600 hover:bg-red-50 cursor-pointer">Delete</button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-slate-100 text-xs">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {libraryTab === "original" ? (
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 shrink-0">
+                                      <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                      Original
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#087F6E] shrink-0">
+                                      <CircleCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                      Optimized
+                                    </span>
+                                  )}
+                                  {isBase && (
+                                    <span className="text-xs font-medium text-[#087F6E] shrink-0">Base Resume</span>
+                                  )}
+                                  <span className="text-[11px] text-slate-400 truncate tabular-nums">
+                                    {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ""}
+                                  </span>
+                                </div>
+                                {typeof item.scoreAfter === "number" && item.scoreAfter > 0 && (
+                                  <span className="text-xs font-semibold text-[#087F6E] tabular-nums shrink-0">
+                                    {item.scoreAfter}%
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {activeList.length === 0 && (
+                          <div className="col-span-full py-8 text-center text-xs text-slate-500 bg-white rounded-md border border-slate-200">
+                            No optimized resumes match your search yet.
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                    /* Exact horizontal PDF rows matching screenshot (clean neutral border, no teal outline on first PDF) */
+                    <div className="flex flex-col gap-2.5 overflow-visible">
+                      {activeList.map((item: any) => {
+                        const isBase = item.id === baseResumeId;
+                        const menuOpen = openLibraryMenuId === item.id;
+                        return (
+                          <div
+                            key={item.id}
+                            className="relative bg-white rounded-md px-4 py-3 border !border-slate-200 transition-all flex items-center justify-between gap-3 overflow-visible"
+                          >
+                            <div
+                              className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                              onClick={() => handleViewLibraryPdf(item)}
+                            >
+                              <div className="h-10 w-8 rounded-sm bg-slate-100 border border-slate-200 flex items-center justify-center relative shrink-0">
+                                <FileText className="h-4 w-4 text-slate-500" strokeWidth={1.75} />
+                                {(() => {
+                                  const isItemDocx = /\.docx?$/i.test(String(item.jobTitle || item.filename || ""));
+                                  return (
+                                    <span
+                                      className={`absolute -bottom-1 -left-1 px-1 py-0.2 rounded-sm text-white font-bold leading-tight ${
+                                        isItemDocx ? "bg-sky-700 text-[6.5px]" : "bg-red-600 text-[7.5px]"
+                                      }`}
+                                    >
+                                      {isItemDocx ? "DOCX" : "PDF"}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                                  <span
+                                    className="text-sm font-semibold text-slate-900 truncate"
+                                    title={item.jobTitle || "Untitled Resume"}
+                                  >
+                                    {item.jobTitle || "Untitled Resume"}
+                                  </span>
+                                  {libraryTab === "original" ? (
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 shrink-0">
+                                      <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                      Original
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#087F6E] shrink-0">
+                                      <CircleCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                      Optimized
+                                    </span>
+                                  )}
+                                  {isBase && (
+                                    <span className="text-xs font-medium text-[#087F6E] shrink-0">
+                                      Base Resume
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
+                                  {item.createdAt && (
+                                    <span className="text-[11px] tabular-nums">{new Date(item.createdAt).toLocaleDateString()}</span>
+                                  )}
+                                  {item.company && item.company !== "Uploaded Resume" && (
+                                    <span className="truncate">&bull; {item.company}</span>
+                                  )}
+                                  {typeof item.scoreAfter === "number" && item.scoreAfter > 0 && (
+                                    <span className="font-semibold text-[#087F6E] tabular-nums">&bull; {item.scoreAfter}%</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="relative shrink-0" data-resume-menu-root>
+                              <button
+                                type="button"
+                                aria-label="Resume actions"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenLibraryMenuId(menuOpen ? null : item.id);
+                                }}
+                                className="h-7 w-7 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                              >
+                                <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                              </button>
+
+                              {menuOpen && (
+                                <div
+                                  role="menu"
+                                  className="absolute right-0 top-10 z-50 w-44 bg-white border border-slate-200 rounded-md shadow-xl py-1 text-xs font-medium text-slate-800"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button type="button" onClick={() => handleViewLibraryPdf(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">View</button>
+                                  <button type="button" onClick={() => handleEditLibraryResume(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">Edit</button>
+                                  <button type="button" onClick={() => handleSetBaseResume(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">Set as Base Resume</button>
+                                  <button type="button" onClick={() => handleDownloadLibraryPdf(item)} className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer">Download PDF</button>
+                                  <button type="button" onClick={() => handleRequestDeleteLibraryResume(item)} className="w-full text-left px-3 py-2 text-red-600 hover:bg-red-50 cursor-pointer">Delete</button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {activeList.length === 0 && (
+                        <div className="py-8 text-center text-xs text-slate-500 bg-white rounded-md border border-slate-200">
+                          No {libraryTab === "optimized" ? "optimized resumes" : "original uploads"} match your search yet.
+                        </div>
+                      )}
+                    </div>
+                    )}
+
+                    {/* Load More Pagination */}
+                    {hasMore && (
+                      <div className="flex justify-center pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setVisibleCount((prev) => prev + 12)}
+                          className="h-9 px-5 text-xs font-semibold cursor-pointer"
+                        >
+                          Load more ({sortedList.length - visibleCount} remaining)
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Drag-and-Drop PDF/DOCX Upload Area (Original uploads tab) */}
+                    {libraryTab === "original" && (
+                      <button
+                        type="button"
+                        disabled={uploadingLibraryPdf}
+                        onClick={() => libraryFileInputRef.current?.click()}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDraggingUpload(true);
+                        }}
+                        onDragLeave={() => setIsDraggingUpload(false)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setIsDraggingUpload(false);
+                          const f = e.dataTransfer.files?.[0];
+                          if (f) handleUploadLibraryPdf(f);
+                        }}
+                        className={`w-full border-2 border-dashed border-[#087F6E] rounded-xl p-6 text-center transition-colors cursor-pointer space-y-1 ${
+                          isDraggingUpload ? "bg-teal-50/70" : "bg-white"
+                        }`}
+                      >
+                        <UploadCloud className="h-5 w-5 text-[#087F6E] mx-auto" />
+                        <div className="text-xs font-bold text-slate-800">
+                          {uploadingLibraryPdf ? "Uploading & extracting resume..." : <>Drop a PDF or DOCX here, or <span className="text-[#087F6E]">browse</span></>}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Supports PDF &amp; DOCX up to 10 MB. Text-based PDFs work best so AI can read them accurately.
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Show skeleton while loading, or ATS template empty state only when user has zero resumes */}
               {loading ? (
                 <ResumesGridSkeleton />
-              ) : resumes.length === 0 ? (
+              ) : allLibraryResumes.length === 0 && resumes.length === 0 ? (
                 
                 /* Empty state listing with visual ATS template cards */
                 <div className="space-y-8">
@@ -1518,92 +2335,7 @@ function ResumesPageContent() {
                   </div>
                 </div>
 
-              ) : (
-
-                /* Cards listing dashboard grid (Image 1) */
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-                  
-                  {resumes.map((resume) => {
-                    const parsedData = parseResumeText(resume.optimizedText || resume.originalText);
-                    const completionScore = calculateCompleteness(parsedData);
-                    const isDeleting = actionLoading === `delete-${resume.id}`;
-
-                    return (
-                      <Card
-                        key={resume.id}
-                        className="group relative border border-[#DCE7E9] bg-white hover:border-[#087F6E]/40 hover:shadow-md cursor-pointer overflow-hidden transition-all duration-200 rounded-2xl shadow-xs flex flex-col justify-between"
-                      >
-                        <CardContent className="p-5 flex flex-col justify-between h-full min-h-[160px] space-y-4">
-                          
-                          <div className="flex justify-between items-start gap-4">
-                            <div className="space-y-1 min-w-0">
-                              <h3 className="font-bold text-base text-[#111827] truncate max-w-[180px]">
-                                {(resume.jobTitle && resume.jobTitle !== "Untitled Resume")
-                                  ? resume.jobTitle
-                                  : (parsedData.name ? `${parsedData.name}'s Resume` : "Untitled Resume")}
-                              </h3>
-                              {parsedData.name && (
-                                <p className="text-[11px] font-semibold text-[#087F6E] truncate max-w-[180px]">
-                                  {parsedData.name}
-                                </p>
-                              )}
-                              <p className="text-[11px] text-[#526176] font-medium select-none">
-                                Edited {formatDate(resume.createdAt)}
-                              </p>
-                            </div>
-                            
-                            {/* Circular completeness badge */}
-                            <div className="relative h-9 w-9 rounded-full bg-[#E5F8F5] flex items-center justify-center border border-[#D4F3EF] text-[10px] font-black text-[#087F6E] select-none">
-                              {completionScore}%
-                            </div>
-                          </div>
-
-                          {/* Card controls footer - Edit & Delete only */}
-                          <div className="flex gap-2 items-center pt-2 border-t border-[#DCE7E9]">
-                            <Button
-                              onClick={() => handleOpenEditor(resume)}
-                              variant="ghost"
-                              className="flex-1 bg-[#F5FAFA] hover:bg-[#087F6E] text-[#111827] hover:text-white border border-[#DCE7E9] rounded-md h-8 text-[11px] font-bold gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                              <span>Edit</span>
-                            </Button>
-                            <Button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteTargetResume(resume);
-                              }}
-                              disabled={isDeleting}
-                              variant="ghost"
-                              className="h-8 w-8 p-0 rounded-md hover:bg-rose-50 text-[#526176] hover:text-rose-600 border border-[#DCE7E9] cursor-pointer"
-                              title="Remove resume"
-                            >
-                              {isDeleting ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                          </div>
-
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-
-                  {/* Dashed placeholder template card */}
-                  {resumes.length < maxLimit && (
-                    <div
-                      onClick={() => handleCreateNewResume()}
-                      className="border border-dashed border-slate-300 bg-white hover:bg-slate-50 hover:border-[#0d6e5a] rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 min-h-[160px] select-none shadow-sm"
-                    >
-                      <Plus className="h-7 w-7 text-slate-400 group-hover:text-[#0d6e5a] mb-2" />
-                      <span className="font-bold text-xs text-slate-600">New Resume</span>
-                    </div>
-                  )}
-
-                </div>
-              )}
+              ) : null}
             </ScrollFadeIn>
           </main>
         </>
@@ -1615,7 +2347,16 @@ function ResumesPageContent() {
           
           {/* Header Row */}
           <header className="border-b border-slate-200 bg-white px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between z-10 shrink-0">
-            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setEditingResume(null)}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+                aria-label="Back to My Resumes"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>My Resumes</span>
+              </button>
               <div className="flex items-center gap-1.5 min-w-0">
                 {isTitleEditing ? (
                   <div className="flex items-center gap-1.5">
@@ -1644,16 +2385,6 @@ function ResumesPageContent() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-              {/* Rectangle Button: Optimize Against Job connects to Optimize Dashboard */}
-              <Button
-                type="button"
-                onClick={() => handleOptimizeAgainstJob(editorData || editingResume)}
-                className="h-8 px-4 font-bold text-xs rounded-md bg-[#087F6E] hover:bg-[#065F53] text-white flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
-              >
-                <GeminiIcon className="h-3.5 w-3.5 text-white" />
-                <span>Optimize Against Job</span>
-              </Button>
-
               <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 sm:px-3 py-1 rounded-md">
                 <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                 <span>Auto-saved</span>
@@ -2607,6 +3338,317 @@ function ResumesPageContent() {
 
         </div>
       )}
+      {/* IN-WEBSITE PDF PREVIEW MODAL */}
+      {previewResumeItem && (
+        <div
+          className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setPreviewResumeItem(null)}
+        >
+          <div
+            className="w-full max-w-5xl h-[88vh] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50">
+              <div className="min-w-0 flex items-center gap-2">
+                <FileText className="h-4 w-4 text-[#087F6E] shrink-0" />
+                <span className="text-sm font-bold text-slate-900 truncate">
+                  {previewResumeItem.jobTitle || "Resume Preview"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {/* Preview (all users) vs PDF Preview (Pro Max only) */}
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("html")}
+                    className={`h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
+                      previewMode === "html" ? "bg-teal-50 text-[#087F6E]" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("pdf")}
+                    className={`h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
+                      previewMode === "pdf" ? "bg-teal-50 text-[#087F6E]" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    PDF Preview{activePlan !== "promax" ? " · MAX" : ""}
+                  </button>
+                </div>
+                {/* Zoom Controls (− 100% +) */}
+                {previewMode === "html" && (
+                  <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white h-8 px-1 gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom((z) => Math.max(50, z - 10))}
+                      disabled={previewZoom <= 50}
+                      className="h-6 w-6 rounded flex items-center justify-center text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                      aria-label="Zoom out"
+                    >
+                      &minus;
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom(100)}
+                      className="h-6 min-w-[44px] px-1.5 rounded text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer tabular-nums"
+                      title="Reset zoom to 100%"
+                    >
+                      {previewZoom}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom((z) => Math.min(200, z + 10))}
+                      disabled={previewZoom >= 200}
+                      className="h-6 w-6 rounded flex items-center justify-center text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                      aria-label="Zoom in"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const target = previewResumeItem;
+                    setPreviewResumeItem(null);
+                    handleEditLibraryResume(target);
+                  }}
+                  className="h-8 px-3 text-xs font-semibold cursor-pointer"
+                >
+                  <Edit3 className="h-3.5 w-3.5 mr-1" />
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleDownloadLibraryPdf(previewResumeItem)}
+                  className="h-8 px-3 text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 mr-1" />
+                  Download
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPreviewResumeItem(null)}
+                  className="h-8 px-3 text-xs font-semibold text-slate-600 cursor-pointer"
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+            {previewMode === "html" ? (
+              <div className="flex-1 overflow-auto bg-slate-100 p-4 sm:p-6">
+                {(() => {
+                  const fullRec = resumes.find((r) => r.id === previewResumeItem.id);
+                  const raw = String(
+                    fullRec?.optimizedText ||
+                    fullRec?.originalText ||
+                    previewResumeItem.optimizedText ||
+                    previewResumeItem.originalText ||
+                    previewResumeItem.previewText ||
+                    ""
+                  ).trim();
+                  const parsed = parseResumeText(raw);
+                  const contacts = [
+                    parsed.phone,
+                    parsed.email,
+                    parsed.linkedin,
+                    parsed.github,
+                    parsed.website,
+                  ].filter(Boolean);
+
+                  return (
+                    <div
+                      className="w-full max-w-[820px] mx-auto bg-white shadow-md border border-slate-200 px-8 sm:px-11 py-8 sm:py-10 text-black text-[12px] leading-[1.45]"
+                      style={{
+                        fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif",
+                        zoom: previewZoom / 100,
+                      }}
+                    >
+                      {/* Centered Name & Contact Header (matches attached ATS PDF) */}
+                      <div className="text-center mb-4">
+                        <h1 className="text-[24px] font-normal tracking-wide uppercase" style={{ fontVariant: "small-caps" }}>
+                          {parsed.name || previewResumeItem.jobTitle || "Resume"}
+                        </h1>
+                        {parsed.location && (
+                          <div className="text-[12px] font-semibold mt-0.5">{parsed.location}</div>
+                        )}
+                        {contacts.length > 0 && (
+                          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] mt-1.5 text-black">
+                            {contacts.map((c, idx) => (
+                              <span key={idx}>{c}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Summary */}
+                      {parsed.summary && (
+                        <section className="mb-3.5">
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Summary</h2>
+                          <p className="text-[11.5px] leading-[1.42] text-justify">{parsed.summary}</p>
+                        </section>
+                      )}
+
+                      {/* Skills */}
+                      {parsed.skills.length > 0 && (
+                        <section className="mb-3.5">
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Skills</h2>
+                          <div className="space-y-0.5 text-[11.5px]">
+                            {parsed.skills.map((s) => (
+                              <div key={s.id}>
+                                {s.category && <strong>{s.category}: </strong>}
+                                <span>{s.list.join(", ")}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Experience */}
+                      {parsed.experience.length > 0 && (
+                        <section className="mb-3.5">
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Experience</h2>
+                          <div className="space-y-2.5">
+                            {parsed.experience.map((exp) => (
+                              <div key={exp.id}>
+                                <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                                  <strong className="font-bold">{exp.title}</strong>
+                                  <span className="font-bold shrink-0">{exp.date}</span>
+                                </div>
+                                {exp.company && (
+                                  <div className="italic text-[11px] mb-1">{exp.company}</div>
+                                )}
+                                {exp.bullets.length > 0 && (
+                                  <ul className="list-disc pl-5 space-y-0.5 text-[11.5px]">
+                                    {exp.bullets.filter(Boolean).map((b, i) => (
+                                      <li key={i}>{b}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Projects */}
+                      {parsed.projects.length > 0 && (
+                        <section className="mb-3.5">
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Projects</h2>
+                          <div className="space-y-2.5">
+                            {parsed.projects.map((proj) => (
+                              <div key={proj.id}>
+                                <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                                  <div>
+                                    <strong>{proj.name}</strong>
+                                    {proj.techStack && <span> &mdash; {proj.techStack}</span>}
+                                  </div>
+                                  {proj.date && <span className="font-bold shrink-0">{proj.date}</span>}
+                                </div>
+                                {proj.bullets.length > 0 && (
+                                  <ul className="list-disc pl-5 space-y-0.5 text-[11.5px] mt-0.5">
+                                    {proj.bullets.filter(Boolean).map((b, i) => (
+                                      <li key={i}>{b}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Certifications / Awards */}
+                      {parsed.certifications.length > 0 && (
+                        <section className="mb-3.5">
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Awards &amp; Certifications</h2>
+                          <ul className="list-disc pl-5 space-y-0.5 text-[11.5px]">
+                            {parsed.certifications.map((c, idx) => (
+                              <li key={idx}>{c}</li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
+
+                      {/* Education */}
+                      {parsed.education.length > 0 && (
+                        <section className="mb-3.5">
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Education</h2>
+                          <div className="space-y-1.5 text-[11.5px]">
+                            {parsed.education.map((ed) => (
+                              <div key={ed.id}>
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <strong>{ed.degree}{ed.field ? ` in ${ed.field}` : ""}</strong>
+                                  {ed.date && <span className="font-bold shrink-0">{ed.date}</span>}
+                                </div>
+                                <div className="flex items-baseline justify-between gap-2 italic text-[11px]">
+                                  <span>{ed.school}</span>
+                                  {ed.gpa && <span>GPA: {ed.gpa}</span>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Languages */}
+                      {parsed.languages.length > 0 && (
+                        <section>
+                          <h2 className="text-[13px] font-bold border-b border-black pb-0.5 mb-1.5">Languages</h2>
+                          <ul className="list-disc pl-5 space-y-0.5 text-[11.5px]">
+                            {parsed.languages.map((lang, idx) => (
+                              <li key={idx}>{lang}</li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
+
+                      {/* Fallback if raw text had non-standard headings */}
+                      {!parsed.summary && parsed.experience.length === 0 && parsed.projects.length === 0 && raw && (
+                        <pre className="whitespace-pre-wrap text-[11.5px] leading-[1.45]" style={{ fontFamily: "'Times New Roman', Times, serif" }}>
+                          {raw}
+                        </pre>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : activePlan === "promax" ? (
+              <iframe
+                src={`/api/apply/resume-file?resumeId=${encodeURIComponent(previewResumeItem.id)}`}
+                title={previewResumeItem.jobTitle || "Resume PDF Preview"}
+                className="flex-1 w-full bg-slate-100 border-0"
+              />
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 p-8 text-center space-y-3">
+                <div className="h-12 w-12 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <h3 className="text-base font-bold text-slate-900">PDF Preview is a Pro Max feature</h3>
+                <p className="text-xs text-slate-600 max-w-sm">
+                  Use Live HTML Preview for free, or upgrade to <strong>Pro Max</strong> for embedded A4 PDF preview.
+                </p>
+                <Link
+                  href="/dashboard/pricing"
+                  onClick={() => setPreviewResumeItem(null)}
+                  className="inline-flex items-center h-9 px-4 rounded-lg bg-[#087F6E] hover:bg-[#065F53] text-white text-xs font-bold"
+                >
+                  Upgrade to Pro Max
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* CENTERED DELETE RESUME CONFIRMATION POPUP MODAL (Like in History) */}
       {deleteTargetResume && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">

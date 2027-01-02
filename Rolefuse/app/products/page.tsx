@@ -12,7 +12,7 @@ import {
   Sparkles,
   Search,
   FileText,
-  Briefcase,
+  BriefcaseBusiness,
   History,
   CheckCircle2,
   ArrowRight,
@@ -234,7 +234,7 @@ export default function ProductsPage() {
       name: "Job Application Tracker",
       tagline: "Organize your job search with a visual Kanban pipeline and interview timeline",
       badge: "Workflow Tool",
-      icon: <Briefcase className="h-6 w-6 text-[#087F6E]" />,
+      icon: <BriefcaseBusiness className="h-6 w-6 text-[#087F6E]" strokeWidth={1.75} />,
       badgeColor: "bg-teal-50 text-[#087F6E] border-teal-200",
       description:
         "Stay organized throughout your job search. Track applications across Applied, Screening, Interview, Offer, and Rejected stages. Record salary ranges, interview dates, and custom notes in one unified workspace.",
@@ -498,7 +498,7 @@ export default function ProductsPage() {
 
                   <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-1 shadow-2xs">
                     <div className="flex items-center gap-2 font-bold text-xs text-slate-900">
-                      <Briefcase className="h-4 w-4 text-[#087F6E] shrink-0" />
+                      <BriefcaseBusiness className="h-4 w-4 text-[#087F6E] shrink-0" strokeWidth={1.75} />
                       <span>Application Tracker</span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">

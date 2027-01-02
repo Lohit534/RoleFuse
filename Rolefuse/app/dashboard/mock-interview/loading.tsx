@@ -1,6 +1,3 @@
-import { MockInterviewSkeleton } from "@/components/SkeletonShimmer";
-
-export default function MockInterviewLoading() {
-  return <MockInterviewSkeleton />;
+export default function Loading() {
+  return null;
 }
-

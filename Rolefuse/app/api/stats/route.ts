@@ -23,7 +23,7 @@ export async function GET() {
     const { count: optimizationCount, error: optErr } = await admin
       .from("Resume")
       .select("id", { count: "exact", head: true })
-      .not("jobTitle", "in", '("SUPPORT_TICKET","USER_FEEDBACK","ADMIN_BROADCAST","OFFER_CLAIM")');
+      .not("jobTitle", "in", '("SUPPORT_TICKET","USER_FEEDBACK","ADMIN_BROADCAST","OFFER_CLAIM","__APPLY_PROFILE__","__APPLY_JOBS__")');
 
     if (optErr) {
       console.error("[api/stats] optimization count error:", optErr.message);

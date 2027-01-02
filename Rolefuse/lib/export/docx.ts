@@ -33,7 +33,7 @@ function twoCol(
   rightOpts: Record<string, any> = {},
   after = 30
 ): Paragraph {
-  const children: (TextRun | Tab)[] = [run(left, leftOpts)];
+  const children: TextRun[] = [run(left, leftOpts)];
   if (right) {
     children.push(new TextRun({ children: [new Tab()] }));
     children.push(run(right, rightOpts));

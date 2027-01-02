@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import DashboardShell from "@/components/DashboardShell";
 
 export const metadata: Metadata = {
   title: "RoleFuse — Free ATS Resume Builder & Optimizer",
@@ -29,5 +28,5 @@ export default function AtsResumeLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <DashboardShell>{children}</DashboardShell>;
+  return <>{children}</>;
 }

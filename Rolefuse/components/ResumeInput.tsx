@@ -225,7 +225,7 @@ export default function ResumeInput({
           ) : (
             <div
               {...getRootProps()}
-              className={`border-2 border-dashed rounded-2xl ${compact ? "p-4 min-h-[115px]" : "p-8 min-h-[290px]"} text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center bg-transparent ${
+              className={`upload-jd-outline border-2 border-dashed rounded-2xl ${compact ? "p-4 min-h-[115px]" : "p-8 min-h-[290px]"} text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center bg-transparent ${
                 isDragActive
                   ? "border-teal-600 bg-teal-50/30"
                   : "border-teal-500 hover:border-teal-600"

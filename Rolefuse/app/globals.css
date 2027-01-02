@@ -141,7 +141,7 @@
     font-size: 14px;
     line-height: 1.6;
     letter-spacing: normal;
-    background-color: #FFFFFF !important;
+    background-color: #F8FAFB !important;
     color: var(--ink) !important;
   }
   h1, h2, h3, h4, h5, h6 {
@@ -397,18 +397,60 @@ nav.sticky {
   border-radius: 0.75rem;
 }
 
-/* Professional input styling */
-input, textarea {
+/* Text inputs/textareas/selects: light hairline border normally, thick only on file upload dropzones */
+input:not([type="file"]), textarea, select {
   background-color: #ffffff !important;
-  border-color: rgba(0,0,0,0.12) !important;
+  border-width: 1px;
+  border-color: rgba(15, 23, 42, 0.12) !important;
   color: #0f172a !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 input::placeholder, textarea::placeholder {
   color: #9ca3af !important;
 }
-input:focus, textarea:focus {
+input:not([type="file"]):hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus),
+select:hover:not(:disabled):not(:focus) {
+  border-color: rgba(13, 148, 136, 0.35) !important;
+}
+input:not([type="file"]):focus, textarea:focus, select:focus {
+  border-width: 1.5px !important;
   border-color: #087F6E !important;
   box-shadow: 0 0 0 2px rgba(8, 127, 110, 0.12) !important;
+  outline: none !important;
+}
+
+/* Scoped thick dashed teal outline — ONLY for Resume upload & JD input boxes */
+.upload-jd-outline,
+input[type="file"] {
+  border-style: dashed !important;
+  border-width: 2.5px !important;
+  border-color: #087F6E !important;
+}
+.upload-jd-outline:hover,
+input[type="file"]:hover:not(:disabled) {
+  border-color: #065F53 !important;
+  box-shadow: 0 0 0 3px rgba(8, 127, 110, 0.12) !important;
+}
+
+/* Opt-out class for My Resumes: clean flat cards without borders/glow/hover */
+.no-glow,
+.no-glow section[class*="border"],
+.no-glow article[class*="border"],
+.no-glow aside[class*="border"],
+.no-glow div[class*="rounded-lg"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow div[class*="rounded-xl"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow div[class*="rounded-2xl"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow div[class*="rounded-3xl"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow *:not([role="menu"]):hover {
+  box-shadow: none !important;
+  outline: none !important;
+}
+.no-glow div[class*="rounded-lg"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow div[class*="rounded-xl"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow div[class*="rounded-2xl"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]),
+.no-glow div[class*="rounded-3xl"][class*="border"]:not([class*="border-dashed"]):not([role="menu"]) {
+  border-color: transparent !important;
 }
 
 /* Badge overrides */

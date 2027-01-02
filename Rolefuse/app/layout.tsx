@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import SiteBackground from "@/components/SiteBackground";
 import HomescreenPrompt from "@/components/HomescreenPrompt";
 import OfferAnnouncementBar from "@/components/OfferAnnouncementBar";
+import GlobalToaster from "@/components/GlobalToaster";
+import AppShellGate from "@/components/AppShellGate";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -282,11 +284,12 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen w-full overflow-x-clip bg-white text-teal-900 flex flex-col antialiased font-sans relative selection:bg-teal-100 selection:text-teal-900">
         <SiteBackground />
+        <GlobalToaster />
         <HomescreenPrompt />
         <div className="flex flex-col min-h-screen w-full flex-1 relative z-0 overflow-x-clip">
           <OfferAnnouncementBar />
           <main className="flex-1 flex flex-col w-full min-w-0">
-            {children}
+            <AppShellGate>{children}</AppShellGate>
           </main>
         </div>
       </body>

@@ -1,6 +1,3 @@
-import { ProductsSkeleton } from "@/components/SkeletonShimmer";
-
-export default function ProductsLoading() {
-  return <ProductsSkeleton />;
+export default function Loading() {
+  return null;
 }
-

@@ -86,6 +86,7 @@ import {
   Plus,
   ChevronRight,
   TrendingUp,
+  TrendingDown,
   Calendar,
   Copy,
   Check,
@@ -102,6 +103,8 @@ import {
   Sparkle,
   Sparkles,
   Briefcase,
+  BriefcaseBusiness,
+  MoreVertical,
   Trash2,
   BarChart2,
   BarChart3,
@@ -230,6 +233,25 @@ function DetailView({ resume, userPlan, onBack, onDelete }: DetailViewProps) {
   const [animatedBarWidth, setAnimatedBarWidth] = useState(0);
   const [savingToResumes, setSavingToResumes] = useState(false);
   const [savedToResumes, setSavedToResumes] = useState(false);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!actionsMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("[data-history-actions-root]")) return;
+      setActionsMenuOpen(false);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActionsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [actionsMenuOpen]);
 
   const handleSaveToResumes = async () => {
     const textToSave = resume.optimizedText || resume.originalText;
@@ -559,16 +581,36 @@ function DetailView({ resume, userPlan, onBack, onDelete }: DetailViewProps) {
       if (typeof window !== "undefined") {
         localStorage.setItem(`fastHire_roadmap_${resume.id}`, content);
       }
-      fetch("/api/history", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resumeId: resume.id, roadmap: content }),
-      }).catch(() => {});
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+        fetch("/api/history", {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ resumeId: resume.id, roadmap: content }),
+        }).catch(() => {});
+      } catch (_e) {}
       toast.success(`Generated 90-day roadmap for ${selectedRoadmapSkills.length} selected skill${selectedRoadmapSkills.length > 1 ? "s" : ""}!`);
     } catch (e) {
       // Local fallback on network failure
       const fallbackContent = generateMultiSkillRoadmap(selectedRoadmapSkills);
       setRoadmapContent(fallbackContent);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`fastHire_roadmap_${resume.id}`, fallbackContent);
+      }
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+        fetch("/api/history", {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ resumeId: resume.id, roadmap: fallbackContent }),
+        }).catch(() => {});
+      } catch (_e) {}
       toast.success(`Generated 90-day roadmap for ${selectedRoadmapSkills.length} selected skill${selectedRoadmapSkills.length > 1 ? "s" : ""}!`);
     } finally {
       setRoadmapLoading(false);
@@ -584,76 +626,97 @@ function DetailView({ resume, userPlan, onBack, onDelete }: DetailViewProps) {
       {/* ─── Top Header (Matching user's image) ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#F5FAFA] text-[#087F6E] border border-[#DCE7E9]">
-              <Briefcase className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+              <BriefcaseBusiness className="h-4 w-4 text-[#087F6E] shrink-0" strokeWidth={1.75} />
               {getResumeDisplayTitle(resume)}
             </span>
-            <span className="text-[11px] text-slate-400 font-medium">
+            <span className="text-slate-300">&bull;</span>
+            <span className="text-[11px] text-slate-500 font-medium tabular-nums">
               {formatDate(resume.createdAt)}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
               <span>Score improved</span>
-              <AnimatedScoreNumber value={resume.scoreBefore} className="text-slate-900" />
-              <span className="text-slate-400 font-semibold text-sm sm:text-base">to</span>
-              <AnimatedScoreNumber value={resume.scoreAfter} className="text-[#0d6e5a]" />
+              <AnimatedScoreNumber value={resume.scoreBefore} className="text-slate-900 tabular-nums" />
+              <span className="text-slate-400 font-medium text-sm sm:text-base">to</span>
+              <AnimatedScoreNumber value={resume.scoreAfter} className="text-[#087F6E] tabular-nums" />
             </h1>
-            <span className="inline-flex items-center bg-teal-50 border border-teal-200 text-[#0d6e5a] text-xs font-bold px-3 py-1 rounded-full shadow-xs">
-              +{delta} points
+            <span
+              className={`inline-flex items-center text-sm font-semibold tabular-nums ${
+                delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-slate-500"
+              }`}
+            >
+              {delta > 0 ? `+${delta}` : `${delta}`} points
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={handleSaveToResumes}
-            disabled={savingToResumes || savedToResumes}
-            className={`font-bold text-xs h-9 px-3.5 rounded-md shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 ${
-              savedToResumes
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-300"
-                : "bg-[#087F6E] hover:bg-[#065F53] text-white"
-            }`}
-          >
-            {savingToResumes ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : savedToResumes ? (
-              <Check className="h-3.5 w-3.5 text-emerald-600" />
-            ) : (
-              <Plus className="h-3.5 w-3.5" />
-            )}
-            <span>{savedToResumes ? "Saved in Resumes" : "Save to My Resumes"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowShareModal(true)}
-            className="bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 font-bold text-xs h-9 px-4 rounded-md shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
-          >
-            <Share2 className="h-3.5 w-3.5 text-slate-500" />
-            <span>Share result</span>
-          </button>
-
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
             onClick={onBack}
-            className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs h-9 px-4 rounded-md shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs h-9 px-3.5 rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5 text-white shrink-0" strokeWidth={1.75} />
             <span>Back to History</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onDelete}
-            title="Delete Record"
-            className="text-slate-400 hover:text-red-600 p-2 rounded-xl hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <div className="relative" data-history-actions-root>
+            <button
+              type="button"
+              aria-label="More actions"
+              onClick={() => setActionsMenuOpen((open) => !open)}
+              className="h-9 w-9 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer inline-flex items-center justify-center"
+            >
+              <MoreVertical className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            </button>
+
+            {actionsMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-11 z-50 w-44 bg-white border border-slate-200 rounded-md shadow-lg py-1 text-xs font-medium text-slate-800"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={savingToResumes || savedToResumes}
+                  onClick={() => {
+                    setActionsMenuOpen(false);
+                    handleSaveToResumes();
+                  }}
+                  className="w-full text-left px-3 py-2 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
+                >
+                  {savingToResumes ? "Saving..." : savedToResumes ? "Saved in Resumes" : "Save to My Resumes"}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsMenuOpen(false);
+                    setShowShareModal(true);
+                  }}
+                  className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer"
+                >
+                  Share result
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsMenuOpen(false);
+                    onDelete();
+                  }}
+                  className="w-full text-left px-3 py-2 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1517,9 +1580,17 @@ function DetailView({ resume, userPlan, onBack, onDelete }: DetailViewProps) {
                 <p className="text-xs text-slate-500 mt-0.5">Select up to 3 skills to build a complete 90-day learning curriculum</p>
               </div>
             </div>
-            <span className="text-xs font-mono font-bold text-[#0d6e5a] bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full">
-              {selectedRoadmapSkills.length}/3 Selected
-            </span>
+            <div className="flex items-center gap-3">
+              {roadmapContent && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 shrink-0">
+                  <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                  Saved in History
+                </span>
+              )}
+              <span className="text-xs font-medium text-[#0d6e5a] tabular-nums shrink-0">
+                {selectedRoadmapSkills.length}/3 Selected
+              </span>
+            </div>
           </div>
 
           {/* Skill chips */}
@@ -1595,14 +1666,21 @@ function DetailView({ resume, userPlan, onBack, onDelete }: DetailViewProps) {
               <div className="bg-slate-50 border border-slate-200 p-5 rounded-xl text-xs text-slate-800 leading-relaxed font-sans shadow-xs select-text">
                 <pre className="whitespace-pre-wrap font-sans select-text">{roadmapContent}</pre>
               </div>
-              <Button
-                onClick={() => {
-                  navigator.clipboard.writeText(roadmapContent);
-                }}
-                className="bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 text-xs h-8 rounded-md shadow-xs cursor-pointer"
-              >
-                Copy Roadmap
-              </Button>
+              <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+                <Button
+                  onClick={() => {
+                    navigator.clipboard.writeText(roadmapContent);
+                    toast.success("Roadmap copied to clipboard!");
+                  }}
+                  className="bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 text-xs h-8 px-3 rounded-md shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Copy Roadmap
+                </Button>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Retained in history according to your {userPlan === "promax" ? "Pro Max (4 months)" : userPlan === "owner" ? "Owner (unlimited)" : "Premium Pro (2 months)"} plan retention window.
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -1752,51 +1830,62 @@ function HistoryRow({
           onClick();
         }
       }}
-      className="group w-full cursor-pointer rounded-2xl py-3.5 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200 relative overflow-hidden bg-white border border-[#DCE7E9] hover:border-[#087F6E]/40 shadow-xs hover:shadow-md"
+      className="group w-full cursor-pointer rounded-xl py-3.5 px-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors duration-150 relative bg-white border border-slate-200 hover:bg-slate-50/70 hover:border-slate-300"
     >
       {/* Clickable left area */}
-      <div className="flex items-center gap-3.5 min-w-0 flex-1 text-left">
-        {/* Score comparison pill */}
-        <div className="shrink-0 flex items-center gap-1.5 bg-[#F5FAFA] border border-[#DCE7E9] px-3 py-1 rounded-full select-none text-[11px] font-bold">
+      <div className="flex items-center gap-4 min-w-0 flex-1 text-left">
+        {/* Clean inline score comparison (no pill box) */}
+        <div className="shrink-0 flex items-center gap-1.5 select-none text-xs font-semibold tabular-nums min-w-[68px]">
           <span style={{ color: beforeColor }}>{resume.scoreBefore}</span>
-          <ArrowRight className="h-3 w-3 text-[#526176]" />
+          <ArrowRight className="h-3 w-3 text-slate-400 shrink-0" strokeWidth={1.75} />
           <span style={{ color: afterColor }}>{resume.scoreAfter}</span>
         </div>
 
         {/* Title and metadata info */}
-        <div className="min-w-0">
-          <h3 className="text-xs sm:text-sm font-bold text-[#111827] truncate group-hover:text-[#087F6E] transition-colors">
+        <div className="min-w-0 flex-1">
+          <h3
+            className="text-sm font-semibold text-slate-900 truncate group-hover:text-[#087F6E] transition-colors"
+            title={getResumeDisplayTitle(resume)}
+          >
             {getResumeDisplayTitle(resume)}
           </h3>
-          <div className="flex items-center gap-2 text-[10px] text-[#526176] mt-0.5 font-medium">
-            <span className="flex items-center gap-1">
-              <Calendar className="h-3 w-3 text-[#526176]" />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+            <span className="inline-flex items-center gap-1 text-[11px] tabular-nums">
+              <Calendar className="h-3 w-3 text-slate-400 shrink-0" strokeWidth={1.75} />
               {formatDate(resume.createdAt)}
             </span>
-            <span>&bull;</span>
-            <span className="text-[#526176]">Tech</span>
+            {resume.company && (
+              <>
+                <span className="text-slate-300">&bull;</span>
+                <span className="truncate max-w-[180px]" title={resume.company}>{resume.company}</span>
+              </>
+            )}
             {/linkedin\.com/i.test(resume.optimizedText || resume.originalText || "") && (
               <>
-                <span>&bull;</span>
-                <span className="text-[#087F6E] font-semibold">LinkedIn</span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-[#087F6E] font-medium">LinkedIn</span>
               </>
             )}
             {/github\.com/i.test(resume.optimizedText || resume.originalText || "") && (
               <>
-                <span>&bull;</span>
-                <span className="text-[#111827] font-semibold">GitHub</span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-slate-700 font-medium">GitHub</span>
               </>
             )}
           </div>
         </div>
       </div>
 
-      {/* Right: delta pill */}
-      <div className="flex items-center gap-2.5 self-end sm:self-auto shrink-0">
-        <span className="text-[10px] font-black bg-[#E5F8F5] border border-[#D4F3EF] text-[#087F6E] px-2 py-0.5 rounded-full">
-          +{delta}
+      {/* Right: signed delta (no box, no icon) */}
+      <div className="flex items-center gap-3 self-end sm:self-auto shrink-0">
+        <span
+          className={`inline-flex items-center text-xs font-semibold tabular-nums ${
+            delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-slate-500"
+          }`}
+        >
+          {delta > 0 ? `+${delta}` : `${delta}`}
         </span>
-        <ChevronRight className="h-3.5 w-3.5 text-[#526176] group-hover:text-[#087F6E] group-hover:translate-x-0.5 transition-all shrink-0" />
+        <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-[#087F6E] group-hover:translate-x-0.5 transition-all shrink-0" strokeWidth={1.75} />
       </div>
     </div>
   );
@@ -2143,46 +2232,55 @@ export default function HistoryPage() {
 
       {/* CENTERED DELETE CONFIRMATION POPUP MODAL */}
       {deleteTarget && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border border-slate-200 p-6 rounded-2xl space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150 select-none">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-500 shrink-0">
-                <Trash2 className="h-5 w-5" />
+        <div
+          className="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => setDeleteTarget(null)}
+        >
+          <div
+            className="max-w-md w-full bg-white border border-slate-200 p-6 rounded-xl space-y-5 shadow-xl animate-in fade-in zoom-in-95 duration-150 select-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="h-10 w-10 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-600 shrink-0">
+                <Trash2 className="h-5 w-5" strokeWidth={1.75} />
               </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-sm">Delete Optimization Record</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Are you sure you want to delete this optimization history record?</p>
+              <div className="min-w-0">
+                <h3 className="font-semibold text-slate-900 text-base leading-snug">
+                  Delete optimization record?
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  This permanently removes the scan from your history. This action cannot be undone.
+                </p>
               </div>
             </div>
 
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-700">
-              <span className="font-bold text-slate-900 block truncate">{getResumeDisplayTitle(deleteTarget)}</span>
-              <span className="text-[10px] text-slate-500">{formatDate(deleteTarget.createdAt)}</span>
+            <div className="bg-slate-50 rounded-md px-3.5 py-2.5 text-xs border border-slate-100">
+              <span className="font-semibold text-slate-900 block truncate" title={getResumeDisplayTitle(deleteTarget)}>
+                {getResumeDisplayTitle(deleteTarget)}
+              </span>
+              <span className="text-[11px] text-slate-500 tabular-nums mt-0.5 block">
+                {formatDate(deleteTarget.createdAt)}
+              </span>
             </div>
 
-            <p className="text-[11px] text-red-600 font-medium">
-              This action cannot be undone and will permanently remove this record from your history.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <Button
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
                 type="button"
-                variant="ghost"
                 onClick={() => setDeleteTarget(null)}
-                className="text-slate-600 hover:text-slate-900 text-xs font-semibold px-4 h-9 rounded-xl border border-slate-200 hover:bg-slate-50"
+                className="h-9 px-4 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors cursor-pointer"
               >
                 Cancel
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
                 onClick={() => {
                   handleDelete(deleteTarget);
                   setDeleteTarget(null);
                 }}
-                className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 h-9 rounded-xl shadow-sm transition-colors"
+                className="h-9 px-4 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
-                Delete
-              </Button>
+                Delete record
+              </button>
             </div>
           </div>
         </div>

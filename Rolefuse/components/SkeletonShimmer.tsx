@@ -142,8 +142,12 @@ export function LogoShimmerLoader({
       aria-live="polite"
       aria-label="Loading"
       className={`${
-        compact ? "py-16" : fullScreen ? "min-h-screen" : "min-h-[68vh]"
-      } w-full flex items-center justify-center select-none`}
+        compact
+          ? "py-16 w-full"
+          : fullScreen
+            ? "fixed inset-0 z-50 bg-[#F8FAFB]"
+            : "min-h-[68vh] w-full"
+      } flex items-center justify-center select-none`}
     >
       <motion.div
         animate={{ opacity: [0.65, 1, 0.65], scale: [0.97, 1.03, 0.97], backgroundPosition: ["200% 0", "-200% 0"] }}
@@ -186,17 +190,32 @@ export function HistorySkeleton() {
 export function PricingSkeleton() {
   return (
     <div
-      className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
+      className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14"
       role="status"
+      aria-live="polite"
       aria-label="Loading pricing plans"
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="h-[460px] sm:h-[520px] rounded-2xl border border-slate-200/80 bg-slate-100/80 relative overflow-hidden"
+            className="h-[460px] sm:h-[520px] rounded-2xl border border-slate-200 bg-white p-6 flex flex-col gap-5"
           >
-            <div className="shimmer-sweep absolute inset-0" />
+            <Bone width="45%" height={20} borderRadius={6} />
+            <Bone width="85%" height={14} borderRadius={6} />
+            <div className="pt-2 flex items-baseline gap-2">
+              <Bone width="38%" height={36} borderRadius={8} />
+              <Bone width="24%" height={14} borderRadius={6} />
+            </div>
+            <Bone width="100%" height={42} borderRadius={10} />
+            <div className="pt-2 flex flex-col gap-3 flex-1">
+              <Bone width="92%" height={14} borderRadius={6} />
+              <Bone width="80%" height={14} borderRadius={6} />
+              <Bone width="88%" height={14} borderRadius={6} />
+              <Bone width="74%" height={14} borderRadius={6} />
+              <Bone width="84%" height={14} borderRadius={6} />
+              <Bone width="68%" height={14} borderRadius={6} />
+            </div>
           </div>
         ))}
       </div>

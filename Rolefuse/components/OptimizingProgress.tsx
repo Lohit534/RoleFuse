@@ -395,11 +395,75 @@ export default function OptimizingProgress({
           }),
         });
 
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => null);
+          throw new Error(errJson?.error || errJson?.message || `Optimization failed (HTTP ${res.status}).`);
+        }
+
         if (!res.body) throw new Error("No response body from optimization service.");
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        let handledTerminal = false;
+
+        const processLine = (line: string): boolean => {
+          if (!line.startsWith("data: ")) return false;
+          try {
+            const jsonStart = line.indexOf("{");
+            if (jsonStart === -1) return false;
+            const data = JSON.parse(line.slice(jsonStart));
+
+            if (data.error) {
+              handledTerminal = true;
+              clearTimeout(hardTimeout);
+              if (onError) onError(data.error);
+              return true;
+            }
+
+            if (data.needsInput && Array.isArray(data.questions) && data.questions.length > 0) {
+              handledTerminal = true;
+              clearTimeout(hardTimeout);
+
+              // Resolve against client-side resume+JD memory (Scenarios A, B, C, D)
+              const memRes = filterQuestionsWithClientMemory(data.questions, resumeText, jobDescription);
+              const mergedReused = {
+                ...(data.reusedAnswers && typeof data.reusedAnswers === "object" ? data.reusedAnswers : {}),
+                ...memRes.reusedAnswers,
+              };
+
+              if (memRes.questionsToAsk.length === 0) {
+                // All questions already verified for this resume — proceed directly to Groq Improver
+                proceedToOptimization(mergedReused);
+                return true;
+              }
+
+              // Pause step animation and show only genuinely new unanswered questions
+              if (stepTimerRef.current) clearTimeout(stepTimerRef.current);
+              awaitingInputRef.current = true;
+              setAwaitingInput(true);
+              setMissingQuestions(memRes.questionsToAsk);
+              setCurrentQuestionIndex(0);
+              setUserAnswers(mergedReused);
+              return true;
+            }
+
+            if (data.step) {
+              backendStepDoneRef.current[data.step] = data.status === "done";
+              syncBackendStep(data.step, data.status || "running");
+            }
+
+            if (data.result) {
+              handledTerminal = true;
+              clearTimeout(hardTimeout);
+              backendResultRef.current = data.result;
+              finishOptimization(data.result);
+            }
+          } catch (e) {
+            // Ignore incomplete chunks
+          }
+          return false;
+        };
 
         while (true) {
           const { done, value } = await reader.read();
@@ -411,58 +475,16 @@ export default function OptimizingProgress({
           buffer = lines.pop() || "";
 
           for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            try {
-              const jsonStart = line.indexOf("{");
-              if (jsonStart === -1) continue;
-              const data = JSON.parse(line.slice(jsonStart));
-
-              if (data.error) {
-                clearTimeout(hardTimeout);
-                if (onError) onError(data.error);
-                return;
-              }
-
-              if (data.needsInput && Array.isArray(data.questions) && data.questions.length > 0) {
-                clearTimeout(hardTimeout);
-
-                // Resolve against client-side resume+JD memory (Scenarios A, B, C, D)
-                const memRes = filterQuestionsWithClientMemory(data.questions, resumeText, jobDescription);
-                const mergedReused = {
-                  ...(data.reusedAnswers && typeof data.reusedAnswers === "object" ? data.reusedAnswers : {}),
-                  ...memRes.reusedAnswers,
-                };
-
-                if (memRes.questionsToAsk.length === 0) {
-                  // All questions already verified for this resume — proceed directly to Groq Improver
-                  proceedToOptimization(mergedReused);
-                  return;
-                }
-
-                // Pause step animation and show only genuinely new unanswered questions
-                if (stepTimerRef.current) clearTimeout(stepTimerRef.current);
-                awaitingInputRef.current = true;
-                setAwaitingInput(true);
-                setMissingQuestions(memRes.questionsToAsk);
-                setCurrentQuestionIndex(0);
-                setUserAnswers(mergedReused);
-                return; // stop reading this stream — proceedToOptimization will start a new one
-              }
-
-              if (data.step) {
-                backendStepDoneRef.current[data.step] = data.status === "done";
-                syncBackendStep(data.step, data.status || "running");
-              }
-
-              if (data.result) {
-                clearTimeout(hardTimeout);
-                backendResultRef.current = data.result;
-                finishOptimization(data.result);
-              }
-            } catch (e) {
-              // Ignore incomplete chunks
-            }
+            if (processLine(line)) return;
           }
+        }
+
+        // Flush any trailing SSE line missing a final newline
+        if (buffer.trim() && processLine(buffer.trim())) return;
+
+        if (!handledTerminal && !backendResultRef.current && !awaitingInputRef.current && isMountedRef.current && !cancelled) {
+          clearTimeout(hardTimeout);
+          if (onError) onError("Optimization stream ended unexpectedly. Please try again.");
         }
       } catch (err: any) {
         clearTimeout(hardTimeout);
@@ -538,11 +560,48 @@ export default function OptimizingProgress({
         }),
       });
 
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || errJson?.message || `Optimization failed (HTTP ${res.status}).`);
+      }
+
       if (!res.body) throw new Error("No response body from optimization service.");
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let handledTerminal = false;
+
+      const processLine2 = (line: string): boolean => {
+        if (!line.startsWith("data: ")) return false;
+        try {
+          const jsonStart = line.indexOf("{");
+          if (jsonStart === -1) return false;
+          const data = JSON.parse(line.slice(jsonStart));
+
+          if (data.error) {
+            handledTerminal = true;
+            clearTimeout(hardTimeout2);
+            if (onError) onError(data.error);
+            return true;
+          }
+
+          if (data.step) {
+            backendStepDoneRef.current[data.step] = data.status === "done";
+            syncBackendStep(data.step, data.status || "running");
+          }
+
+          if (data.result) {
+            handledTerminal = true;
+            clearTimeout(hardTimeout2);
+            backendResultRef.current = data.result;
+            finishOptimization(data.result);
+          }
+        } catch (e) {
+          // Ignore incomplete chunks
+        }
+        return false;
+      };
 
       while (true) {
         const { done, value } = await reader.read();
@@ -554,32 +613,15 @@ export default function OptimizingProgress({
         buffer = lines.pop() || "";
 
         for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const jsonStart = line.indexOf("{");
-            if (jsonStart === -1) continue;
-            const data = JSON.parse(line.slice(jsonStart));
-
-            if (data.error) {
-              clearTimeout(hardTimeout2);
-              if (onError) onError(data.error);
-              return;
-            }
-
-            if (data.step) {
-              backendStepDoneRef.current[data.step] = data.status === "done";
-              syncBackendStep(data.step, data.status || "running");
-            }
-
-            if (data.result) {
-              clearTimeout(hardTimeout2);
-              backendResultRef.current = data.result;
-              finishOptimization(data.result);
-            }
-          } catch (e) {
-            // Ignore incomplete chunks
-          }
+          if (processLine2(line)) return;
         }
+      }
+
+      if (buffer.trim() && processLine2(buffer.trim())) return;
+
+      if (!handledTerminal && !backendResultRef.current && isMountedRef.current) {
+        clearTimeout(hardTimeout2);
+        if (onError) onError("Optimization stream ended unexpectedly. Please try again.");
       }
     } catch (err: any) {
       clearTimeout(hardTimeout2);

@@ -1,6 +1,3 @@
-import { AtsResumeSkeleton } from "@/components/SkeletonShimmer";
-
-export default function AtsResumeLoading() {
-  return <AtsResumeSkeleton />;
+export default function Loading() {
+  return null;
 }
-

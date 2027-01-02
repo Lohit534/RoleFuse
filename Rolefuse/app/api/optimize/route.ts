@@ -1180,11 +1180,7 @@ export async function POST(request: NextRequest) {
             const factContribution = verifiedBaselineScore.overall - scoreBefore.overall;
             const writingContribution = scoreAfter.overall - verifiedBaselineScore.overall;
             const totalImprovement = scoreAfter.overall - scoreBefore.overall;
-            const contextualAnalysis = await runAIContextualAnalysis(
-              aiResult.resume,
-              jobDescription,
-              user.id
-            ).catch(() => ({
+            const contextualFallback = {
               status: "fallback" as const,
               mode: "deterministic-only" as const,
               scoringVersion: scoreAfter.scoringVersion,
@@ -1195,7 +1191,13 @@ export async function POST(request: NextRequest) {
               contradictions: [],
               unsupportedClaims: [],
               summary: "Contextual AI analysis unavailable; deterministic evidence-based scoring remains authoritative.",
-            }));
+            };
+            const contextualAnalysis = await Promise.race([
+              runAIContextualAnalysis(aiResult.resume, jobDescription, user.id).catch(() => contextualFallback),
+              new Promise<typeof contextualFallback>((resolve) =>
+                setTimeout(() => resolve(contextualFallback), 8000)
+              ),
+            ]);
 
             await send(6, 'done', {
               result: {

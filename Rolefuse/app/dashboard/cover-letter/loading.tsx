@@ -1,6 +1,3 @@
-import { CoverLetterSkeleton } from "@/components/SkeletonShimmer";
-
-export default function CoverLetterLoading() {
-  return <CoverLetterSkeleton />;
+export default function Loading() {
+  return null;
 }
-

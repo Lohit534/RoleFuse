@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { JobTrackerSkeleton } from "@/components/SkeletonShimmer";
+import { MoreVertical } from "lucide-react";
 
 interface Job {
   id: string;
@@ -29,12 +30,12 @@ interface MiniResume {
   createdAt: string;
 }
 
-const COLUMNS: { id: Job["status"]; label: string; color: string; border: string }[] = [
-  { id: "wishlist", label: "Wishlist", color: "bg-slate-100 text-slate-700", border: "border-slate-200" },
-  { id: "applied", label: "Applied", color: "bg-teal-50 text-[#087F6E]", border: "border-teal-200" },
-  { id: "interviewing", label: "Interviewing", color: "bg-amber-50 text-amber-700", border: "border-amber-200" },
-  { id: "offered", label: "Offered", color: "bg-emerald-50 text-emerald-700", border: "border-emerald-200" },
-  { id: "rejected", label: "Rejected", color: "bg-rose-50 text-rose-700", border: "border-rose-200" }
+const COLUMNS: { id: Job["status"]; label: string; color: string; border: string; dot: string }[] = [
+  { id: "wishlist", label: "Wishlist", color: "bg-slate-100 text-slate-700", border: "border-slate-200", dot: "bg-slate-400" },
+  { id: "applied", label: "Applied", color: "bg-teal-50 text-[#087F6E]", border: "border-teal-200", dot: "bg-[#087F6E]" },
+  { id: "interviewing", label: "Interviewing", color: "bg-amber-50 text-amber-700", border: "border-amber-200", dot: "bg-amber-500" },
+  { id: "offered", label: "Offered", color: "bg-emerald-50 text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
+  { id: "rejected", label: "Rejected", color: "bg-rose-50 text-rose-700", border: "border-rose-200", dot: "bg-rose-500" }
 ];
 
 export default function JobTrackerPage() {
@@ -57,6 +58,25 @@ export default function JobTrackerPage() {
 
   // Delete Target for centered confirmation popup modal (Like in History)
   const [deleteTargetJob, setDeleteTargetJob] = useState<Job | null>(null);
+  const [openJobMenuId, setOpenJobMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openJobMenuId) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("[data-job-menu-root]")) return;
+      setOpenJobMenuId(null);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenJobMenuId(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [openJobMenuId]);
 
   // Modals / Editors
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -120,6 +140,39 @@ export default function JobTrackerPage() {
           // Sync existing local jobs to cloud so they persist on logout & relogin
           supabase.auth.updateUser({ data: { tracked_jobs: loadedJobs } }).catch(() => {});
         }
+
+        // Merge jobs saved from Chrome extension (RoleFuse AI Apply: Mark as applied / Save for later)
+        try {
+          const extRes = await fetch("/api/apply/jobs", { cache: "no-store" });
+          if (extRes.ok) {
+            const extData = await extRes.json();
+            const extJobs: any[] = Array.isArray(extData?.jobs) ? extData.jobs : [];
+            if (extJobs.length > 0) {
+              const merged = [...loadedJobs];
+              for (const ej of extJobs) {
+                const alreadyExists = merged.some(
+                  (j) =>
+                    j.id === ej.id ||
+                    (ej.url && j.url && j.url.trim().toLowerCase() === String(ej.url).trim().toLowerCase())
+                );
+                if (!alreadyExists) {
+                  merged.unshift({
+                    id: String(ej.id || `apply_${Date.now()}`),
+                    company: String(ej.company || "Company"),
+                    title: String(ej.title || ej.role || "Job Application"),
+                    url: ej.url || "",
+                    date: String(ej.appliedAt || ej.savedAt || new Date().toISOString()).split("T")[0],
+                    notes: ej.resumeName ? `Applied via RoleFuse AI Apply (${ej.resumeName})` : "Tracked via RoleFuse AI Apply",
+                    resumeId: ej.resumeId || undefined,
+                    status: ej.status === "saved" ? "wishlist" : "applied",
+                  });
+                }
+              }
+              loadedJobs = merged;
+              localStorage.setItem(`fastHire_jobs_${user.id}`, JSON.stringify(merged));
+            }
+          }
+        } catch {}
 
         setJobs(loadedJobs);
 
@@ -196,6 +249,13 @@ export default function JobTrackerPage() {
     if (e.currentTarget === e.target) {
       setDragOverColId((prev) => (prev === colId ? null : prev));
     }
+  };
+
+  const handleMoveJob = (jobId: string, targetStatus: Job["status"]) => {
+    const updatedJobs = jobs.map((j) =>
+      j.id === jobId ? { ...j, status: targetStatus } : j
+    );
+    saveJobsToLocalStorage(updatedJobs);
   };
 
   const handleDrop = (e: React.DragEvent, targetStatus: Job["status"]) => {
@@ -359,109 +419,6 @@ export default function JobTrackerPage() {
           </div>
         </div>
 
-        {/* ── CRISP RECTANGLE PIPELINE PERFORMANCE ANALYSIS BAR (Text-Only) ── */}
-        <div className="border border-slate-200 bg-white rounded-lg shadow-2xs p-5 space-y-4">
-          {/* Header Row: Title & Key Rates */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#087F6E] font-heading">
-                Pipeline Performance Analysis
-              </span>
-              <p className="text-xs text-slate-500 font-normal mt-0.5">
-                Live recruitment conversion funnel, yield rates, and active pipeline velocity
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-semibold bg-[#E6F4F1] text-[#087F6E] border border-[#C2E4DD]">
-                Active: {stats.total > 0 ? Math.round(((stats.applied + stats.interviews + stats.offers) / stats.total) * 100) : 0}%
-              </span>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                Interview Yield: {stats.applied > 0 ? Math.round((stats.interviews / stats.applied) * 100) : 0}%
-              </span>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Offer Win Rate: {stats.interviews > 0 ? Math.round((stats.offers / stats.interviews) * 100) : (stats.offers > 0 ? 100 : 0)}%
-              </span>
-            </div>
-          </div>
-
-          {/* 4 Connected Metric Columns */}
-          <div className="grid grid-cols-2 md:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 pt-1">
-            <div className="px-3 py-2 sm:py-0 first:pl-0">
-              <p className="text-[11px] uppercase font-semibold text-slate-500 tracking-wider">Total Tracked</p>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-bold tracking-tight text-slate-900 font-heading">{stats.total}</span>
-                <span className="text-xs font-medium text-slate-500">roles</span>
-              </div>
-            </div>
-
-            <div className="px-3 py-2 sm:py-0">
-              <p className="text-[11px] uppercase font-semibold text-slate-500 tracking-wider">Applications</p>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-bold tracking-tight text-[#087F6E] font-heading">{stats.applied}</span>
-                <span className="text-xs font-medium text-slate-500">submitted</span>
-              </div>
-            </div>
-
-            <div className="px-3 py-2 sm:py-0">
-              <p className="text-[11px] uppercase font-semibold text-slate-500 tracking-wider">Interviews</p>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-bold tracking-tight text-amber-600 font-heading">{stats.interviews}</span>
-                <span className="text-xs font-medium text-slate-500">rounds</span>
-              </div>
-            </div>
-
-            <div className="px-3 py-2 sm:py-0 last:pr-0">
-              <p className="text-[11px] uppercase font-semibold text-slate-500 tracking-wider">Offers Received</p>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-bold tracking-tight text-emerald-600 font-heading">{stats.offers}</span>
-                <span className="text-xs font-medium text-slate-500">secured</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Pipeline Stage Flow Distribution Bar */}
-          <div className="pt-2 border-t border-slate-100 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-              <span>Pipeline Stage Distribution</span>
-              <span>{stats.total} total application{stats.total === 1 ? "" : "s"}</span>
-            </div>
-            <div className="h-2 w-full bg-slate-100 rounded-md overflow-hidden flex">
-              <div
-                style={{ width: `${stats.total > 0 ? (stats.wishlist / stats.total) * 100 : 0}%` }}
-                className="bg-slate-400 transition-all duration-300"
-                title={`Wishlist: ${stats.wishlist}`}
-              />
-              <div
-                style={{ width: `${stats.total > 0 ? (stats.applied / stats.total) * 100 : 0}%` }}
-                className="bg-[#087F6E] transition-all duration-300"
-                title={`Applied: ${stats.applied}`}
-              />
-              <div
-                style={{ width: `${stats.total > 0 ? (stats.interviews / stats.total) * 100 : 0}%` }}
-                className="bg-amber-500 transition-all duration-300"
-                title={`Interviewing: ${stats.interviews}`}
-              />
-              <div
-                style={{ width: `${stats.total > 0 ? (stats.offers / stats.total) * 100 : 0}%` }}
-                className="bg-emerald-500 transition-all duration-300"
-                title={`Offered: ${stats.offers}`}
-              />
-              <div
-                style={{ width: `${stats.total > 0 ? (stats.rejected / stats.total) * 100 : 0}%` }}
-                className="bg-rose-400 transition-all duration-300"
-                title={`Rejected: ${stats.rejected}`}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
-              <span>Wishlist: {stats.wishlist}</span>
-              <span>Applied: {stats.applied}</span>
-              <span>Interviewing: {stats.interviews}</span>
-              <span>Offered: {stats.offers}</span>
-              <span>Rejected: {stats.rejected}</span>
-            </div>
-          </div>
-        </div>
-
         {/* ── KANBAN PIPELINE BOARD (Rectangle Boxes, Drag & Drop, No Dropdown, Text-Only) ── */}
         <div className="flex-1 grid grid-cols-1 md:grid-cols-5 gap-3.5 items-start min-h-[500px] overflow-x-auto pb-4">
           {COLUMNS.map((col) => {
@@ -482,7 +439,10 @@ export default function JobTrackerPage() {
               >
                 {/* Column header title */}
                 <div className="flex items-center justify-between px-1 select-none">
-                  <span className="font-semibold text-xs text-slate-900 font-heading tracking-tight">{col.label}</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-xs text-slate-900 font-heading tracking-tight">
+                    <span className={`h-2 w-2 rounded-full ${col.dot} shrink-0`} />
+                    {col.label}
+                  </span>
                   <Badge className={`text-[10px] font-semibold border rounded-md ${col.color} ${col.border}`}>
                     {colJobs.length}
                   </Badge>
@@ -495,16 +455,19 @@ export default function JobTrackerPage() {
                   </div>
                 )}
 
-                {/* Rectangle Job Cards (No dropdown, crisp rectangle box) */}
+                {/* Rectangle Job Cards */}
                 <div className="flex flex-col gap-2.5">
                   {colJobs.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-slate-400 font-normal">
-                      No jobs in this stage
+                    <div className="py-7 px-3 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-md leading-relaxed">
+                      Nothing here yet.
+                      <br />
+                      Drag a card across when it lands.
                     </div>
                   ) : (
                     colJobs.map((job) => {
                       const associatedResume = resumes.find((r) => r.id === job.resumeId);
                       const isBeingDragged = draggedJobId === job.id;
+                      const menuOpen = openJobMenuId === job.id;
 
                       return (
                         <Card
@@ -512,75 +475,118 @@ export default function JobTrackerPage() {
                           draggable={true}
                           onDragStart={(e) => handleDragStart(e, job.id)}
                           onDragEnd={handleDragEnd}
-                          className={`group relative border border-slate-200 bg-white hover:border-[#087F6E]/50 hover:shadow-xs transition-all duration-200 rounded-lg shadow-2xs flex flex-col justify-between overflow-hidden cursor-grab active:cursor-grabbing select-none ${
+                          className={`group relative border border-slate-200 bg-white hover:border-[#087F6E]/50 transition-colors duration-150 rounded-md flex flex-col overflow-visible cursor-grab active:cursor-grabbing select-none ${
                             isBeingDragged ? "opacity-30 scale-95 ring-2 ring-[#087F6E]" : ""
                           }`}
                         >
-                          <CardContent className="p-3.5 flex flex-col justify-between space-y-2.5">
-                            {/* Card header */}
-                            <div className="space-y-0.5">
-                              <div className="flex justify-between items-start gap-1.5">
+                          <CardContent className="p-4 space-y-2.5">
+                            {/* Top Row: Title + 3-dot Menu */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
                                 <h4
-                                  className="font-semibold text-xs text-slate-900 truncate max-w-[80%] font-heading leading-snug tracking-tight"
+                                  className="font-semibold text-[13px] text-slate-900 truncate leading-snug tracking-tight"
                                   title={job.title}
                                 >
                                   {job.title}
                                 </h4>
-                                {job.url && (
-                                  <a
-                                    href={job.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-[11px] font-medium text-[#087F6E] hover:underline shrink-0"
-                                    title="Open Job Listing"
+                                <p
+                                  className="text-xs font-medium text-[#087F6E] truncate mt-0.5"
+                                  title={job.company}
+                                >
+                                  {job.company}
+                                </p>
+                              </div>
+
+                              <div className="relative shrink-0" data-job-menu-root>
+                                <button
+                                  type="button"
+                                  aria-label="Job actions"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenJobMenuId(menuOpen ? null : job.id);
+                                  }}
+                                  className="h-7 w-7 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                                </button>
+
+                                {menuOpen && (
+                                  <div
+                                    role="menu"
+                                    className="absolute right-0 top-8 z-50 w-44 bg-white border border-slate-200 rounded-md shadow-lg py-1 text-xs font-medium text-slate-800"
+                                    onClick={(e) => e.stopPropagation()}
                                   >
-                                    View Job
-                                  </a>
+                                    {job.url && (
+                                      <a
+                                        href={job.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        role="menuitem"
+                                        onClick={() => setOpenJobMenuId(null)}
+                                        className="block w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer"
+                                      >
+                                        View Job
+                                      </a>
+                                    )}
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenJobMenuId(null);
+                                        openForm(job);
+                                      }}
+                                      className="w-full text-left px-3 py-2 hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      Edit details
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenJobMenuId(null);
+                                        setDeleteTargetJob(job);
+                                      }}
+                                      className="w-full text-left px-3 py-2 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                      Delete
+                                    </button>
+                                    <div className="my-1 border-t border-slate-100" />
+                                    <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                      Move to
+                                    </div>
+                                    {COLUMNS.filter((c) => c.id !== job.status).map((targetCol) => (
+                                      <button
+                                        key={targetCol.id}
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setOpenJobMenuId(null);
+                                          handleMoveJob(job.id, targetCol.id);
+                                        }}
+                                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100 cursor-pointer flex items-center gap-2 text-slate-700"
+                                      >
+                                        <span className={`h-2 w-2 rounded-full ${targetCol.dot} shrink-0`} />
+                                        <span>{targetCol.label}</span>
+                                      </button>
+                                    ))}
+                                  </div>
                                 )}
                               </div>
-                              <p
-                                className="text-xs font-medium text-[#087F6E] truncate"
-                                title={job.company}
-                              >
-                                {job.company}
-                              </p>
                             </div>
 
-                            {/* Details Row (Text-Only, No symbols) */}
-                            <div className="space-y-1 pt-1.5 border-t border-slate-100">
+                            {/* Meta row */}
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                              <span className="tabular-nums truncate">{job.date}</span>
                               {job.salary && (
-                                <div className="text-[11px] text-slate-600 font-medium truncate">
-                                  Salary: <span className="text-[#087F6E] font-semibold">{job.salary}</span>
-                                </div>
-                              )}
-                              <div className="text-[11px] text-slate-500 font-normal truncate">
-                                Date: {job.date}
-                              </div>
-                              {associatedResume && (
-                                <div className="text-[10px] font-medium text-teal-800 bg-teal-50 border border-teal-200/60 px-2 py-0.5 rounded-md truncate">
-                                  Resume: {associatedResume.jobTitle || "Custom Resume"}
-                                </div>
+                                <span className="text-[#087F6E] font-medium truncate">{job.salary}</span>
                               )}
                             </div>
 
-                            {/* Action Buttons (Edit and Delete triggers popup modal) */}
-                            <div className="flex gap-1.5 items-center pt-2 border-t border-slate-100">
-                              <Button
-                                onClick={() => openForm(job)}
-                                variant="ghost"
-                                className="flex-1 bg-slate-50 hover:bg-[#087F6E] text-slate-700 hover:text-white border border-slate-200 rounded-md h-7 text-[11px] font-medium transition-colors cursor-pointer"
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                onClick={() => setDeleteTargetJob(job)}
-                                variant="ghost"
-                                className="px-2.5 h-7 rounded-md hover:bg-rose-50 text-rose-600 border border-slate-200 text-[11px] font-medium cursor-pointer"
-                                title="Remove Job"
-                              >
-                                Delete
-                              </Button>
-                            </div>
+                            {associatedResume && (
+                              <div className="text-[11px] font-medium text-slate-600 truncate">
+                                Resume: {associatedResume.jobTitle || "Custom Resume"}
+                              </div>
+                            )}
                           </CardContent>
                         </Card>
                       );
@@ -590,6 +596,11 @@ export default function JobTrackerPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Note bar matching reference (RoleFuse neutral colors) */}
+        <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-600 leading-relaxed">
+          Drag cards between columns, or use <span className="font-semibold text-slate-800">Move to</span> inside the <span className="font-semibold text-slate-800">&#8942;</span> menu on any card &mdash; keyboard and touch included. Dragging is never the only way.
         </div>
 
       </main>

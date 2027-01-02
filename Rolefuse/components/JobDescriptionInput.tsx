@@ -148,7 +148,7 @@ export default function JobDescriptionInput({
 
       {/* Mode A: Fetch from URL */}
       {activeTab === "url" && (
-        <div className={`flex-1 flex flex-col justify-center ${compact ? "min-h-[115px] p-4 space-y-2.5" : "min-h-[290px] p-6 space-y-4"} bg-[#F9FBFC] border border-[#DCE7E9] rounded-2xl`}>
+        <div className={`upload-jd-outline flex-1 flex flex-col justify-center ${compact ? "min-h-[115px] p-4 space-y-2.5" : "min-h-[290px] p-6 space-y-4"} bg-[#F9FBFC] border border-[#DCE7E9] rounded-2xl`}>
           <div className="text-center space-y-1">
             <div className={`${compact ? "h-9 w-9 mb-1.5" : "h-12 w-12 mb-2"} rounded-2xl bg-[#E5F8F5] text-[#087F6E] flex items-center justify-center mx-auto border border-[#D4F3EF]`}>
               <Link2 className={compact ? "h-4 w-4" : "h-6 w-6"} />

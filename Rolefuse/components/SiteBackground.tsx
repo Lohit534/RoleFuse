@@ -2,8 +2,6 @@
 
 import React from "react";
 import { usePathname } from "next/navigation";
-import { useOffer } from "@/components/useOffer";
-import WinterEffectsLayer from "@/components/WinterEffectsLayer";
 
 /**
  * SiteBackground
@@ -17,8 +15,6 @@ import WinterEffectsLayer from "@/components/WinterEffectsLayer";
  */
 export default function SiteBackground() {
   const pathname = usePathname();
-  const { mounted, status } = useOffer();
-  const isWinterActive = mounted && status === "active";
   const isLegalOrDashboard =
     pathname === "/privacy" ||
     pathname === "/terms" ||
@@ -31,21 +27,8 @@ export default function SiteBackground() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 pointer-events-none -z-50 overflow-hidden select-none transition-colors duration-700 ${
-        isWinterActive
-          ? "bg-gradient-to-b from-[#f0f9ff] via-[#f4fbfa] to-[#eef2ff]"
-          : "bg-white"
-      }`}
+      className="fixed inset-0 pointer-events-none -z-50 overflow-hidden select-none bg-white transition-colors duration-700"
     >
-      {isWinterActive && (
-        <>
-          {/* Soft Winter Aurora Glows */}
-          <div className="absolute -top-32 left-1/4 w-[680px] h-[420px] rounded-full bg-sky-200/35 blur-[110px]" />
-          <div className="absolute top-20 right-1/5 w-[560px] h-[380px] rounded-full bg-teal-200/30 blur-[110px]" />
-          <div className="absolute bottom-0 left-1/3 w-[600px] h-[340px] rounded-full bg-indigo-200/25 blur-[120px]" />
-          <WinterEffectsLayer variant="light" />
-        </>
-      )}
       {/* ── The Signature Sweeping Organic Curved Light Teal Shape ── */}
       <svg
         className="absolute top-0 left-0 w-full h-[620px] sm:h-[750px] lg:h-[900px] pointer-events-none opacity-90 transition-opacity duration-500"

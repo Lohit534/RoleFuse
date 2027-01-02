@@ -43,7 +43,7 @@ interface Ticket {
   repliedAt: string | null;
 }
 
-type TabKey = "overview" | "users" | "tickets" | "feedback" | "broadcasts";
+type TabKey = "overview" | "users" | "feedback" | "broadcasts";
 
 const PLAN_CONFIG = {
   owner:   { label: "Owner",         bg: "bg-amber-50",   border: "border-amber-200",  text: "text-amber-700" },
@@ -599,7 +599,6 @@ export default function AdminDashboard() {
   const navItems = [
     { key: "overview" as TabKey, label: "Overview",        icon: LayoutDashboard, badge: null },
     { key: "users"    as TabKey, label: "Users & Billing", icon: Users,           badge: totalUsers > 0 ? String(totalUsers) : null },
-    { key: "tickets"  as TabKey, label: "Support Tickets", icon: MessageSquare,   badge: pendingTickets > 0 ? String(pendingTickets) : null },
     { key: "feedback" as TabKey, label: "Feedback Inbox",  icon: Inbox,           badge: feedbackMessages.length > 0 ? String(feedbackMessages.length) : null },
     { key: "broadcasts" as TabKey, label: "Broadcasts",    icon: Radio,           badge: broadcasts.length > 0 ? String(broadcasts.length) : null },
   ];
@@ -685,9 +684,7 @@ export default function AdminDashboard() {
               </div>
               {badge && (
                 <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[20px] text-center ${
-                  key === "tickets" && pendingTickets > 0
-                    ? "bg-rose-500 text-white"
-                    : activeTab === key
+                  activeTab === key
                     ? "bg-[#0d6e5a] text-white"
                     : "bg-slate-200 text-slate-600"
                 }`}>
@@ -745,12 +742,12 @@ export default function AdminDashboard() {
               <span>Admin Console</span>
               <ChevronRight className="h-3 w-3" />
               <span className="text-slate-900 font-extrabold">
-                {activeTab === "overview" ? "Dashboard" : activeTab === "users" ? "Users & Billing" : activeTab === "tickets" ? "Support Tickets" : activeTab === "feedback" ? "Feedback Inbox" : "Broadcast Announcements"}
+                {activeTab === "overview" ? "Dashboard" : activeTab === "users" ? "Users & Billing" : activeTab === "feedback" ? "Feedback Inbox" : "Broadcast Announcements"}
               </span>
             </div>
             {/* Mobile title */}
             <span className="sm:hidden font-extrabold text-slate-900 text-sm">
-              {activeTab === "overview" ? "Dashboard" : activeTab === "users" ? "Users" : activeTab === "tickets" ? "Tickets" : activeTab === "feedback" ? "Feedback" : "Broadcasts"}
+              {activeTab === "overview" ? "Dashboard" : activeTab === "users" ? "Users" : activeTab === "feedback" ? "Feedback" : "Broadcasts"}
             </span>
           </div>
 
@@ -1188,76 +1185,10 @@ export default function AdminDashboard() {
                           </div>
                         ))}
                       </div>
-
-                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-slate-700">Ticket Resolution</span>
-                          <span className="font-black text-[#0d6e5a]">{slaPct}%</span>
-                        </div>
-                        <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                          <div className="h-full bg-[#0d6e5a] rounded-full" style={{ width: `${slaPct}%` }} />
-                        </div>
-                        <div className="flex justify-between text-[10px] text-slate-500 pt-0.5">
-                          <span>{repliedTickets} resolved</span>
-                          <span className={pendingTickets > 0 ? "text-amber-600 font-bold" : ""}>{pendingTickets} pending</span>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 );
               })()}
-
-              {/* Offer Claims Tracker */}
-              <div className="admin-card p-6 space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <Tag className="h-4 w-4 text-amber-600" />
-                      Winter Sale Offer Claims
-                    </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Logged-in users who clicked the Claim button (fulfill within 24 hrs)</p>
-                  </div>
-                  <span className="text-xs font-black px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 tabular-nums">
-                    {usersLoading ? "—" : `${analytics.offerClaimCount ?? (analytics.offerClaims?.length || 0)} claimed`}
-                  </span>
-                </div>
-                {usersLoading ? (
-                  <div className="space-y-2.5">
-                    {[0, 1, 2].map(i => (
-                      <div key={i} className="flex items-center justify-between p-3 rounded-xl border border-slate-100">
-                        <div className="space-y-1.5">
-                          <div className="skeleton h-3 w-36" />
-                          <div className="skeleton h-2.5 w-48" />
-                        </div>
-                        <div className="skeleton h-5 w-20 rounded-full" />
-                      </div>
-                    ))}
-                  </div>
-                ) : !analytics.offerClaims || analytics.offerClaims.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-slate-400">
-                    No offer claims recorded yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-                    {analytics.offerClaims.map((claim: any) => (
-                      <div key={claim.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 truncate">{claim.name || "User"}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{claim.email}</p>
-                        </div>
-                        <div className="text-right shrink-0 space-y-0.5">
-                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
-                            Claimed
-                          </span>
-                          <p className="text-[10px] text-slate-400 tabular-nums">
-                            {new Date(claim.claimedAt).toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               {/* Analytics Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1312,7 +1243,6 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-2 gap-3">
                     {[
                       { label: "Total Optimizations", value: `${analytics.totalOptimizations}`, icon: FileText,     iconColor: "text-[#0d6e5a]", bg: "bg-[#0d6e5a]/5 border-[#0d6e5a]/10" },
-                      { label: "Support Tickets",      value: `${analytics.totalTickets}`,       icon: MessageSquare, iconColor: "text-amber-600",  bg: "bg-amber-50 border-amber-100" },
                       { label: "Active Paid Credits",  value: `${users.reduce((a, u) => a + (u.paidCredits > 9999 ? 0 : u.paidCredits), 0)}`, icon: Wallet, iconColor: "text-teal-700", bg: "bg-teal-50 border-teal-100" },
                       { label: "Avg Free Used",        value: `${totalUsers > 0 ? (users.reduce((a, u) => a + u.freeUsed, 0) / totalUsers).toFixed(1) : "0.0"}`, icon: BarChart3, iconColor: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
                     ].map((stat, i) => (
@@ -1461,13 +1391,6 @@ export default function AdminDashboard() {
                   <button onClick={() => setActiveTab("users")} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0d6e5a]/10 text-[#0d6e5a] text-xs font-bold hover:bg-[#0d6e5a]/15 transition-colors cursor-pointer">
                     <Users className="h-3.5 w-3.5" />
                     Manage Users
-                  </button>
-                  <button onClick={() => setActiveTab("tickets")} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition-colors cursor-pointer">
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    View Tickets
-                    {pendingTickets > 0 && (
-                      <span className="bg-rose-500 text-white rounded-full text-[9px] px-1.5 py-0.5">{pendingTickets}</span>
-                    )}
                   </button>
                   <button onClick={() => { setActiveTab("feedback"); loadFeedback(); }} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-50 text-sky-700 text-xs font-bold hover:bg-sky-100 transition-colors cursor-pointer">
                     <Inbox className="h-3.5 w-3.5" />
@@ -1630,173 +1553,6 @@ export default function AdminDashboard() {
                   </div>
                 )}
               </div>
-            </div>
-          )}
-
-          {/* ══ TAB: TICKETS ══ */}
-          {activeTab === "tickets" && (
-            <div className="space-y-4 animate-in fade-in duration-200 max-w-7xl mx-auto">
-              <div>
-                <h1 className="text-xl font-black text-slate-900">Support Tickets</h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {pendingTickets > 0
-                    ? `${pendingTickets} ticket${pendingTickets !== 1 ? "s" : ""} awaiting reply.`
-                    : "All tickets have been addressed."}
-                </p>
-              </div>
-
-              {ticketsLoading ? (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <div className="lg:col-span-5 space-y-3">
-                    {[0,1,2,3].map(i => (
-                      <div key={i} className="admin-card p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div className="skeleton h-3 w-36" />
-                          <div className="skeleton h-4 w-14 rounded-full" />
-                        </div>
-                        <div className="skeleton h-2.5 w-full" />
-                        <div className="skeleton h-2.5 w-3/4" />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="lg:col-span-7">
-                    <div className="admin-card p-6 space-y-4">
-                      <div className="skeleton h-5 w-48" />
-                      <div className="skeleton h-24 w-full rounded-xl" />
-                    </div>
-                  </div>
-                </div>
-              ) : tickets.length === 0 ? (
-                <div className="admin-card flex flex-col items-center justify-center py-20 text-center">
-                  <Inbox className="h-12 w-12 text-slate-300 mb-4" />
-                  <p className="text-base font-bold text-slate-700">No support tickets</p>
-                  <p className="text-xs text-slate-500 mt-1">User-submitted tickets will appear here.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  {/* Ticket list */}
-                  <div className="lg:col-span-5 space-y-3">
-                    <div className="flex bg-white border border-slate-200 p-1 rounded-xl gap-1 shadow-sm">
-                      {(["all", "pending", "replied"] as const).map(f => (
-                        <button
-                          key={f}
-                          onClick={() => setTicketFilter(f)}
-                          className={`flex-1 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
-                            ticketFilter === f ? "bg-[#0d6e5a] text-white shadow-sm" : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
-                          }`}
-                        >
-                          {f}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="space-y-2 max-h-[calc(100vh-300px)] lg:max-h-[calc(100vh-280px)] overflow-y-auto pr-0.5">
-                      {filteredTickets.map(ticket => (
-                        <button
-                          key={ticket.id}
-                          onClick={() => { setSelectedTicket(ticket); setReplyText(""); }}
-                          className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer ${
-                            selectedTicket?.id === ticket.id
-                              ? "bg-teal-50 border-[#0d6e5a] shadow-sm"
-                              : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className="text-[11px] text-slate-600 font-bold truncate max-w-[160px]">{ticket.userEmail}</span>
-                            <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full border ${
-                              ticket.status === "replied"
-                                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                                : "bg-amber-50 border-amber-200 text-amber-700"
-                            }`}>
-                              {ticket.status === "replied" ? "✓ Replied" : "● Pending"}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-700 font-medium line-clamp-2 leading-relaxed">{ticket.message}</p>
-                          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-2 font-semibold">
-                            <Clock className="h-3 w-3" />
-                            {new Date(ticket.createdAt).toLocaleDateString()} · {new Date(ticket.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Ticket detail */}
-                  <div className="lg:col-span-7">
-                    {selectedTicket ? (
-                      <div className="admin-card p-5 sm:p-6 space-y-5">
-                        <div className="flex items-start justify-between pb-4 border-b border-slate-100 gap-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-full bg-[#0d6e5a]/10 flex items-center justify-center text-[#0d6e5a] font-black text-sm shrink-0">
-                              {selectedTicket.userEmail[0]?.toUpperCase()}
-                            </div>
-                            <div>
-                              <p className="text-sm font-extrabold text-slate-900">{selectedTicket.userEmail}</p>
-                              <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500 font-semibold">
-                                <span className="capitalize">Tier: {selectedTicket.userPlan}</span>
-                                <span>·</span>
-                                <span>Credits: {selectedTicket.userCredits}</span>
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => setShowDeleteTicketModal(true)}
-                            className="flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Delete</span>
-                          </button>
-                        </div>
-
-                        <div>
-                          <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-2">User Message</p>
-                          <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-sm text-slate-800 leading-relaxed font-medium">
-                            {selectedTicket.message}
-                          </div>
-                        </div>
-
-                        {selectedTicket.reply && (
-                          <div>
-                            <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-2">Your Reply</p>
-                            <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl text-sm text-emerald-900 leading-relaxed font-medium">
-                              {selectedTicket.reply}
-                            </div>
-                          </div>
-                        )}
-
-                        <form onSubmit={handleReply} className="space-y-3 pt-4 border-t border-slate-100">
-                          <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest">
-                            {selectedTicket.reply ? "Update Reply" : "Compose Reply"}
-                          </p>
-                          <textarea
-                            rows={4}
-                            value={replyText}
-                            onChange={e => setReplyText(e.target.value)}
-                            placeholder="Type your response to the user..."
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-[#0d6e5a] resize-none transition-colors"
-                          />
-                          <button
-                            type="submit"
-                            disabled={submittingReply || !replyText.trim()}
-                            className="w-full h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-all disabled:opacity-50 bg-[#0d6e5a] hover:bg-[#094d3f] shadow-sm cursor-pointer"
-                          >
-                            {submittingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                            {submittingReply ? "Sending..." : "Send Reply"}
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <div className="admin-card h-64 flex items-center justify-center text-center p-10">
-                        <div>
-                          <MessageSquare className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                          <p className="text-sm font-bold text-slate-600">Select a ticket to reply</p>
-                          <p className="text-xs text-slate-400 mt-1">Choose from the list on the left</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
@@ -2302,49 +2058,6 @@ export default function AdminDashboard() {
                 className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 h-9 rounded-xl shadow-sm transition-colors cursor-pointer"
               >
                 Delete User
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CENTERED DELETE TICKET MODAL */}
-      {showDeleteTicketModal && selectedTicket && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border border-slate-200 p-6 rounded-2xl space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150 select-none">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-500 shrink-0">
-                <Trash2 className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-sm">Delete Support Ticket</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Are you sure you want to permanently delete this ticket?</p>
-              </div>
-            </div>
-
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
-              <span className="font-bold text-slate-900 block truncate">{selectedTicket.userEmail}</span>
-              <p className="text-[11px] text-slate-600 line-clamp-2">{selectedTicket.message}</p>
-            </div>
-
-            <p className="text-[11px] text-red-600 font-medium">
-              This action cannot be undone and will permanently remove this ticket.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDeleteTicketModal(false)}
-                className="text-slate-600 hover:text-slate-900 text-xs font-semibold px-4 h-9 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={executeDeleteTicket}
-                className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 h-9 rounded-xl shadow-sm transition-colors cursor-pointer"
-              >
-                Delete Ticket
               </button>
             </div>
           </div>

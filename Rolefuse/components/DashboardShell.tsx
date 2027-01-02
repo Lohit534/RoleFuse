@@ -9,7 +9,7 @@ import { useResumeStore } from "@/store/useResumeStore";
 import { CreditInfo } from "@/types";
 import {
   BookOpen,
-  Briefcase,
+  BriefcaseBusiness,
   CreditCard,
   FileCheck,
   FileText,
@@ -28,8 +28,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Settings,
   ShieldCheck,
   Target,
+  User as UserIcon,
   X,
   Zap,
 } from "lucide-react";
@@ -37,9 +39,9 @@ import { GeminiIcon } from "@/components/icons/GeminiIcon";
 import { LinkedInIcon } from "@/components/icons/LinkedInIcon";
 import { ChatGPTIcon } from "@/components/icons/ChatGPTIcon";
 import Logo from "@/components/Logo";
+import { LogoShimmerLoader } from "@/components/SkeletonShimmer";
 import SiteMessageBanner from "@/components/SiteMessageBanner";
 import { NotificationBell } from "@/components/NotificationCenter";
-import SupportChatbot from "@/components/SupportChatbot";
 import FeedbackToast from "@/components/FeedbackToast";
 import { ReferralModal } from "@/components/ReferralModal";
 import { DemoVideoModal } from "@/components/DemoVideoModal";
@@ -50,8 +52,10 @@ import { useUpgradeModalStore } from "@/store/useUpgradeModalStore";
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "ATS Optimizer",
   "/dashboard/ats-checker": "ATS Checker",
-  "/dashboard/resumes": "Saved Resumes",
+  "/dashboard/resumes": "My Resumes",
   "/dashboard/job-tracker": "Job Tracker",
+  "/dashboard/apply-profile": "AI Apply Profile",
+  "/dashboard/settings": "Settings",
   "/dashboard/history": "Optimization History",
   "/dashboard/pricing": "Pricing & Plans",
   "/dashboard/billing": "Billing & Invoices",
@@ -66,6 +70,57 @@ const PAGE_TITLES: Record<string, string> = {
   "/pricing": "Pricing & Plans",
 };
 
+let shellPlanReadyOnce = false;
+
+const SHELL_BOOT_KEY = "rolefuse_shell_booted";
+const SHELL_CREDITS_KEY = "rolefuse_shell_credits";
+
+function readShellBooted(): boolean {
+  if (shellPlanReadyOnce) return true;
+  if (typeof window === "undefined") return false;
+  try {
+    return sessionStorage.getItem(SHELL_BOOT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function readCachedShellCredits(): CreditInfo | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SHELL_CREDITS_KEY);
+    return raw ? (JSON.parse(raw) as CreditInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+function markShellBooted(data?: CreditInfo | null) {
+  shellPlanReadyOnce = true;
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(SHELL_BOOT_KEY, "1");
+    if (data) sessionStorage.setItem(SHELL_CREDITS_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function readCachedAuthUser(): User | null {
+  if (typeof window === "undefined") return null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("sb-") && key.endsWith("-auth-token")) {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.user) return parsed.user as User;
+        }
+      }
+    }
+  } catch {}
+  return null;
+}
+
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -73,14 +128,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [profilePercent, setProfilePercent] = useState<number | null>(null);
+  const [planReady, setPlanReady] = useState(() => readShellBooted());
   const [isReferralOpen, setIsReferralOpen] = useState(false);
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
   const [isDataPreferencesOpen, setIsDataPreferencesOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => readCachedAuthUser());
 
-  const [credits, setCredits] = useState<CreditInfo | null>(null);
+  const [credits, setCredits] = useState<CreditInfo | null>(() => readCachedShellCredits());
 
   useEffect(() => {
     setMobileDrawerOpen(false);
@@ -110,7 +167,14 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         if (sessionData?.session?.user) setUser(sessionData.session.user);
         const { data } = await supabase.auth.getUser();
         if (data?.user) setUser(data.user);
-      } catch { }
+        if (!sessionData?.session?.user && !data?.user) {
+          shellPlanReadyOnce = true;
+          setPlanReady(true);
+        }
+      } catch {
+        shellPlanReadyOnce = true;
+        setPlanReady(true);
+      }
     }
     getSessionUser();
 
@@ -130,12 +194,32 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         if (res.ok) {
           const data = await res.json();
           setCredits(data);
+          markShellBooted(data);
         }
-      } catch { }
+      } catch {
+      } finally {
+        markShellBooted();
+        setPlanReady(true);
+      }
     };
     fetchCredits();
+    const safetyTimer = setTimeout(() => {
+      markShellBooted();
+      setPlanReady(true);
+    }, 1200);
+    fetch("/api/apply/profile", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (typeof d?.completion?.percent === "number") {
+          setProfilePercent(d.completion.percent);
+        }
+      })
+      .catch(() => {});
     window.addEventListener("rolefuse_credits_updated", fetchCredits);
-    return () => window.removeEventListener("rolefuse_credits_updated", fetchCredits);
+    return () => {
+      clearTimeout(safetyTimer);
+      window.removeEventListener("rolefuse_credits_updated", fetchCredits);
+    };
   }, [user, pathname]);
 
   useEffect(() => {
@@ -200,6 +284,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     user?.user_metadata?.avatar_url || user?.user_metadata?.picture || null;
 
   const handleSignOut = () => {
+    shellPlanReadyOnce = false;
     if (typeof window !== "undefined") {
       try {
         sessionStorage.clear();
@@ -258,9 +343,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     icon: any;
   }> = [
       { label: "ATS Optimizer", href: "/dashboard", icon: GeminiIcon },
-      { label: "Resume Builder", href: "/dashboard/resumes", icon: LayoutTemplate },
+      { label: "My Resumes", href: "/dashboard/resumes", icon: LayoutTemplate },
       { label: "ATS Checker", href: "/dashboard/ats-checker", icon: Search },
-      { label: "Job Tracker", href: "/dashboard/job-tracker", icon: Briefcase },
+      { label: "Job Tracker", href: "/dashboard/job-tracker", icon: BriefcaseBusiness },
+      { label: "AI Apply Profile", href: "/dashboard/apply-profile", icon: FileCheck },
       { label: "Scan History", href: "/dashboard/history", icon: History },
     ];
 
@@ -359,9 +445,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 <Icon
                   className={`h-4 w-4 shrink-0 ${active ? "text-teal-600" : "text-slate-500"
                     }`}
+                  strokeWidth={1.75}
                 />
                 {(!sidebarCollapsed || isMobile) && (
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex items-center justify-between gap-2 flex-1 min-w-0">
+                    <span className="truncate">{item.label}</span>
+                    {item.href === "/dashboard/apply-profile" && (
+                      <span className="inline-flex items-center whitespace-nowrap text-[11px] font-medium leading-none px-2 py-1 rounded-[6px] bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
+                        New
+                      </span>
+                    )}
+                  </span>
                 )}
               </Link>
             );
@@ -459,9 +553,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 <Icon
                   className={`h-4 w-4 shrink-0 ${active ? "text-teal-600" : "text-slate-500"
                     }`}
+                  strokeWidth={1.75}
                 />
                 {(!sidebarCollapsed || isMobile) && (
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex items-center justify-between gap-2 flex-1 min-w-0">
+                    <span className="truncate">{item.label}</span>
+                    {item.href === "/dashboard/apply-profile" && (
+                      <span className="inline-flex items-center whitespace-nowrap text-[11px] font-medium leading-none px-2 py-1 rounded-[6px] bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
+                        New
+                      </span>
+                    )}
+                  </span>
                 )}
               </Link>
             );
@@ -510,7 +612,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   );
 
   return (
-    <div className="flex min-h-screen bg-white text-slate-900">
+    <div className="flex min-h-screen bg-[#F8FAFB] text-slate-900">
+      {!planReady && <LogoShimmerLoader fullScreen />}
       {/* Desktop Left Sidebar (256px expanded, 68px collapsed) */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200 bg-[#FAFAFA] transition-all duration-200 sticky top-0 h-screen ${sidebarCollapsed ? "w-[68px]" : "w-64"
@@ -533,7 +636,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       )}
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col bg-white">
+      <div className="flex-1 min-w-0 flex flex-col bg-[#F8FAFB]">
         {/* Top Bar 56px */}
         <header className="h-14 bg-white border-b border-slate-200/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-30">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -588,22 +691,19 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               />
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent("fastHire_openHelpCenter"));
-              }}
-              aria-label="Contact and help center"
+            <Link
+              href="/dashboard/settings?tab=help"
+              aria-label="Help and support"
               className="hidden sm:flex h-9 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 items-center gap-1.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
             >
               <HelpCircle className="h-4 w-4 text-slate-500" />
               <span className="hidden md:inline">Help</span>
-            </button>
+            </Link>
 
             <NotificationBell credits={credits} userEmail={user?.email} />
 
             {/* Profile Dropdown: Google Avatar & Circular Teal Credits Ring */}
-            <div className="relative" ref={dropdownRef}>
+            <div className="relative group" ref={dropdownRef}>
               <button
                 type="button"
                 onClick={() => {
@@ -613,6 +713,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   }
                   setIsDropdownOpen(next);
                 }}
+                title={profilePercent !== null ? `${profilePercent}%` : "Account menu"}
                 aria-label="Account menu"
                 className="relative p-0.5 rounded-full hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 cursor-pointer flex items-center justify-center"
               >
@@ -664,6 +765,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                       />
                     ) : (
                       <span>{user.email ? user.email.charAt(0).toUpperCase() : "U"}</span>
+                    )}
+                    {profilePercent !== null && (
+                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute inset-0 rounded-full bg-slate-900/80 text-white text-[9px] font-bold flex items-center justify-center">
+                        {profilePercent}%
+                      </span>
                     )}
                   </div>
                 </div>
@@ -804,24 +910,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                     )}
                   </div>
 
-                  {isOwner && (
-                    <Link
-                      href="/dashboard/admin"
-                      onClick={() => setIsDropdownOpen(false)}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
-                    >
-                      <ShieldCheck className="h-4 w-4 text-teal-600" />
-                      <span>Admin Portal</span>
-                    </Link>
-                  )}
-
                   <Link
-                    href="/refund-policy"
+                    href="/dashboard/apply-profile"
                     onClick={() => setIsDropdownOpen(false)}
                     className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    <FileText className="h-4 w-4 text-slate-500" />
-                    <span>Refund Policy</span>
+                    <UserIcon className="h-4 w-4 text-slate-500" />
+                    <span>My Profile</span>
                   </Link>
 
                   <button
@@ -860,6 +955,15 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                     <span>Send Feedback</span>
                   </button>
 
+                  <Link
+                    href="/dashboard/settings"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    <Settings className="h-4 w-4 text-slate-500" />
+                    <span>Settings</span>
+                  </Link>
+
                   <div className="pt-1 border-t border-slate-200">
                     <button
                       type="button"
@@ -883,8 +987,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </div>
       </div>
 
-      {/* Shared Modals & Chatbot */}
-      <SupportChatbot />
+      {/* Shared Modals */}
       <ReferralModal isOpen={isReferralOpen} onClose={() => setIsReferralOpen(false)} />
       <DemoVideoModal isOpen={isDemoModalOpen} onClose={() => setIsDemoModalOpen(false)} />
       <DataPreferencesModal

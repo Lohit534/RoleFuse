@@ -135,8 +135,16 @@ export async function callGemini(
 
   const genAI = new GoogleGenerativeAI(apiKey);
   let lastError: any = null;
+  const geminiStart = Date.now();
+  const GEMINI_TOTAL_BUDGET_MS = 35000;
 
   for (const modelName of GEMINI_MODELS) {
+    const remainingBeforeModel = GEMINI_TOTAL_BUDGET_MS - (Date.now() - geminiStart);
+    if (remainingBeforeModel < 3000) {
+      logger.warn(`[gemini] Total time budget (${GEMINI_TOTAL_BUDGET_MS}ms) exhausted, stopping model fallback.`);
+      break;
+    }
+
     try {
       logger.info(`[gemini] Optimizing with model: ${modelName}`);
       const model = genAI.getGenerativeModel({
@@ -148,10 +156,11 @@ export async function callGemini(
         },
       });
 
-      // Wrap in a 25s timeout promise so a hung network connection never stalls the server
+      // Cap per-model timeout so a hung/slow model fails over quickly within the total budget
+      const sdkTimeoutMs = Math.min(14000, remainingBeforeModel);
       const generatePromise = model.generateContent(prompt);
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`Timeout: ${modelName} exceeded 25s limit`)), 25000)
+        setTimeout(() => reject(new Error(`Timeout: ${modelName} exceeded ${sdkTimeoutMs}ms limit`)), sdkTimeoutMs)
       );
 
       const result = await Promise.race([generatePromise, timeoutPromise]);
@@ -169,15 +178,22 @@ export async function callGemini(
       }
     } catch (sdkError: any) {
       lastError = sdkError;
-      logger.warn(`[gemini] Model ${modelName} call failed: ${sdkError?.message}`);
+      const msg = String(sdkError?.message || "");
+      logger.warn(`[gemini] Model ${modelName} call failed: ${msg}`);
 
-      // Try fast direct REST fallback once if SDK timed out or errored
+      // Skip pointless REST retry on auth/quota/not-found errors or when time budget is nearly spent
+      const remainingAfterSdk = GEMINI_TOTAL_BUDGET_MS - (Date.now() - geminiStart);
+      if (remainingAfterSdk < 4000 || /\b(404|401|403|429|not found|quota|api key)\b/i.test(msg)) {
+        continue;
+      }
+
+      // Fast direct REST fallback once if SDK timed out or errored transiently
       try {
         const restRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
           {
             method: "POST",
-            signal: AbortSignal.timeout(18000),
+            signal: AbortSignal.timeout(Math.min(10000, remainingAfterSdk)),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import DashboardShell from "@/components/DashboardShell";
 
 export const metadata: Metadata = {
   robots: {
@@ -13,5 +12,5 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <DashboardShell>{children}</DashboardShell>;
+  return <>{children}</>;
 }

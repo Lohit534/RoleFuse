@@ -20,7 +20,7 @@ import {
   Copy, 
   Check, 
   Download, 
-  Briefcase, 
+  BriefcaseBusiness, 
   Building2, 
   FileText, 
   ArrowRight, 
@@ -464,7 +464,7 @@ function CoverLetterContent() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link href="/dashboard/job-tracker">
               <Button variant="outline" size="sm" className="h-9 text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
-                <Briefcase className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
+                <BriefcaseBusiness className="h-3.5 w-3.5 mr-1.5 text-slate-500 shrink-0" strokeWidth={1.75} />
                 Job Tracker
               </Button>
             </Link>

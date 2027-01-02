@@ -1,5 +1,3 @@
-import { HistorySkeleton } from "@/components/SkeletonShimmer";
-
-export default function HistoryLoading() {
-  return <HistorySkeleton />;
+export default function Loading() {
+  return null;
 }

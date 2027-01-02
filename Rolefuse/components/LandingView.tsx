@@ -19,7 +19,7 @@ import {
   Minus,
   ChevronDown,
   ChevronUp,
-  Briefcase,
+  BriefcaseBusiness,
   FileText,
   TrendingUp,
   Globe2,
@@ -709,7 +709,7 @@ export default function LandingView() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="h-11 w-11 rounded-xl bg-teal-50 border border-teal-200/80 flex items-center justify-center text-[#087F6E]">
-                      <Briefcase className="h-5.5 w-5.5" />
+                      <BriefcaseBusiness className="h-5 w-5" strokeWidth={1.75} />
                     </div>
                     <span className="text-xs font-semibold text-[#087F6E] bg-teal-50/80 px-3 py-1 rounded-full border border-teal-200/60">
                       Organization

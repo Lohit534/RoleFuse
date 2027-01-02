@@ -1,6 +1,3 @@
-import { LinkedInOptimizerSkeleton } from "@/components/SkeletonShimmer";
-
-export default function LinkedInOptimizerLoading() {
-  return <LinkedInOptimizerSkeleton />;
+export default function Loading() {
+  return null;
 }
-

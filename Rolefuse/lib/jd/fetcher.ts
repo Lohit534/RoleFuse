@@ -427,7 +427,7 @@ export function extractFromStaticHtml(html: string): JdFetchResult | null {
     const el = $(sel);
     if (el.length > 0) {
       let best = "";
-      el.each((_, node) => {
+      el.each((_: unknown, node: unknown) => {
         const txt = htmlToCleanText($(node).html() || "");
         if (txt.length > best.length) best = txt;
       });

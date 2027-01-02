@@ -61,6 +61,82 @@ function getSafeRedirectUrl(request: Request, targetPathOrUrl: string): string {
   return `https://${requestUrl.host}${finalPath}`;
 }
 
+async function shrinkOversizedMetadata(supabase: ReturnType<typeof createClient>) {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const meta = user.user_metadata || {};
+    if (!meta.rolefuse_apply_profile && !meta.rolefuse_jobs) return;
+
+    const { getAdminClient } = await import("@/lib/supabase/admin");
+    const admin = getAdminClient() as any;
+
+    if (meta.rolefuse_apply_profile) {
+      const serialized = JSON.stringify(meta.rolefuse_apply_profile);
+      const { data: existing } = await admin
+        .from("Resume")
+        .select("id")
+        .eq("userId", user.id)
+        .eq("jobTitle", "__APPLY_PROFILE__")
+        .maybeSingle();
+      if (!existing?.id) {
+        await admin.from("Resume").insert({
+          id: `apply_profile_${user.id}`,
+          userId: user.id,
+          jobTitle: "__APPLY_PROFILE__",
+          company: "SYSTEM",
+          originalText: serialized,
+          optimizedText: serialized,
+          jobDescription: "",
+          scoreBefore: 0,
+          scoreAfter: 0,
+          keywordsBefore: 0,
+          keywordsAfter: 0,
+          impactBefore: 0,
+          impactAfter: 0,
+          keywordsAdded: [],
+        }).catch(() => {});
+      }
+    }
+
+    if (meta.rolefuse_jobs) {
+      const serialized = JSON.stringify(meta.rolefuse_jobs);
+      const { data: existing } = await admin
+        .from("Resume")
+        .select("id")
+        .eq("userId", user.id)
+        .eq("jobTitle", "__APPLY_JOBS__")
+        .maybeSingle();
+      if (!existing?.id) {
+        await admin.from("Resume").insert({
+          id: `apply_jobs_${user.id}`,
+          userId: user.id,
+          jobTitle: "__APPLY_JOBS__",
+          company: "SYSTEM",
+          originalText: serialized,
+          optimizedText: serialized,
+          jobDescription: "",
+          scoreBefore: 0,
+          scoreAfter: 0,
+          keywordsBefore: 0,
+          keywordsAfter: 0,
+          impactBefore: 0,
+          impactAfter: 0,
+          keywordsAdded: [],
+        }).catch(() => {});
+      }
+    }
+
+    const cleanedMeta = { ...meta };
+    delete cleanedMeta.rolefuse_apply_profile;
+    delete cleanedMeta.rolefuse_jobs;
+    await admin.auth.admin.updateUserById(user.id, { user_metadata: cleanedMeta });
+    await supabase.auth.refreshSession().catch(() => {});
+  } catch (err) {
+    console.error("[auth/callback] shrinkOversizedMetadata error:", err);
+  }
+}
+
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const token_hash = requestUrl.searchParams.get("token_hash");
@@ -76,6 +152,7 @@ export async function GET(request: Request) {
       token_hash,
     });
     if (!error) {
+      await shrinkOversizedMetadata(supabase);
       return NextResponse.redirect(getSafeRedirectUrl(request, next));
     }
   }
@@ -85,6 +162,7 @@ export async function GET(request: Request) {
     const supabase = createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      await shrinkOversizedMetadata(supabase);
       return NextResponse.redirect(getSafeRedirectUrl(request, next));
     } else {
       console.error("Auth callback exchange error:", error);

@@ -23,6 +23,16 @@ const nextConfig: NextConfig = {
       "./node_modules/@react-pdf/font/lib/**/*",
       "./node_modules/.bun/@react-pdf+font@*/node_modules/@react-pdf/font/lib/**/*",
     ],
+    "/api/apply/resume-file": [
+      "./node_modules/pdfkit/js/standard-fonts/**/*",
+      "./node_modules/pdfkit/js/data/**/*",
+      "./node_modules/.bun/pdfkit@*/node_modules/pdfkit/js/standard-fonts/**/*",
+      "./node_modules/.bun/pdfkit@*/node_modules/pdfkit/js/data/**/*",
+      "./node_modules/@react-pdf/pdfkit/lib/**/*",
+      "./node_modules/.bun/@react-pdf+pdfkit@*/node_modules/@react-pdf/pdfkit/lib/**/*",
+      "./node_modules/@react-pdf/font/lib/**/*",
+      "./node_modules/.bun/@react-pdf+font@*/node_modules/@react-pdf/font/lib/**/*",
+    ],
   },
   async redirects() {
     return [
@@ -81,7 +91,11 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "X-Frame-Options",
-            value: "DENY",
+            value: "SAMEORIGIN",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'",
           },
           {
             key: "X-Content-Type-Options",

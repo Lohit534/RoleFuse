@@ -1,5 +1,3 @@
-import { DashboardSkeleton } from "@/components/SkeletonShimmer";
-
-export default function DashboardLoading() {
-  return <DashboardSkeleton />;
+export default function Loading() {
+  return null;
 }

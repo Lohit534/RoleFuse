@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "RoleFuse AI Apply",
+  "version": "0.2.0",
+  "description": "Safely autofill Greenhouse, Lever, Ashby, Workday, Oracle, SuccessFactors, SmartRecruiters, Workable, iCIMS, Taleo, Jobvite, BambooHR, Zoho Recruit, Freshteam, Darwinbox, and standard job application forms. Never auto-submits.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://rolefuse.in/*",
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://*.oraclecloud.com/*",
+    "https://*.successfactors.com/*",
+    "https://*.smartrecruiters.com/*",
+    "https://*.workable.com/*",
+    "https://*.icims.com/*",
+    "https://*.taleo.net/*",
+    "https://*.jobvite.com/*",
+    "https://*.bamboohr.com/*",
+    "https://*.zohorecruit.com/*",
+    "https://*.freshteam.com/*",
+    "https://*.darwinbox.in/*",
+    "https://*.darwinbox.com/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:4173/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "action": {
+    "default_title": "RoleFuse AI Apply"
+  }
+}

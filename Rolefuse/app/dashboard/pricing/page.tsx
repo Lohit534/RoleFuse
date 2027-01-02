@@ -31,10 +31,7 @@ import { showSiteMessage } from "@/store/useSiteMessageStore";
 import ScrollFadeIn from "@/components/ScrollFadeIn";
 import GstInvoiceModal, { InvoiceData } from "@/components/GstInvoiceModal";
 import { PricingSkeleton } from "@/components/SkeletonShimmer";
-import { useOffer } from "@/components/useOffer";
-import { formatCompactCountdown, formatCountdownParts } from "@/lib/offer";
 import OfferCountdown from "@/components/OfferCountdown";
-import WinterEffectsLayer from "@/components/WinterEffectsLayer";
 
 interface Plan {
   id: "free" | "premium" | "promax";
@@ -195,43 +192,6 @@ export default function PricingPage() {
 
   // FAQ open/close index state — first one open by default
   const [openFAQIndex, setOpenFAQIndex] = useState<number | null>(0);
-  const [winterClaimedOpen, setWinterClaimedOpen] = useState(false);
-  const [winterClaimLoading, setWinterClaimLoading] = useState(false);
-  const [winterClaimed, setWinterClaimed] = useState(false);
-
-  const handleWinterClaimClick = async () => {
-    let activeUid = userId;
-    if (!activeUid) {
-      try {
-        const { data } = await supabase.auth.getSession();
-        activeUid = data?.session?.user?.id || null;
-      } catch {}
-    }
-    if (!activeUid) {
-      router.push("/auth/login?redirect=/dashboard/pricing");
-      return;
-    }
-    if (winterClaimLoading || winterClaimed) return;
-    setWinterClaimLoading(true);
-    // Record offer claim for Admin Portal visibility (non-blocking)
-    fetch("/api/offer/claim", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ offerId: offer.id }),
-    }).catch(() => {});
-    setTimeout(() => {
-      setWinterClaimLoading(false);
-      setWinterClaimed(true);
-      try {
-        localStorage.setItem(`rolefuse_offer_claimed_${offer.id}_${activeUid}`, "true");
-      } catch {}
-      setWinterClaimedOpen(true);
-    }, 2000);
-  };
-
-  // Festive Offer state (client-only after mount, auto-updates every 1s)
-  const { mounted: offerMounted, status: offerStatus, msLeft: offerMsLeft, offer } = useOffer();
-  const isOfferActive = offerMounted && offerStatus === "active";
 
   // Sync billingCycle with ?billing=quarterly in URL
   useEffect(() => {
@@ -273,24 +233,6 @@ export default function PricingPage() {
         }
         setUserId(activeUser.id);
         if (activeUser.email) setUserEmail(activeUser.email);
-
-        // Check if this user already claimed the Winter Sale offer
-        try {
-          if (localStorage.getItem(`rolefuse_offer_claimed_${offer.id}_${activeUser.id}`) === "true") {
-            setWinterClaimed(true);
-          }
-        } catch {}
-        fetch(`/api/offer/claim?offerId=${encodeURIComponent(offer.id)}`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data?.claimed) {
-              setWinterClaimed(true);
-              try {
-                localStorage.setItem(`rolefuse_offer_claimed_${offer.id}_${activeUser.id}`, "true");
-              } catch {}
-            }
-          })
-          .catch(() => {});
 
         // Pre-load cached plan immediately and show plans without waiting for /api/credits roundtrip
         const cachedPlan = localStorage.getItem(`fastHire_plan_${activeUser.id}`);
@@ -657,130 +599,6 @@ export default function PricingPage() {
             Get access to powerful AI tools and take control of your career journey.
           </p>
 
-          {offerMounted && (offerStatus === "active" || offerStatus === "upcoming") && (() => {
-            const parts = formatCountdownParts(offerMsLeft);
-            return (
-              <div className="relative max-w-4xl mx-auto w-full text-left pt-2">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-x-4 sm:-inset-x-10 -inset-y-4 sm:-inset-y-6 rounded-3xl blur-3xl opacity-80"
-                  style={{
-                    background:
-                      "radial-gradient(ellipse at 50% 45%, rgba(56, 189, 248, 0.42) 0%, rgba(59, 130, 246, 0.24) 45%, transparent 75%)",
-                  }}
-                />
-                <div className="relative z-10 rounded-2xl overflow-hidden bg-gradient-to-r from-[#060913] via-[#0b1f3a] to-[#134e6f] border border-sky-400/25 p-4 sm:p-7 text-white shadow-[0_12px_45px_-8px_rgba(56,189,248,0.45)] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 md:gap-6">
-                  <WinterEffectsLayer variant="dark" />
-                  {/* Left Copy */}
-                  <div className="relative z-10 space-y-2 text-center md:text-left">
-                    <div className="text-base sm:text-2xl font-black uppercase tracking-tight text-[#d9f99d] leading-snug">
-                      WINTER SALE — 1 MONTH PRO MAX FREE
-                    </div>
-                    <div className="text-xs sm:text-lg font-extrabold uppercase tracking-wide text-white leading-snug">
-                      CHRISTMAS TO NEW YEAR • DEC 25 – JAN 1
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-300 font-normal">
-                      {offerStatus === "active"
-                        ? "Authorized users can log in between Dec 25 & Jan 1 to claim 1 Month of Pro Max free."
-                        : "Winter sale starts on Dec 25. Authorized users can claim 1 Month Pro Max free from Dec 25 – Jan 1."}
-                    </p>
-                    <div className="pt-1 flex justify-center md:justify-start">
-                      {offerStatus === "active" ? (
-                        winterClaimed ? (
-                          <button
-                            type="button"
-                            disabled
-                            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 sm:py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 text-xs font-bold cursor-not-allowed min-w-[110px]"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>Claimed</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={winterClaimLoading}
-                            onClick={handleWinterClaimClick}
-                            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 sm:py-1.5 rounded-lg bg-[#d9f99d] hover:bg-[#bef264] disabled:opacity-80 disabled:cursor-wait text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm min-w-[110px]"
-                          >
-                            {winterClaimLoading ? (
-                              <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                <span>Claiming...</span>
-                              </>
-                            ) : (
-                              <span>{userId ? "Claim" : "Sign in to Claim"}</span>
-                            )}
-                          </button>
-                        )
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          title="Claim opens on December 25"
-                          className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs font-semibold cursor-not-allowed border border-white/15"
-                        >
-                          Claim (Starts Dec 25)
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right Countdown Tiles */}
-                  <div className="relative z-10 rounded-xl bg-white/5 backdrop-blur-xs border border-white/15 p-2.5 sm:p-4 shrink-0 w-full md:w-auto">
-                    <div className="text-[11px] text-slate-300 text-center font-medium mb-2">
-                      {offerStatus === "active" ? "Winter sale ends in..." : "Winter sale starts in..."}
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                      {[
-                        { label: "Days", value: parts.days },
-                        { label: "Hours", value: parts.hours },
-                        { label: "Minutes", value: parts.minutes },
-                        { label: "Seconds", value: parts.seconds },
-                      ].map((t) => (
-                        <div
-                          key={t.label}
-                          className="bg-white/10 border border-white/10 rounded-lg px-1.5 sm:px-2.5 py-2 text-center min-w-0 sm:min-w-[54px]"
-                        >
-                          <div className="text-base sm:text-xl font-extrabold tabular-nums text-white leading-none">
-                            {t.value}
-                          </div>
-                          <div className="text-[9px] sm:text-[10px] text-slate-300 mt-1 font-medium truncate">
-                            {t.label}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Current Plan & Billing Button Bar */}
-          {userId && (
-            <div className="max-w-3xl mx-auto w-full rounded-2xl border border-slate-200 bg-white px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
-              <div className="text-xs sm:text-sm text-slate-600">
-                You&apos;re currently on{" "}
-                <span className="font-semibold text-slate-900">
-                  {isOwner
-                    ? "Owner Unlimited"
-                    : currentPlan === "promax"
-                    ? "Pro Max"
-                    : currentPlan === "premium"
-                    ? "Premium Pro"
-                    : "Free Career Tier"}
-                </span>
-              </div>
-              <Link
-                href="/dashboard/billing"
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 shrink-0"
-              >
-                <CreditCard className="h-3.5 w-3.5 text-slate-600" />
-                <span>Billing</span>
-              </Link>
-            </div>
-          )}
-
           {/* Monthly / Yearly Toggle switch (shown only if at least one paid plan exists) */}
           {hasPaidPlans && (
             <div className="flex justify-center pt-2 select-none">
@@ -844,8 +662,6 @@ export default function PricingPage() {
                 : monthlyNum;
             const billedQuarterlyNum = quarterlyNum > 0 ? quarterlyNum : monthlyNum * 3;
 
-            const showOfferOnCard = isOfferActive && plan.id === "promax";
-
             return (
               <div
                 key={plan.id}
@@ -875,11 +691,6 @@ export default function PricingPage() {
                         <h3 className="font-bold text-lg text-slate-900 select-none">
                           {plan.name}
                         </h3>
-                        {showOfferOnCard && (
-                          <span className="bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
-                            1 Month Free (Dec 25–Jan 1)
-                          </span>
-                        )}
                       </div>
                       <p className="text-xs text-slate-500 leading-relaxed font-normal min-h-[36px]">
                         {plan.description}
@@ -907,12 +718,6 @@ export default function PricingPage() {
                             Billed monthly (<span className="text-emerald-600 font-semibold">incl. 5% GST</span>)
                           </p>
                         )
-                      )}
-
-                      {showOfferOnCard && (
-                        <p className="text-[11px] font-mono font-medium text-teal-700">
-                          Free 1 month on signups (Dec 25 – Jan 1) • Ends in {formatCompactCountdown(offerMsLeft)}
-                        </p>
                       )}
                     </div>
 
@@ -1075,16 +880,30 @@ export default function PricingPage() {
           </div>
         </ScrollFadeIn>
 
-        {/* Security badges & Trust banners */}
-        <div className="flex flex-col items-center justify-center gap-2 text-center mt-4 select-none max-w-lg mx-auto">
-          <div className="flex items-center gap-1.5 text-xs text-slate-700 font-bold">
-            <Lock className="h-4 w-4 text-[#087F6E]" />
-            <span>256-Bit SSL Secure Razorpay Payments</span>
+        {/* Current Plan & Billing Button Bar (below Day Pass) */}
+        {userId && (
+          <div className="max-w-5xl mx-auto w-full rounded-xl border border-slate-200 bg-white px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+            <div className="text-xs sm:text-sm text-slate-600">
+              You&apos;re currently on{" "}
+              <span className="font-semibold text-slate-900">
+                {isOwner
+                  ? "Owner Unlimited"
+                  : currentPlan === "promax"
+                  ? "Pro Max"
+                  : currentPlan === "premium"
+                  ? "Premium Pro"
+                  : "Free Career Tier"}
+              </span>
+            </div>
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 shrink-0"
+            >
+              <CreditCard className="h-3.5 w-3.5 text-slate-600" />
+              <span>Billing</span>
+            </Link>
           </div>
-          <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-            RoleFuse processes transactions securely. You can downgrade, cancel, or switch billing cycles at any point from your billing profile page.
-          </p>
-        </div>
+        )}
 
         {/* Divider line before FAQs */}
         <div className="border-t border-slate-200 my-4" />
@@ -1128,40 +947,6 @@ export default function PricingPage() {
         </div>
 
       </main>
-
-      {/* Winter Sale Claim Confirmation Modal */}
-      {winterClaimedOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-center animate-in fade-in zoom-in-95 duration-150">
-            <div className="h-12 w-12 rounded-2xl bg-teal-50 border border-teal-200 text-[#087F6E] flex items-center justify-center mx-auto">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-            <div className="space-y-1.5">
-              <h3 className="text-base font-bold text-slate-900">
-                Thank you for claiming benefits!
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                You will get your 1 Month Pro Max credits within 24 hrs.
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-              <a
-                href="mailto:contact@rolefuse.in"
-                className="text-[#087F6E] hover:underline font-medium"
-              >
-                Contact us
-              </a>
-              <button
-                type="button"
-                onClick={() => setWinterClaimedOpen(false)}
-                className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer transition-colors"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* SECURE MOCK BILLING CHECKOUT DIALOG */}
       {isCheckoutOpen && selectedPlan && (

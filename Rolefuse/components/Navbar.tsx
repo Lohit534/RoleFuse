@@ -8,7 +8,7 @@ import { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
-  Briefcase,
+  BriefcaseBusiness,
   LogOut,
   ChevronDown,
   Compass,
@@ -345,7 +345,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
   const dashboardLinks = [
     { label: "Optimize", href: "/dashboard", icon: <GeminiIcon className="h-4 w-4" /> },
     { label: "Resumes", href: "/dashboard/resumes", icon: <FileText className="h-4 w-4" /> },
-    { label: "Job Tracker", href: "/dashboard/job-tracker", icon: <Briefcase className="h-4 w-4" /> },
+    { label: "Job Tracker", href: "/dashboard/job-tracker", icon: <BriefcaseBusiness className="h-4 w-4" strokeWidth={1.75} /> },
     { label: "History", href: "/dashboard/history", icon: <History className="h-4 w-4" /> },
     { label: "Pricing", href: "/dashboard/pricing", icon: <IndianRupee className="h-4 w-4" /> },
     {
@@ -703,7 +703,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                             className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-teal-50/70 transition-colors text-left group cursor-pointer"
                           >
                             <div className="h-7 w-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 group-hover:bg-[#087F6E] transition-colors">
-                              <Briefcase className="h-3.5 w-3.5 text-[#087F6E] group-hover:text-white transition-colors" />
+                              <BriefcaseBusiness className="h-3.5 w-3.5 text-[#087F6E] group-hover:text-white transition-colors" strokeWidth={1.75} />
                             </div>
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-slate-900 group-hover:text-[#087F6E] transition-colors line-clamp-1">
@@ -1701,7 +1701,7 @@ export default function Navbar({ refreshKey = 0, hideNav = false }: NavbarProps)
                     : "bg-white/50 text-slate-600 border border-white/70 shadow-xs group-hover:bg-white/80 group-hover:text-slate-800"
                 }`}
               >
-                <Briefcase className="h-4 w-4" />
+                <BriefcaseBusiness className="h-4 w-4" strokeWidth={1.75} />
               </div>
               <span
                 className={`text-[9px] mt-0.5 font-bold tracking-tight transition-colors ${
