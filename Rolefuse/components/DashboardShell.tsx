@@ -215,10 +215,27 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         }
       })
       .catch(() => {});
+    const handleProfileUpdated = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (typeof detail?.percent === "number") {
+        setProfilePercent(detail.percent);
+      } else {
+        fetch("/api/apply/profile", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (typeof d?.completion?.percent === "number") {
+              setProfilePercent(d.completion.percent);
+            }
+          })
+          .catch(() => {});
+      }
+    };
     window.addEventListener("rolefuse_credits_updated", fetchCredits);
+    window.addEventListener("rolefuse_profile_updated", handleProfileUpdated);
     return () => {
       clearTimeout(safetyTimer);
       window.removeEventListener("rolefuse_credits_updated", fetchCredits);
+      window.removeEventListener("rolefuse_profile_updated", handleProfileUpdated);
     };
   }, [user, pathname]);
 

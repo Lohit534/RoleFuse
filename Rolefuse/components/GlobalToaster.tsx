@@ -10,7 +10,8 @@ export default function GlobalToaster() {
       position="top-right"
       containerStyle={{
         top: 68,
-        right: 20,
+        right: 16,
+        left: 16,
         zIndex: 9999,
       }}
       toastOptions={{
@@ -23,6 +24,9 @@ export default function GlobalToaster() {
           lineHeight: "1.4",
           boxShadow: "0 10px 28px -8px rgba(15, 23, 42, 0.16)",
           maxWidth: "420px",
+          width: "100%",
+          boxSizing: "border-box",
+          overflow: "hidden",
           border: "1px solid #e2e8f0",
           background: "#f8fafc",
           color: "#0f172a",
@@ -55,8 +59,8 @@ export default function GlobalToaster() {
       {(t) => (
         <ToastBar toast={t}>
           {({ message }) => (
-            <div className="flex items-start justify-between gap-3 w-full">
-              <div className="text-[13px] font-medium leading-snug break-words flex-1">
+            <div className="flex items-start justify-between gap-3 w-full min-w-0 overflow-hidden">
+              <div className="text-[13px] font-medium leading-snug whitespace-normal break-words [overflow-wrap:anywhere] min-w-0 flex-1">
                 {message}
               </div>
               {t.type !== "loading" && (

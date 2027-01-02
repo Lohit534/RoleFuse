@@ -374,7 +374,6 @@ export default function ApplyProfilePage() {
       } catch {}
 
       mergeExtracted(extracted, file.name);
-      toast.success("Resume uploaded & saved to Original uploads!");
     } catch (err: any) {
       toast.error(err?.message || "Failed to import resume.");
     } finally {
@@ -446,7 +445,6 @@ export default function ApplyProfilePage() {
         }).catch(() => {});
         setSavedSnapshot(JSON.stringify(nextProfile));
       }
-      toast.success("Base Resume updated & synced with extension!");
     } catch (err: any) {
       toast.error(err?.message || "Failed to extract saved resume.");
     } finally {
@@ -466,7 +464,13 @@ export default function ApplyProfilePage() {
       if (!res.ok) throw new Error(data.error || "Save failed");
       setProfile(data.profile);
       setSavedSnapshot(JSON.stringify(data.profile));
-      toast.success("Application profile saved!");
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("rolefuse_profile_updated", {
+            detail: { percent: data.completion?.percent },
+          })
+        );
+      }
     } catch (err: any) {
       toast.error(err?.message || "Failed to save profile.");
     } finally {
@@ -489,7 +493,6 @@ export default function ApplyProfilePage() {
       }
       await navigator.clipboard.writeText(session.access_token);
       setCopiedToken(true);
-      toast.success("Session token copied — paste inside RoleFuse AI Apply extension.");
       setTimeout(() => setCopiedToken(false), 2500);
     } catch {
       toast.error("Could not copy session token.");

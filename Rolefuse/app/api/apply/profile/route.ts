@@ -38,24 +38,33 @@ async function getAuthenticatedUser(request: NextRequest) {
 const APPLY_PROFILE_TITLE = "__APPLY_PROFILE__";
 const SYSTEM_EXCLUDE = new Set(["SUPPORT_TICKET", "USER_FEEDBACK", "ADMIN_BROADCAST", "OFFER_CLAIM", "__APPLY_PROFILE__", "__APPLY_JOBS__"]);
 
-async function saveProfileToDb(admin: any, userId: string, profile: ApplicationProfile) {
-  const { data: existing } = await admin
+async function saveProfileToDb(admin: any, activeUserId: string, userIds: string[], profile: ApplicationProfile) {
+  const { data: existingRows, error: findErr } = await admin
     .from("Resume")
     .select("id")
-    .eq("userId", userId)
-    .eq("jobTitle", APPLY_PROFILE_TITLE)
-    .maybeSingle();
+    .in("userId", userIds)
+    .eq("jobTitle", APPLY_PROFILE_TITLE);
+
+  if (findErr) {
+    throw new Error(findErr.message || "Failed to look up application profile.");
+  }
 
   const serialized = JSON.stringify(profile);
-  if (existing?.id) {
-    await admin
+  const nowIso = new Date().toISOString();
+
+  if (Array.isArray(existingRows) && existingRows.length > 0) {
+    const ids = existingRows.map((r: any) => r.id);
+    const { error: updateErr } = await admin
       .from("Resume")
-      .update({ originalText: serialized, optimizedText: serialized })
-      .eq("id", existing.id);
+      .update({ originalText: serialized, optimizedText: serialized, createdAt: nowIso })
+      .in("id", ids);
+    if (updateErr) {
+      throw new Error(updateErr.message || "Failed to update application profile.");
+    }
   } else {
-    await admin.from("Resume").insert({
-      id: `apply_profile_${userId}`,
-      userId,
+    const { error: insertErr } = await admin.from("Resume").insert({
+      id: `apply_profile_${activeUserId}`,
+      userId: activeUserId,
       jobTitle: APPLY_PROFILE_TITLE,
       company: "SYSTEM",
       originalText: serialized,
@@ -68,7 +77,11 @@ async function saveProfileToDb(admin: any, userId: string, profile: ApplicationP
       impactBefore: 0,
       impactAfter: 0,
       keywordsAdded: [],
+      createdAt: nowIso,
     });
+    if (insertErr) {
+      throw new Error(insertErr.message || "Failed to save application profile.");
+    }
   }
 }
 
@@ -186,7 +199,7 @@ export async function GET(request: NextRequest) {
     if (user.user_metadata?.rolefuse_apply_profile || user.user_metadata?.rolefuse_jobs) {
       if (!existingRaw && user.user_metadata?.rolefuse_apply_profile) {
         existingRaw = user.user_metadata.rolefuse_apply_profile as Partial<ApplicationProfile>;
-        await saveProfileToDb(admin, user.id, existingRaw as ApplicationProfile).catch(() => {});
+        await saveProfileToDb(admin, activeUserId, userIds, existingRaw as ApplicationProfile).catch(() => {});
       }
       const cleanedMeta = { ...(user.user_metadata || {}) };
       delete cleanedMeta.rolefuse_apply_profile;
@@ -318,7 +331,20 @@ export async function POST(request: NextRequest) {
     };
 
     const admin = getAdminClient() as any;
-    await saveProfileToDb(admin, user.id, sanitized);
+    let activeUserId = user.id;
+    const userEmail = (user.email || "").toLowerCase().trim();
+    if (userEmail) {
+      const { data: existingUser } = await admin
+        .from("User")
+        .select("id")
+        .eq("email", userEmail)
+        .maybeSingle();
+      if (existingUser?.id) activeUserId = existingUser.id;
+    }
+    const userIds = Array.from(
+      new Set([activeUserId, user.id, user.email, userEmail].filter(Boolean))
+    ) as string[];
+    await saveProfileToDb(admin, activeUserId, userIds, sanitized);
 
     // Ensure bulky profile/jobs never sit inside Supabase JWT user_metadata (prevents HTTP 431)
     if (user.user_metadata?.rolefuse_apply_profile || user.user_metadata?.rolefuse_jobs) {

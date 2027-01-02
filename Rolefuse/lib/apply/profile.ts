@@ -328,10 +328,10 @@ export function calculateExperienceSummary(entries: ExperienceEntry[]): {
     totalMonths === 0
       ? "Not provided"
       : yrs > 0 && mos > 0
-      ? `${yrs} yr${yrs === 1 ? "" : "s"} ${mos} mo${mos === 1 ? "" : "s"}`
+      ? `${yrs} year${yrs === 1 ? "" : "s"} ${mos} month${mos === 1 ? "" : "s"}`
       : yrs > 0
-      ? `${yrs} yr${yrs === 1 ? "" : "s"}`
-      : `${mos} mo${mos === 1 ? "" : "s"}`;
+      ? `${yrs} year${yrs === 1 ? "" : "s"}`
+      : `${mos} month${mos === 1 ? "" : "s"}`;
 
   return {
     totalMonths,
@@ -488,13 +488,47 @@ export function buildApplicationProfileFromResume(
     };
   });
 
+  const splitDegreeAndField = (raw: string): { degree: string; fieldOfStudy: string } => {
+    const cleaned = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!cleaned) return { degree: "", fieldOfStudy: "" };
+
+    // 1. "B.Tech in Computer Science and Engineering"
+    const inMatch = cleaned.match(/^(.+?)\s+(?:in|of)\s+(.+)$/i);
+    if (inMatch && !/^bachelor|master|doctor$/i.test(inMatch[1].trim())) {
+      return { degree: inMatch[1].trim(), fieldOfStudy: inMatch[2].trim() };
+    }
+
+    // 2. "B.Tech (Computer Science and Engineering)" / "Intermediate (MPC)"
+    const parenMatch = cleaned.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    if (parenMatch) {
+      return { degree: parenMatch[1].trim(), fieldOfStudy: parenMatch[2].trim() };
+    }
+
+    // 3. "B.Tech - CSE" / "Bachelor of Technology – Computer Science"
+    const dashMatch = cleaned.match(/^(.+?)\s*[-–—|,:]\s*(.+)$/);
+    if (dashMatch && dashMatch[1].trim().length >= 2 && dashMatch[2].trim().length >= 2) {
+      return { degree: dashMatch[1].trim(), fieldOfStudy: dashMatch[2].trim() };
+    }
+
+    // 4. "B.Tech Computer Science and Engineering" / "B.Sc Data Science"
+    const knownPrefix = cleaned.match(
+      /^(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*E\.?|M\.?\s*E\.?|B\.?\s*Sc\.?|M\.?\s*Sc\.?|B\.?\s*Com\.?|M\.?\s*Com\.?|B\.?\s*A\.?|M\.?\s*A\.?|BCA|MCA|BBA|MBA|Ph\.?\s*D\.?|Bachelor\s+of\s+[A-Za-z]+|Master\s+of\s+[A-Za-z]+|Intermediate|Diploma)\s+(.+)$/i
+    );
+    if (knownPrefix) {
+      return { degree: knownPrefix[1].trim(), fieldOfStudy: knownPrefix[2].trim() };
+    }
+
+    return { degree: cleaned, fieldOfStudy: "" };
+  };
+
   const education: EducationEntry[] = parsed.education.map((ed, i) => {
     const yrParts = (ed.yearOrDates || "").split(/\s*[-–—to]+\s*/i);
+    const { degree, fieldOfStudy } = splitDegreeAndField(ed.degree || "");
     return {
       id: `edu_${i + 1}`,
       institution: ed.institution || "",
-      degree: ed.degree || "",
-      fieldOfStudy: "",
+      degree,
+      fieldOfStudy,
       specialization: "",
       startYear: yrParts.length > 1 ? yrParts[0].trim() : "",
       graduationYear: (yrParts.length > 1 ? yrParts[1] : yrParts[0] || "").trim(),
